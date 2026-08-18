@@ -1,0 +1,8 @@
+# macOS
+.DS_Store
+
+# Local backups exported from the app
+college-packing-*.json
+
+# Local Claude Code settings (machine-specific)
+.claude/settings.local.json

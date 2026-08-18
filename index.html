@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packing for College</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧺</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <span class="brand-mark">🧺</span>
+      <div>
+        <h1>Packing for College</h1>
+        <p class="sub" id="sub">Everything saves by itself.</p>
+      </div>
+    </div>
+
+    <nav class="tabs" id="tabs" aria-label="Views">
+      <button class="tab is-on" data-view="packing">Packing</button>
+      <button class="tab" data-view="buy">To buy</button>
+      <button class="tab" data-view="notes">Notes</button>
+    </nav>
+  </div>
+
+  <div class="wrap progress-row">
+    <div class="bar" aria-hidden="true"><span id="barfill"></span></div>
+    <span class="progress-text" id="progress">—</span>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ───────── PACKING ───────── -->
+  <section id="view-packing">
+    <div class="toolbar">
+      <label class="search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" id="q" placeholder="Find an item…" autocomplete="off">
+      </label>
+      <div class="chips" id="filters" role="group" aria-label="Filter items">
+        <button class="chip is-on" data-filter="all">All</button>
+        <button class="chip" data-filter="need">Need</button>
+        <button class="chip" data-filter="want">Want</button>
+        <button class="chip" data-filter="to-buy">To buy</button>
+        <button class="chip" data-filter="not-packed">Not packed</button>
+        <button class="chip" data-filter="packed">Packed</button>
+      </div>
+    </div>
+
+    <div id="lists" class="lists"></div>
+
+    <form class="add-cat" id="add-cat">
+      <input id="new-cat" placeholder="New section (Bedding, Snacks, Bike stuff…)" autocomplete="off">
+      <button type="submit" class="btn">Add section</button>
+    </form>
+
+    <p class="hint">
+      Room for as many items and sections as you like.
+      <button class="linkish" id="seed">Add suggested items</button>
+      <span class="dot">·</span>
+      <button class="linkish" id="print">Print list</button>
+    </p>
+  </section>
+
+  <!-- ───────── TO BUY ───────── -->
+  <section id="view-buy" hidden>
+    <div class="panel">
+      <h2 class="panel-h">Things to buy</h2>
+      <p class="panel-sub" id="buy-sum">Anything marked <em>To buy</em> shows up here with its link.</p>
+      <div id="buy-list"></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-h">Saved links</h2>
+      <p class="panel-sub">Shops, wishlists, dorm guides — anything worth keeping.</p>
+      <ul class="links" id="links"></ul>
+      <form class="add-link" id="add-link">
+        <input id="link-label" placeholder="Label" autocomplete="off">
+        <input id="link-url" placeholder="https://…" autocomplete="off">
+        <button type="submit" class="btn">Save link</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ───────── NOTES ───────── -->
+  <section id="view-notes" hidden>
+    <div class="panel">
+      <h2 class="panel-h">Notes</h2>
+      <p class="panel-sub">Measurements, roommate plans, move-in times — whatever you want to remember.</p>
+      <textarea id="notes" rows="12" placeholder="Dorm window is 34in wide…"></textarea>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-h">Recently removed</h2>
+      <p class="panel-sub">Removed items wait here so nothing is ever really gone.</p>
+      <ul class="trash" id="trash"></ul>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-h">Backup</h2>
+      <p class="panel-sub">Your list lives in this browser. Save a copy any time you like.</p>
+      <div class="row-btns">
+        <button class="btn" id="export">Download a copy</button>
+        <label class="btn ghost">
+          Restore from a file
+          <input type="file" id="import" accept="application/json" hidden>
+        </label>
+      </div>
+      <p class="panel-sub" id="io-note"></p>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap foot">
+  <span id="saved">Saved</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
