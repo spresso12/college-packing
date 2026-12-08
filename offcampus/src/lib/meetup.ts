@@ -32,7 +32,7 @@ export const AIRPORT_MEET_NOTE =
 
 /**
  * Exactly where riders coming back meet at each airport terminal: ONE sign
- * at that terminal's rideshare pickup, so everyone stands in the same place.
+ * at that terminal's Uber/Lyft pickup zone, so everyone stands in the same place.
  * Once you're all there, one of you calls the Uber or Lyft right from that spot.
  * Keyed by hotspot slug, then terminal name (must match prisma/schools.ts).
  * Zones from SFO's "Lyft/Uber/Wingz Rides" page and SJC's "App-Based
@@ -43,30 +43,30 @@ export type TerminalSpot = { spot: string; note: string };
 const AIRPORT_PICKUPS: Record<string, Record<string, TerminalSpot>> = {
   sfo: {
     "Terminal 1": {
-      spot: "SFO Terminal 1: Domestic Garage Level 5, Zone B sign",
-      note: "Get your bags at Terminal 1 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone B sign.",
+      spot: "SFO Terminal 1 Uber/Lyft pickup: Domestic Garage Level 5, Zone B",
+      note: "This is where Uber and Lyft pick up for Terminal 1. Get your bags at baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone B sign.",
     },
     "Terminal 2": {
-      spot: "SFO Terminal 2: Domestic Garage Level 5, Zone D sign",
-      note: "Get your bags at Terminal 2 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone D sign.",
+      spot: "SFO Terminal 2 Uber/Lyft pickup: Domestic Garage Level 5, Zone D",
+      note: "This is where Uber and Lyft pick up for Terminal 2. Get your bags at baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone D sign.",
     },
     "Terminal 3": {
-      spot: "SFO Terminal 3: Domestic Garage Level 5, Zone E sign",
-      note: "Get your bags at Terminal 3 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone E sign.",
+      spot: "SFO Terminal 3 Uber/Lyft pickup: Domestic Garage Level 5, Zone E",
+      note: "This is where Uber and Lyft pick up for Terminal 3. Get your bags at baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone E sign.",
     },
     International: {
-      spot: "SFO International Terminal: Departures level, center island, Zone 14 sign",
-      note: "Get your bags at International Terminal baggage claim, then go up to the Departures (ticketing) level and cross to the center island of the roadway. Wait by the Zone 14 sign.",
+      spot: "SFO International Terminal Uber/Lyft pickup: Departures level, center island, Zone 14",
+      note: "This is where Uber and Lyft pick up for the International Terminal. Get your bags at baggage claim, then go up to the Departures (ticketing) level and cross to the center island of the roadway. Wait by the Zone 14 sign.",
     },
   },
   sjc: {
     "Terminal A": {
-      spot: "SJC Terminal A: Ground Transportation Island, Stop 1 sign",
-      note: "Get your bags at Terminal A baggage claim, walk out to the arrivals curb and cross to the Ground Transportation Island. Wait by the Stop 1 sign.",
+      spot: "SJC Terminal A Uber/Lyft pickup: Ground Transportation Island, Stop 1",
+      note: "This is where Uber and Lyft pick up for Terminal A. Get your bags at baggage claim, walk out to the arrivals curb and cross to the Ground Transportation Island. Wait by the Stop 1 sign.",
     },
     "Terminal B": {
-      spot: "SJC Terminal B: arrivals curb, Stop 8 sign",
-      note: "Get your bags at Terminal B baggage claim and walk out to the arrivals curb, just past baggage claim. Wait by the Stop 8 sign (Lyft picks up at Stop 10, a few steps along).",
+      spot: "SJC Terminal B Uber/Lyft pickup: arrivals curb, Stop 8",
+      note: "This is where Uber and Lyft pick up for Terminal B. Get your bags at baggage claim and walk out to the arrivals curb, just past baggage claim. Wait by the Stop 8 sign (Lyft picks up at Stop 10, a few steps along).",
     },
   },
 };
