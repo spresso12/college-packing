@@ -415,6 +415,10 @@ model Pool {
   // true = the app chose the meeting spot (from riders' picks), and it keeps
   // updating as riders join. false once the organizer picks one themselves.
   pickupAuto     Boolean   @default(false)
+  // true = the app sets pickupTime: the start of the shared window (the first
+  // moment everyone said they can leave), rounded up to 15 minutes. It moves as
+  // riders join or leave. false once the organizer types a time themselves.
+  pickupTimeAuto Boolean   @default(true)
   // After booking, the booker copies the car from the Uber/Lyft app,
   // e.g. "White Toyota Camry · 8ABC123", so everyone knows which car is theirs.
   carDescription String?

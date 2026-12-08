@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDayLabel, formatWindow } from "@/lib/time";
+import { formatDayLabel, formatTime } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
 import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { approvedMembers, approvedTrips, ridersIn, shareFor, type PoolWithMembers } from "@/lib/pools";
@@ -39,8 +39,9 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
         </span>
       </div>
       <p className="text-sm text-stone-700">
-        {showDay && `${formatDayLabel(pool.windowStart, timeZone)} · `}
-        {formatWindow(pool.windowStart, pool.windowEnd, timeZone)}
+        {showDay && `${formatDayLabel(pool.pickupTime ?? pool.windowStart, timeZone)} · `}
+        {/* One leave time for the whole pool (see autoPickupTime in lib/pickup.ts). */}
+        Leaves at <strong>{formatTime(pool.pickupTime ?? pool.windowStart, timeZone)}</strong>
       </p>
       <div className="mt-2 flex items-center gap-2">
         <div className="flex -space-x-2">

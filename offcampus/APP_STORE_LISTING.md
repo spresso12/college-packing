@@ -29,7 +29,6 @@ The app picks a meeting spot on a road where Uber and Lyft can pick up. Everyone
 BUILT FOR SAFETY
 • Students only: everyone signs up with a school email
 • Chat in the app, no need to share phone numbers
-• Late-night ride check-ins and an emergency contact option
 • Report or block anyone, reviewed by moderators
 • Ratings and a reliability score for no-shows and late cancels
 

@@ -19,8 +19,6 @@ import { listMessages, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
 import { PoolChat } from "./PoolChat";
 import { POOL_ERRORS } from "../errors";
-import { headers } from "next/headers";
-import { SafetyPanel } from "./SafetyPanel";
 import { RatePanel } from "./RatePanel";
 import { MeetPanel } from "./MeetPanel";
 import { meetOpensAt } from "@/lib/meetup";
@@ -109,10 +107,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
 
-  // The site's address, for share links.
-  const h = await headers();
-  const siteUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
-
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
     ? compatibleTrips(await myOpenTrips(user.id), trips)
@@ -141,8 +135,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         <h1 className="mt-1 text-2xl font-bold">
           {icon} {from} → {to}
         </h1>
-        <p className="text-stone-700">
-          {formatDayLabel(pool.windowStart, tz)} · leaving {formatWindow(pool.windowStart, pool.windowEnd, tz)}
+        {/* One time for everyone. The window is when they *could* all go. */}
+        <p className="text-lg font-semibold text-stone-900">
+          🕒 Leave {formatDayLabel(pool.pickupTime ?? pool.windowStart, tz)} at {formatTime(pool.pickupTime ?? pool.windowStart, tz)}
+        </p>
+        <p className="text-xs text-stone-500">
+          {pool.pickupTimeAuto
+            ? `The first time everyone can make (${formatWindow(pool.windowStart, pool.windowEnd, tz)}). Updates if riders change.`
+            : `Set by ${organizerName}. Everyone can make ${formatWindow(pool.windowStart, pool.windowEnd, tz)}.`}
         </p>
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
@@ -365,16 +365,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     />
                   </fieldset>
                   <label className="text-xs font-medium text-stone-600" htmlFor="time">
-                    When ({formatWindow(pool.windowStart, pool.windowEnd, tz)})
+                    Leave time ({formatWindow(pool.windowStart, pool.windowEnd, tz)})
                   </label>
                   <input
                     id="time"
                     name="time"
                     type="time"
                     step={300}
-                    defaultValue={pool.pickupTime ? localTimeString(pool.pickupTime, tz) : ""}
+                    defaultValue={pool.pickupTime && !pool.pickupTimeAuto ? localTimeString(pool.pickupTime, tz) : ""}
                     className="input"
                   />
+                  <p className="hint">Leave blank and OffCampus picks the first time everyone can make.</p>
                   <input
                     name="note"
                     maxLength={200}
@@ -390,18 +391,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           </section>
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
-
-          <SafetyPanel
-            pool={pool}
-            meId={user.id}
-            timeZone={tz}
-            siteUrl={siteUrl}
-            emergencyContact={
-              user.emergencyContactName && user.emergencyContactPhone
-                ? { name: user.emergencyContactName, phone: user.emergencyContactPhone }
-                : null
-            }
-          />
 
           {isDone && <RatePanel pool={pool} meId={user.id} myRatings={myRatings} open={ratingOpen} />}
 

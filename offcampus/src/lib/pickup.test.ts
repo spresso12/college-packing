@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickupChoices, pickupOutsideWindow, pickupTimeInWindow } from "./pickup";
+import { autoPickupTime, pickupChoices, pickupOutsideWindow, pickupTimeInWindow } from "./pickup";
 import { zonedToUtc } from "./time";
 
 const TZ = "America/Los_Angeles";
@@ -64,5 +64,18 @@ describe("pickupOutsideWindow", () => {
   });
   it("is true when the window moved away from it", () => {
     expect(pickupOutsideWindow(new Date("2026-12-12T16:00:00Z"), window)).toBe(true);
+  });
+});
+
+describe("autoPickupTime", () => {
+  const at = (iso: string) => new Date(iso);
+  it("rounds the window start up to the next 15 minutes", () => {
+    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T23:00:00Z") })).toEqual(at("2026-12-12T21:15:00Z"));
+  });
+  it("keeps a start that is already on a quarter hour", () => {
+    expect(autoPickupTime({ start: at("2026-12-12T21:30:00Z"), end: at("2026-12-12T23:00:00Z") })).toEqual(at("2026-12-12T21:30:00Z"));
+  });
+  it("never goes past the end of the window", () => {
+    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T21:10:00Z") })).toEqual(at("2026-12-12T21:05:00Z"));
   });
 });

@@ -70,3 +70,15 @@ export function pickupTimeInWindow(time: string, window: { start: Date; end: Dat
 export function pickupOutsideWindow(pickupTime: Date | null, window: { start: Date; end: Date }): boolean {
   return pickupTime !== null && (pickupTime < window.start || pickupTime > window.end);
 }
+
+/**
+ * The leave time the app picks for a pool: the start of the shared window
+ * rounded UP to the next 15 minutes. The window starts at the latest
+ * "earliest" time in the group, so that's the first moment everyone is ready.
+ *   window 1:05–3:00 PM  ->  1:15 PM
+ */
+export function autoPickupTime(window: { start: Date; end: Date }): Date {
+  const QUARTER = 15 * 60_000;
+  const rounded = new Date(Math.ceil(window.start.getTime() / QUARTER) * QUARTER);
+  return rounded <= window.end ? rounded : window.start;
+}

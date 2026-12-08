@@ -14,7 +14,7 @@ import { checkGroup, intersectWindows, windowOf, type MatchableTrip } from "@/li
 import { seatsLeft } from "@/lib/vehicle";
 import { estimateFare, perPersonRange } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
-import { pickupOutsideWindow } from "@/lib/pickup";
+import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
 import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
 import { isLateNight } from "@/lib/trips";
 import { cancelType, departureOf, recordReliability } from "@/lib/reliability";
@@ -133,8 +133,15 @@ export async function syncPool(db: Db, poolId: string) {
       // "Uber Split Fare only": if any rider asked, the booker can't switch to "pay me back".
       appSplitOnly: trips.some((t) => t.appSplitOnly),
       ...(trips.some((t) => t.appSplitOnly) && pool.status !== "BOOKED" ? { splitMethod: "UBER_SPLIT_FARE" as const } : {}),
-      // If the shared window moved, a pickup time outside it no longer works.
-      ...(pickupOutsideWindow(pool.pickupTime, window) ? { pickupTime: null } : {}),
+      // One leave time for everyone. The app picks it (start of the shared
+      // window, rounded to 15 minutes) unless the organizer chose one. If the
+      // organizer's time no longer fits the window, the app takes over again.
+      // Once booked, the time stays put.
+      ...(pool.status === "BOOKED"
+        ? {}
+        : pool.pickupTimeAuto || pickupOutsideWindow(pool.pickupTime, window)
+          ? { pickupTime: autoPickupTime(window), pickupTimeAuto: true }
+          : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
       status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips) === 0 ? "FULL" : "OPEN",
     },

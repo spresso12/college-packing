@@ -12,7 +12,7 @@ import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
 import { approvedTrips, canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
-import { pickupTimeInWindow } from "@/lib/pickup";
+import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
 import { AIRPORT_MEET_NOTE, meetingSpotMessage, spotNote } from "@/lib/meetup";
@@ -380,11 +380,15 @@ export async function setPickup(formData: FormData) {
     fail(poolPath, "pickup_spot");
   }
 
-  // The time is optional, but if given it must be inside the shared window.
-  let pickupTime: Date | null = null;
+  // The time: blank = let the app pick (when everyone can make it).
+  // If given, it must be inside the shared window.
+  const window = { start: pool.windowStart, end: pool.windowEnd };
+  let pickupTime: Date = autoPickupTime(window);
+  const pickupTimeAuto = !time;
   if (time) {
-    pickupTime = pickupTimeInWindow(time, { start: pool.windowStart, end: pool.windowEnd }, user.school.timezone);
-    if (!pickupTime) fail(poolPath, "pickup_time");
+    const typed = pickupTimeInWindow(time, window, user.school.timezone);
+    if (!typed) fail(poolPath, "pickup_time");
+    pickupTime = typed;
   }
 
   // The spot's own "where exactly" line, plus the organizer's extra detail (if any).
@@ -393,7 +397,7 @@ export async function setPickup(formData: FormData) {
     await tx.pool.update({
       where: { id: pool.id },
       // The organizer chose, so the app stops changing it automatically.
-      data: { ...pickup, pickupTime, pickupNote: savedNote, pickupAuto: false },
+      data: { ...pickup, pickupTime, pickupTimeAuto, pickupNote: savedNote, pickupAuto: false },
     });
     // Post it to the pool chat, so everyone has the exact spot in one place.
     const whenText = pickupTime ? formatTime(pickupTime, user.school.timezone) : null;

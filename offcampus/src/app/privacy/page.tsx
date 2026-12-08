@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <li><strong>Profile:</strong> first name, class year, optional photo, optional bio, and optional gender (only used for same-gender pools, never shown).</li>
         <li><strong>Payment apps you can use</strong> (for example Uber, Venmo). Shown to riders you could match with, so a pool knows how you&apos;ll split. We never see your payment accounts or card details.</li>
         <li><strong>Trips you post:</strong> destination, date, time window, party size, luggage, preferred meeting spot, and optional notes and flight details.</li>
-        <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, safe-ride check-ins, and whether you marked your share paid.</li>
+        <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, and whether you marked your share paid.</li>
         <li><strong>Trust and safety:</strong> ratings, reliability events (finished rides, late cancels, no-shows, unpaid shares), reports, blocks, and moderator notes.</li>
         <li><strong>Optional emergency contact</strong> (name and phone), and an optional phone number you can choose to share with one pool.</li>
         <li><strong>Notifications:</strong> your ride alerts, your notification history, email settings, and, if you turn on push, a technical address for your device.</li>

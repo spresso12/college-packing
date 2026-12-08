@@ -15,9 +15,6 @@ import { notify, type NewNotification } from "@/lib/notify";
 
 // Send the "your ride leaves soon" reminder this long before departure.
 export const REMINDER_HOURS = 2;
-// Late-night rides: ask "did you arrive safely?" this long after departure,
-// if the rider hasn't checked in yet.
-export const CHECKIN_NUDGE_MINUTES = 60;
 
 const HOUR = 3600_000;
 
@@ -69,31 +66,6 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
         body: `${where}${booking}`,
         url: `/pools/${pool.id}`,
         dedupeKey: `reminder:${pool.id}:${m.userId}`,
-      });
-    }
-  }
-
-  // 5. Late-night rides: "Did you get there safely?" if no arrival check-in.
-  const lateNight = await prisma.pool.findMany({
-    where: {
-      needsSafeRideCheckin: true,
-      status: { in: ["OPEN", "FULL", "BOOKED", "COMPLETED"] },
-      windowStart: { lte: new Date(now.getTime() - CHECKIN_NUDGE_MINUTES * 60_000) },
-      windowEnd: { gte: new Date(now.getTime() - 12 * HOUR) },
-    },
-    include: { members: { where: { status: "APPROVED", arrivedAt: null, noShowAt: null }, select: { userId: true } } },
-  });
-  for (const pool of lateNight) {
-    const due = departureOf(pool).getTime() + CHECKIN_NUDGE_MINUTES * 60_000;
-    if (now.getTime() < due) continue;
-    for (const m of pool.members) {
-      notifications.push({
-        userId: m.userId,
-        type: "SAFE_RIDE_CHECKIN",
-        title: "🌙 Did you get there safely?",
-        body: `Tap "I arrived safely" for your ride to ${pool.placeName} so your pool knows you're OK.`,
-        url: `/pools/${pool.id}#safety`,
-        dedupeKey: `checkin:${pool.id}:${m.userId}`,
       });
     }
   }
