@@ -59,7 +59,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           {[
             ["Post your trip", "Where you're going and when you can leave."],
             ["Get matched", "We find students leaving at the same time. You approve who rides with you."],
-            ["Meet, then book", "Meet at a roadside spot on campus. Then one of you books the car, and the fare is split."],
+            ["Meet, then book", "Meet at your desired roadside spot. Then one of you books the car, and you split the fare."],
           ].map(([title, body], i) => (
             <li key={title} className="card flex gap-4">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 font-serif text-lg font-semibold text-brand-700">
