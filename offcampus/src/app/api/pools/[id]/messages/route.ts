@@ -5,7 +5,8 @@
 // works on Vercel without a websocket server. Only approved pool members get in.
 import { NextResponse } from "next/server";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
-import { isPoolMember, listMessages, sendMessage } from "@/lib/chat";
+import { chatNotifications, isPoolMember, listMessages, sendMessage } from "@/lib/chat";
+import { queueNotifications } from "@/lib/notify";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -41,5 +42,7 @@ export async function POST(request: Request, { params }: Ctx) {
   const body = (await request.json().catch(() => ({}))) as { body?: unknown };
   const result = await sendMessage(id, check.user.id, typeof body.body === "string" ? body.body : "");
   if ("error" in result) return NextResponse.json(result, { status: 400 });
+  // Email (and push) the other riders, after this response is sent.
+  queueNotifications(() => chatNotifications(id, check.user.id, result.body));
   return NextResponse.json({ message: result });
 }

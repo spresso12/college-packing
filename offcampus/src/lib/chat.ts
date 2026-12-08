@@ -1,6 +1,7 @@
 // Pool group chat: only approved members of a pool can read or write.
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import type { NewNotification } from "@/lib/notify";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -72,6 +73,37 @@ export async function sendMessage(poolId: string, senderId: string, rawBody: str
 
   const m = await prisma.message.create({ data: { poolId, senderId, body }, select: messageSelect });
   return toChatMessage(m);
+}
+
+/** At most one chat email per person, per pool, in this many minutes. */
+export const CHAT_EMAIL_EVERY_MINUTES = 5;
+
+/**
+ * Tells the pool's other riders (email, push, 🔔) that someone wrote in the chat.
+ * A busy chat doesn't flood inboxes: each rider gets at most one chat
+ * notification per pool every CHAT_EMAIL_EVERY_MINUTES (the dedupeKey).
+ */
+export async function chatNotifications(poolId: string, senderId: string, body: string): Promise<NewNotification[]> {
+  const pool = await prisma.pool.findUnique({
+    where: { id: poolId },
+    select: {
+      placeName: true,
+      members: { where: { status: "APPROVED", userId: { not: senderId } }, select: { userId: true } },
+    },
+  });
+  if (!pool) return [];
+  const sender = await prisma.user.findUnique({ where: { id: senderId }, select: { firstName: true } });
+  const name = sender?.firstName ?? "A rider";
+  const preview = body.length > 140 ? `${body.slice(0, 137)}…` : body;
+  const bucket = Math.floor(Date.now() / (CHAT_EMAIL_EVERY_MINUTES * 60_000));
+  return pool.members.map((m) => ({
+    userId: m.userId,
+    type: "CHAT_MESSAGE" as const,
+    title: `New message from ${name} · ride to ${pool.placeName}`,
+    body: `"${preview}" Reply in the pool chat.`,
+    url: `/pools/${poolId}#chat`,
+    dedupeKey: `chat:${poolId}:${m.userId}:${bucket}`,
+  }));
 }
 
 /** An automatic message such as "Priya joined the pool". `actorId` is who caused it. */

@@ -1,7 +1,8 @@
 // "Booking & paying" on the pool page (members only).
 //
-// Before booking:  everyone sees their share and confirms it. The booker
-//                  picks Uber Split Fare or "pay me back", then taps Book it.
+// Before booking:  the app has already picked who books (chooseBooker in
+//                  lib/pools.ts). Everyone sees their estimated share. For Uber
+//                  Split Fare, riders share their number with the booker.
 // After booking:   riders accept the Split Fare (or pay the booker) AT THE
 //                  MEETING SPOT, before getting in the car, tap "I paid", and
 //                  the booker confirms or reports who didn't.
@@ -13,12 +14,11 @@ import { cashAppLink, formatPhone, lyftLink, splitFare, uberLink, venmoLink } fr
 import { payAppsLabel } from "@/lib/profile-options";
 import {
   confirmPayment,
-  confirmShare,
   flagUnpaid,
   markBooked,
   markPaid,
-  setBooker,
   setSplitMethod,
+  sharePhoneWithBooker,
   undoBooking,
   updateFare,
 } from "../payment-actions";
@@ -37,7 +37,6 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   const me = members.find((m) => m.userId === meId)!;
   const booker = members.find((m) => m.userId === pool.bookerId) ?? members[0];
   const isBooker = booker.userId === meId;
-  const isOrganizer = pool.creatorId === meId;
   const bookerName = isBooker ? "You" : booker.user.firstName;
   const booked = pool.status === "BOOKED" || (pool.status === "COMPLETED" && pool.bookedAt !== null);
   const uberSplit = pool.splitMethod === "UBER_SPLIT_FARE";
@@ -67,8 +66,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   const atSpot = members.filter((m) => m.atMeetingSpotAt);
   const everyoneHere = atSpot.length === members.length;
 
-  const waitingOn = members.filter((m) => !m.shareConfirmedAt);
-  const canBook = members.length >= 2 && waitingOn.length === 0;
+  const canBook = members.length >= 2;
   const others = members.filter((m) => m.userId !== booker.userId);
 
   // A finished ride that nobody marked as booked here: nothing to track.
@@ -90,7 +88,8 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
       {/* ── Who books, and how we split ── */}
       <div className="rounded-xl bg-stone-50 p-3">
         <p>
-          <strong>{bookerName}</strong> {isBooker ? "book" : "books"} the ride.{" "}
+          <strong>{bookerName}</strong> {isBooker ? "book" : "books"} the ride{" "}
+          <span className="text-xs text-stone-500">(picked by OffCampus)</span>.{" "}
           {uberSplit ? (
             <>
               {isBooker ? "You add" : `${booker.user.firstName} adds`} everyone to <strong>Uber Split Fare</strong>, so Uber
@@ -130,57 +129,30 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
         )}
       </div>
 
-      {!booked && isOrganizer && members.length > 1 && (
-        <form action={setBooker} className="flex items-end gap-2">
-          <input type="hidden" name="poolId" value={pool.id} />
-          <div className="flex-1">
-            <label className="text-xs font-medium text-stone-600" htmlFor="bookerId">Who books?</label>
-            <select id="bookerId" name="bookerId" defaultValue={booker.userId} className="input py-2">
-              {members.map((m) => <option key={m.userId} value={m.userId}>{name(m)}</option>)}
-            </select>
-          </div>
-          <button type="submit" className="btn-secondary px-3 py-2">Change</button>
-        </form>
-      )}
-
       {!booked ? (
         <>
-          {/* ── Step 1: everyone confirms their share ── */}
+          {/* ── Your share (an estimate until the booker enters the real fare) ── */}
           <div className="space-y-2">
             <p className="font-medium">
-              1. Confirm your share: about {formatRange(myEstimate)}
+              Your share: about {formatRange(myEstimate)}
               {me.trip!.partySize > 1 && ` (${me.trip!.partySize} seats)`}
             </p>
-            {me.shareConfirmedAt ? (
-              <p className="text-emerald-700">✓ You&apos;re in for your share.</p>
-            ) : (
-              <form action={confirmShare} className="space-y-2">
+            {/* Split Fare: the booker adds riders by phone number in Uber. */}
+            {uberSplit && !isBooker && !me.sharePhone && (
+              <form action={sharePhoneWithBooker} className="space-y-2 rounded-xl bg-stone-50 p-3">
                 <input type="hidden" name="poolId" value={pool.id} />
-                {uberSplit && !isBooker && (
-                  <>
-                    <label className="text-xs font-medium text-stone-600" htmlFor="phone">
-                      Phone number (so {booker.user.firstName} can add you to Split Fare)
-                    </label>
-                    <input id="phone" name="phone" type="tel" required defaultValue={myPhone ? formatPhone(myPhone) : ""} placeholder="(650) 555-1234" className="input" />
-                    <label className="flex items-start gap-2 text-xs text-stone-600">
-                      <input type="checkbox" name="sharePhone" required className="mt-0.5" />
-                      Share my number with {booker.user.firstName} for this pool only. Other riders won&apos;t see it.
-                    </label>
-                  </>
-                )}
-                <button type="submit" className="btn-primary w-full py-2">
-                  I&apos;m in for about {formatRange(myEstimate)}
-                </button>
+                <label className="text-xs font-medium text-stone-600" htmlFor="phone">
+                  Your phone number, so {booker.user.firstName} can add you to Split Fare. Only {booker.user.firstName} sees it.
+                </label>
+                <div className="flex gap-2">
+                  <input id="phone" name="phone" type="tel" required defaultValue={myPhone ? formatPhone(myPhone) : ""} placeholder="(650) 555-1234" className="input flex-1 py-2" />
+                  <button type="submit" className="btn-secondary px-3 py-2">Share</button>
+                </div>
               </form>
             )}
-            <ul className="space-y-0.5 text-xs text-stone-600">
-              {members.map((m) => (
-                <li key={m.id}>
-                  {m.shareConfirmedAt ? "✅" : "⏳"} {name(m)}{" "}
-                  {m.shareConfirmedAt ? "confirmed" : m.userId === meId ? "haven't confirmed yet" : "hasn't confirmed yet"}
-                </li>
-              ))}
-            </ul>
+            {uberSplit && !isBooker && me.sharePhone && (
+              <p className="text-xs text-emerald-700">✓ {booker.user.firstName} has your number for Split Fare.</p>
+            )}
           </div>
 
           {/* ── Booker: how to split ── */}
@@ -211,25 +183,18 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   <p className="hint">Only riders in this pool see these.</p>
                 </div>
                 <button type="submit" className="btn-secondary w-full py-2">Save</button>
-                <p className="hint">Changing this asks everyone to confirm their share again.</p>
               </form>
             </details>
           )}
 
           {/* ── Step 2: the booker books ── */}
           <div className="space-y-2">
-            <p className="font-medium">2. {isBooker ? "Book it" : `${booker.user.firstName} books it`}</p>
+            <p className="font-medium">{isBooker ? "Book it" : `${booker.user.firstName} books it`}</p>
             {!canBook ? (
-              <p className="text-stone-600">
-                {members.length < 2
-                  ? "Waiting for at least one more rider."
-                  : `Waiting for ${listNames(waitingOn.map((m) => (m.userId === meId ? "you" : m.user.firstName ?? "someone")))} to confirm.`}{" "}
-                {isBooker && "Booking unlocks when everyone confirms."}
-              </p>
+              <p className="text-stone-600">Waiting for at least one more rider.</p>
             ) : !isBooker ? (
               <p className="text-stone-600">
-                Everyone&apos;s confirmed. {booker.user.firstName} books once you&apos;re all at the meeting spot (
-                {atSpot.length} of {members.length} there).
+                {booker.user.firstName} books once you&apos;re all at the meeting spot ({atSpot.length} of {members.length} there).
               </p>
             ) : (
               <div className="space-y-3">

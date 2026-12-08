@@ -27,7 +27,6 @@ export const POOL_ERRORS: Record<string, string> = {
   handle: "That Venmo, Cash App or Zelle detail doesn't look right.",
   no_handle: "Add at least one way riders can pay you back (Venmo, Cash App or Zelle).",
   too_few: "You need at least 2 riders to book.",
-  not_confirmed: "Everyone has to confirm their share before you book.",
   fare: "Enter the fare in dollars, e.g. 58.40.",
   fare_needed: "Enter the fare so riders know what to pay you.",
   someone_paid: "Someone has already paid, so the booking can't be undone. Sort it out in the chat.",

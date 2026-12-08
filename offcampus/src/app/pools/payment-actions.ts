@@ -1,5 +1,5 @@
 "use server";
-// Booking and paying: confirm your share, choose how to split, "I booked it",
+// Booking and paying: share your number for Split Fare, choose how to split, "I booked it",
 // "I paid", and the booker's "got it" / "didn't pay".
 //
 // OffCampus never handles money. These actions only record what riders say,
@@ -39,32 +39,20 @@ async function loadMemberPool(user: CurrentUser, poolId: string) {
 }
 
 /**
- * "I'm in for my share." Before booking, every rider confirms. When the
- * booker will use Uber's Split Fare, riders also share their phone number
- * with the booker (this pool only) so the booker can add them in Uber.
+ * For Uber Split Fare: a rider shares their phone number with the booker
+ * (this pool only), so the booker can add them in Uber. Other riders never see it.
  */
-export async function confirmShare(formData: FormData) {
+export async function sharePhoneWithBooker(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   const { pool, me } = await loadMemberPool(user, poolId);
   if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
-
-  const isBooker = pool.bookerId === user.id;
-  // Split Fare only works for riders who have Uber and will accept the invite.
-  if (pool.splitMethod === "UBER_SPLIT_FARE" && !user.payApps.includes("UBER")) fail(poolId, "no_uber_me");
-  let phone: string | null = null;
-  if (pool.splitMethod === "UBER_SPLIT_FARE" && !isBooker) {
-    phone = normalizePhone(String(formData.get("phone") ?? ""));
-    if (!phone) fail(poolId, "phone");
-    if (formData.get("sharePhone") !== "on") fail(poolId, "share_phone");
-  }
+  const phone = normalizePhone(String(formData.get("phone") ?? ""));
+  if (!phone) fail(poolId, "phone");
 
   await prisma.$transaction(async (tx) => {
-    if (phone) await tx.user.update({ where: { id: user.id }, data: { phone } });
-    await tx.poolMember.update({
-      where: { id: me.id },
-      data: { shareConfirmedAt: new Date(), ...(phone ? { sharePhone: true } : {}) },
-    });
+    await tx.user.update({ where: { id: user.id }, data: { phone } });
+    await tx.poolMember.update({ where: { id: me.id }, data: { sharePhone: true } });
   });
   redirect(`/pools/${poolId}#money`);
 }
@@ -98,35 +86,9 @@ export async function setSplitMethod(formData: FormData) {
   await prisma.$transaction(async (tx) => {
     await tx.pool.update({ where: { id: poolId }, data: { splitMethod: method, ...handles } });
     if (changed) {
-      // Riders agreed to a different way of paying, so they confirm again.
-      await tx.poolMember.updateMany({ where: { poolId, status: "APPROVED" }, data: { shareConfirmedAt: null } });
       const how = method === "UBER_SPLIT_FARE" ? "Uber Split Fare" : `paying ${user.firstName} back`;
-      await postSystemMessage(tx, poolId, user.id, `${user.firstName} changed how we split the fare: ${how}. Please confirm your share again.`);
+      await postSystemMessage(tx, poolId, user.id, `${user.firstName} changed how we split the fare: ${how}.`);
     }
-  });
-  redirect(`/pools/${poolId}#money`);
-}
-
-/** The organizer hands booking to another rider (before it's booked). */
-export async function setBooker(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const bookerId = String(formData.get("bookerId") ?? "");
-  const { pool } = await loadMemberPool(user, poolId);
-  if (pool.creatorId !== user.id) fail(poolId, "not_organizer");
-  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
-  const newBooker = approvedMembers(pool).find((m) => m.userId === bookerId);
-  if (!newBooker) fail(poolId, "not_member");
-  if (bookerId === pool.bookerId) redirect(`/pools/${poolId}#money`);
-
-  await prisma.$transaction(async (tx) => {
-    // The old booker's payment handles don't belong to the new booker.
-    await tx.pool.update({
-      where: { id: poolId },
-      data: { bookerId, splitMethod: "UBER_SPLIT_FARE", payVenmo: null, payCashtag: null, payZelle: null },
-    });
-    await tx.poolMember.updateMany({ where: { poolId, status: "APPROVED" }, data: { shareConfirmedAt: null } });
-    await postSystemMessage(tx, poolId, user.id, `${newBooker.user.firstName} will book the ride. Please confirm your share again.`);
   });
   redirect(`/pools/${poolId}#money`);
 }
@@ -141,7 +103,6 @@ export async function markBooked(formData: FormData) {
 
   const members = approvedMembers(pool);
   if (members.length < 2) fail(poolId, "too_few");
-  if (members.some((m) => !m.shareConfirmedAt)) fail(poolId, "not_confirmed");
 
   // The real fare: needed to work out exact "pay me back" amounts.
   const fareInput = String(formData.get("fare") ?? "").trim();

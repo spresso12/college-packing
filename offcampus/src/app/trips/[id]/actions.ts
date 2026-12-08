@@ -134,7 +134,7 @@ export async function updateTrip(_prev: TripFormState, formData: FormData): Prom
       forMembers(others.map((t) => t.userId), user.id, {
         type: "POOL_UPDATED",
         title: `${user.firstName ?? "A rider"} changed their trip to ${pool.placeName}`,
-        body: `They updated their ${changes.join(", ")}. Check the pool, and confirm your share again.`,
+        body: `They updated their ${changes.join(", ")}. Check the pool.`,
         url: `/pools/${pool.id}`,
       }),
     );

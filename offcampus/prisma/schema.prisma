@@ -729,6 +729,7 @@ enum NotificationType {
   DEPARTURE_REMINDER
   WAITLIST_MATCH
   SAFE_RIDE_CHECKIN
+  CHAT_MESSAGE // someone wrote in a pool chat
 }
 
 model PushSubscription {

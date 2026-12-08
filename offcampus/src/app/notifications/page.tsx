@@ -14,6 +14,7 @@ const ICONS: Record<string, string> = {
   DEPARTURE_REMINDER: "⏰",
   WAITLIST_MATCH: "🔔",
   SAFE_RIDE_CHECKIN: "🌙",
+  CHAT_MESSAGE: "💬",
 };
 
 // The in-app list of notifications (the 🔔 in the header).

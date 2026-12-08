@@ -250,7 +250,7 @@ export async function respondToRequest(formData: FormData) {
       userId: member.userId,
       type: "JOIN_APPROVED",
       title: `You're in! Ride to ${pool.placeName}`,
-      body: `${user.firstName} approved your request. Say hi in the pool chat and confirm your share.`,
+      body: `${user.firstName} approved your request. Say hi in the pool chat.`,
       url: poolPath,
     },
     ...forMembers(othersInPool, user.id, {

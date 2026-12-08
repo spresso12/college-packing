@@ -18,6 +18,7 @@ import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
 import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
 import { isLateNight } from "@/lib/trips";
 import { cancelType, departureOf, recordReliability } from "@/lib/reliability";
+import { chooseBooker } from "@/lib/booker";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -110,12 +111,16 @@ export async function syncPool(db: Db, poolId: string) {
   const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng });
   const organizerStillIn = approved.some((m) => m.userId === pool.creatorId);
   const creatorId = organizerStillIn ? pool.creatorId : approved[0].userId;
-  // If the booker left, the organizer books instead. Their payment handles
-  // belonged to the old booker, so they're cleared.
-  const bookerStillIn = approved.some((m) => m.userId === pool.bookerId);
-  const bookerChange = bookerStillIn
-    ? {}
-    : { bookerId: creatorId, payVenmo: null, payCashtag: null, payZelle: null, splitMethod: "UBER_SPLIT_FARE" as const };
+  // The app picks who books (see chooseBooker). Once booked, it never changes.
+  // A new booker starts fresh: the old booker's payment handles are cleared.
+  const bookerId =
+    pool.status === "BOOKED"
+      ? pool.bookerId
+      : chooseBooker(approved.map((m) => ({ userId: m.userId, ...m.user })), pool.bookerId, creatorId);
+  const bookerChange =
+    bookerId === pool.bookerId
+      ? {}
+      : { bookerId, payVenmo: null, payCashtag: null, payZelle: null, splitMethod: "UBER_SPLIT_FARE" as const };
 
   await db.pool.update({
     where: { id: poolId },
@@ -146,12 +151,6 @@ export async function syncPool(db: Db, poolId: string) {
       status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips) === 0 ? "FULL" : "OPEN",
     },
   });
-
-  // Before booking, a change in riders changes everyone's share, so everyone
-  // confirms their share again.
-  if (pool.status !== "BOOKED") {
-    await db.poolMember.updateMany({ where: { poolId, status: "APPROVED" }, data: { shareConfirmedAt: null } });
-  }
 
   await db.trip.updateMany({
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },
