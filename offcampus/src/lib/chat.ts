@@ -100,8 +100,8 @@ export async function chatNotifications(poolId: string, senderId: string, body: 
     userId: m.userId,
     type: "CHAT_MESSAGE" as const,
     title: `New message from ${name} · ride to ${pool.placeName}`,
-    body: `"${preview}" Reply in the pool chat.`,
-    url: `/pools/${poolId}#chat`,
+    body: `"${preview}"`,
+    url: `/messages/${poolId}`,
     dedupeKey: `chat:${poolId}:${m.userId}:${bucket}`,
   }));
 }
@@ -165,4 +165,27 @@ export async function inboxFor(userId: string) {
 /** Unread messages across all my ride chats (the red number on the Messages tab). */
 export async function unreadChatCount(userId: string): Promise<number> {
   return (await inboxFor(userId)).reduce((sum, r) => sum + r.unread, 0);
+}
+
+/** One chat's last message and how many I haven't read (the ride page's chat link). */
+export async function chatSummary(poolId: string, userId: string) {
+  const member = await prisma.poolMember.findFirst({
+    where: { poolId, userId, status: "APPROVED" },
+    select: { chatReadAt: true, joinedAt: true },
+  });
+  if (!member) return null;
+  const [last, unread] = await Promise.all([
+    prisma.message.findFirst({ where: { poolId }, orderBy: { createdAt: "desc" }, select: messageSelect }),
+    prisma.message.count({
+      where: { poolId, kind: "USER", senderId: { not: userId }, createdAt: { gt: member.chatReadAt ?? member.joinedAt } },
+    }),
+  ]);
+  return { last: last ? toChatMessage(last) : null, unread };
+}
+
+/** A one-line preview: "Maya: see you there", "You: ok", or an app note as it is. */
+export function previewOf(last: ChatMessage | null, meId: string): string {
+  if (!last) return "No messages yet. Say hi!";
+  if (last.kind === "SYSTEM") return last.body;
+  return `${last.senderId === meId ? "You" : last.senderName}: ${last.body}`;
 }

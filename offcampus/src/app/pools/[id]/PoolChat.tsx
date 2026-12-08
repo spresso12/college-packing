@@ -1,7 +1,8 @@
 "use client";
 
-// Group chat for a pool. Checks for new messages every few seconds while the
-// page is open and visible (no websockets needed).
+// A ride's group chat, full screen (the /messages/<ride id> page): messages
+// fill the screen and the message box stays at the bottom. Checks for new
+// messages every few seconds while it's open and visible (no websockets needed).
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat";
 import { Pin } from "lucide-react";
@@ -116,75 +117,85 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
   const plain = (s: string) => s.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
 
   return (
-    <section id="chat" className="card scroll-mt-20 space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Group chat</h2>
-      </div>
-      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-sm text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
+    <div className="flex min-h-0 flex-1 flex-col">
+      {pinned && (
+        <p className="mx-auto mt-2 w-[calc(100%-1.5rem)] max-w-[26.5rem] rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-900">
+          <Ico as={Pin} className="mr-1" />
+          {pinned}
+        </p>
+      )}
 
-      <div ref={listRef} className="max-h-80 space-y-2 overflow-y-auto pr-1" aria-live="polite">
-        {shown.length === 0 && (
-          <p className="py-4 text-center text-sm text-stone-600">Say hi</p>
-        )}
-        {shown.map((m) =>
-          m.kind === "SYSTEM" ? (
-            <p key={m.id} className="text-center text-sm text-stone-600">
-              {plain(m.body)} · {time(m.createdAt)}
-            </p>
-          ) : (
-            <div key={m.id} className={`flex ${m.senderId === meId ? "justify-end" : "justify-start"}`}>
-              <div
-                className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                  m.senderId === meId ? "bg-brand-600 text-white" : "bg-stone-100 text-stone-900"
-                }`}
-              >
-                {m.senderId !== meId && <p className="text-sm font-semibold text-stone-600">{m.senderName}</p>}
-                <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                <p className={`mt-0.5 text-right text-sm ${m.senderId === meId ? "text-brand-100" : "text-stone-600"}`}>
-                  {m.senderId !== meId && (
-                    <a href={`/report?message=${m.id}`} className="mr-2 underline">Report</a>
-                  )}
-                  {time(m.createdAt)}
-                </p>
+      {/* The messages: scrolls by itself, newest at the bottom. */}
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+        <div className="mx-auto max-w-md space-y-2 px-3 py-3">
+          {shown.length === 0 && <p className="py-8 text-center text-stone-600">No messages yet. Say hi!</p>}
+          {shown.map((m) =>
+            m.kind === "SYSTEM" ? (
+              <p key={m.id} className="px-4 text-center text-sm text-stone-600">
+                {plain(m.body)} · {time(m.createdAt)}
+              </p>
+            ) : (
+              <div key={m.id} className={`flex ${m.senderId === meId ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[80%] rounded-2xl px-3 py-2 ${
+                    m.senderId === meId ? "bg-brand-600 text-white" : "border border-stone-200 bg-white text-stone-900"
+                  }`}
+                >
+                  {m.senderId !== meId && <p className="text-sm font-semibold text-stone-600">{m.senderName}</p>}
+                  <p className="break-words whitespace-pre-wrap">{m.body}</p>
+                  <p className={`mt-0.5 text-right text-sm ${m.senderId === meId ? "text-brand-100" : "text-stone-600"}`}>
+                    {m.senderId !== meId && (
+                      <a href={`/report?message=${m.id}`} className="mr-2 underline">
+                        Report
+                      </a>
+                    )}
+                    {time(m.createdAt)}
+                  </p>
+                </div>
               </div>
-            </div>
-          ),
-        )}
+            ),
+          )}
+        </div>
       </div>
 
-      {canSend && showQuickReplies && (
-        <div className="flex flex-wrap gap-2">
-          {QUICK_REPLIES.map((text) => (
-            <button
-              key={text}
-              type="button"
-              disabled={sending}
-              onClick={() => sendText(text)}
-              className="rounded-full border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-50"
-            >
-              {text}
-            </button>
-          ))}
+      {/* The message box, at the bottom of the screen (above the iPhone's home bar). */}
+      <div className="border-t border-stone-200 bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-md space-y-2 px-3 pt-2">
+          {canSend && showQuickReplies && (
+            <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1">
+              {QUICK_REPLIES.map((text) => (
+                <button
+                  key={text}
+                  type="button"
+                  disabled={sending}
+                  onClick={() => sendText(text)}
+                  className="shrink-0 rounded-full border border-stone-300 px-3 py-1 text-sm whitespace-nowrap text-stone-700 hover:bg-stone-50"
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+          {canSend ? (
+            <form onSubmit={send} className="flex gap-2">
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                maxLength={maxLength}
+                placeholder="Message"
+                className="input flex-1 py-2"
+                aria-label="Message"
+              />
+              <button type="submit" disabled={sending || !draft.trim()} className="btn-primary px-4 py-2">
+                Send
+              </button>
+            </form>
+          ) : (
+            <p className="py-2 text-center text-sm text-stone-600">Ride over. Chat is read-only.</p>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
-      )}
-      {canSend ? (
-        <form onSubmit={send} className="flex gap-2">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            maxLength={maxLength}
-            placeholder="Message the pool…"
-            className="input flex-1 py-2"
-            aria-label="Message"
-          />
-          <button type="submit" disabled={sending || !draft.trim()} className="btn-primary px-4 py-2">
-            Send
-          </button>
-        </form>
-      ) : (
-        <p className="text-center text-sm text-stone-600">Ride over. Chat is read-only.</p>
-      )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-    </section>
+      </div>
+    </div>
   );
 }

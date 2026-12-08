@@ -86,7 +86,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
       {pool?.status === "BOOKED" && inPoolWithOthers ? (
         <div className="card text-sm text-stone-700">
           Your ride is booked, so this trip can&apos;t change. Message your pool in the{" "}
-          <Link href={`/pools/${pool.id}#chat`} className="font-semibold text-brand-600 underline">group chat</Link>.
+          <Link href={`/messages/${pool.id}`} className="font-semibold text-brand-600 underline">group chat</Link>.
         </div>
       ) : (
         <div className="card">

@@ -15,19 +15,17 @@ import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
 import { campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
 import { leavePool, respondToRequest, setCarSize, setPickup } from "../actions";
-import { listMessages, markChatRead, MAX_MESSAGE_LENGTH } from "@/lib/chat";
+import { chatSummary, previewOf } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
-import { PoolChat } from "./PoolChat";
 import { POOL_ERRORS } from "../errors";
 import { RatePanel } from "./RatePanel";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
-import { meetOpensAt } from "@/lib/meetup";
 import { reportNoShow } from "../ride-actions";
 import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
 import { cancelType, departureOf } from "@/lib/reliability";
-import { Car, CircleCheck, Flag, Hourglass, MapPin, Moon, Search, TriangleAlert } from "lucide-react";
+import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 
@@ -91,11 +89,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       (pool.pickupSpot ? "other" : "");
   const organizerName = pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "The organizer";
 
-  // Members only: chat history, and (for the booker) the phone numbers riders
-  // chose to share for Uber Split Fare.
-  const messages = isMember ? await listMessages(pool.id) : [];
-  // Opening the ride shows the chat: count it as read (Messages tab).
-  if (isMember) await markChatRead(pool.id, user.id);
+  // Members only: the chat's last message (the chat itself is its own page,
+  // /messages/<id>), and (for the booker) the phone numbers riders chose to
+  // share for Uber Split Fare.
+  const chat = isMember ? await chatSummary(pool.id, user.id) : null;
   const phones = new Map<string, string>();
   if (isMember && pool.bookerId === user.id) {
     const sharing = await prisma.user.findMany({
@@ -426,16 +423,23 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             campus={{ ...campus, label: user.school.campusLabel }}
           />
 
-          <PoolChat
-            poolId={pool.id}
-            meId={user.id}
-            initialMessages={messages}
-            timeZone={tz}
-            canSend={isLive}
-            maxLength={MAX_MESSAGE_LENGTH}
-            pinned={pool.pickupSpot ? `Meet at ${pool.pickupSpot}` : null}
-            showQuickReplies={isLive && Date.now() >= meetOpensAt(pool).getTime()}
-          />
+          {/* The group chat opens as its own full-screen page. */}
+          <Link href={`/messages/${pool.id}`} className="card flex items-center gap-3 py-3 transition hover:border-brand-300">
+            <Ico as={MessageCircle} className="size-6 text-brand-600" />
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-stone-900">Group chat</span>
+              <span className={`block truncate ${chat?.unread ? "font-semibold text-stone-900" : "text-stone-600"}`}>
+                {previewOf(chat?.last ?? null, user.id)}
+              </span>
+            </span>
+            {chat?.unread ? (
+              <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 px-2 text-sm font-bold text-white">
+                {chat.unread > 99 ? "99+" : chat.unread}
+                <span className="sr-only"> unread</span>
+              </span>
+            ) : null}
+            <Ico as={ChevronRight} className="text-stone-500" />
+          </Link>
           {isLive && <details className="card">
             <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
             <form action={leavePool} className="mt-3 space-y-2">

@@ -1,10 +1,10 @@
 // The "Messages" tab: every ride chat you're in, in one place, newest first.
-// Tap one to open that ride (the chat is at the bottom of the ride page).
+// Tap one to open that chat, full screen (/messages/<ride id>).
 // Shows upcoming rides and ones that finished in the last week (to settle up).
 import Link from "next/link";
 import { MessageCircle } from "lucide-react";
 import { requireProfile } from "@/lib/session";
-import { inboxFor } from "@/lib/chat";
+import { inboxFor, previewOf } from "@/lib/chat";
 import { routeLabel } from "@/lib/trips";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { Avatar } from "@/components/Avatar";
@@ -37,14 +37,10 @@ export default async function MessagesPage() {
             const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
             const others = pool.members.filter((m) => m.userId !== user.id);
             const leaveAt = pool.pickupTime ?? pool.windowStart;
-            const preview = last
-              ? last.kind === "SYSTEM"
-                ? last.body
-                : `${last.senderId === user.id ? "You" : last.senderName}: ${last.body}`
-              : "No messages yet. Say hi!";
+            const preview = previewOf(last, user.id);
             return (
               <li key={pool.id}>
-                <Link href={`/pools/${pool.id}#chat`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50">
+                <Link href={`/messages/${pool.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50">
                   <div className="flex shrink-0 -space-x-3">
                     {others.slice(0, 2).map((m) => (
                       <Avatar key={m.userId} src={m.user.image} name={m.user.firstName} size={40} ring />
