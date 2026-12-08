@@ -94,7 +94,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
     <div className="space-y-7 pt-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">My trips</h1>
-        <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
+        <Link href="/board#ride-form" className="btn-primary shrink-0 px-3 py-2">+ New ride</Link>
       </div>
 
       {cancelled && <div className="rounded-2xl bg-stone-100 p-3 text-sm text-stone-700">Trip cancelled.</div>}
@@ -130,7 +130,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
             <HeroIcon as={Car} className="text-stone-300" />
             <p className="font-semibold text-stone-800">No rides coming up</p>
             <p className="text-sm text-stone-600">Post where you&apos;re going and we&apos;ll find people to ride with.</p>
-            <Link href="/trips/new" className="btn-primary">Post a trip</Link>
+            <Link href="/board#ride-form" className="btn-primary">Find or post a ride</Link>
           </div>
         ) : (
           items.map((item) => <div key={item.key}>{item.card}</div>)

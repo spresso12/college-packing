@@ -1,15 +1,15 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { HotspotCategory } from "@prisma/client";
-import { createTrip, type TripFormState } from "./actions";
+import { checkRides, createTrip, type RideOption, type TripFormState } from "./actions";
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
 import { estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange, XL_PRICE_FACTOR } from "@/lib/cost";
 import { haversineKm, type LatLng } from "@/lib/geo";
 import { CARS } from "@/lib/vehicle";
-import { Bus, Lock, MapPin, Search } from "lucide-react";
+import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
 export type HotspotOption = {
@@ -51,6 +51,8 @@ type Props = {
   editTripId?: string;
   // In a pool with others: where you're going can't change.
   placeLocked?: boolean;
+  /** "Good news, Maya!" */
+  firstName?: string | null;
 };
 
 /** What the form starts with. Every field is optional. */
@@ -73,7 +75,7 @@ export type TripFormValues = {
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, shuttle, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
+  hotspots, campusSpots, campusLabel, shuttle, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -102,15 +104,54 @@ export function TripForm({
   const placeLabel =
     destination?.kind === "hotspot" ? destination.hotspot.name : destination?.kind === "place" ? destination.place.publicName : "…";
 
+  // ── Is anyone already going my way? ──
+  // New trips only: as soon as where + when are filled in, we look for rides
+  // you could join (nothing is saved). If there are some, you can join one
+  // right here. If not, the rest of the form opens so you can post yours.
+  const formRef = useRef<HTMLFormElement>(null);
+  const [changes, setChanges] = useState(0); // bumps on every edit, to re-check
+  const [rides, setRides] = useState<{ ready: boolean; options: RideOption[] } | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [postOwn, setPostOwn] = useState(false); // "No thanks, post my own ride"
+  useEffect(() => {
+    if (editing || !destination || !formRef.current) return;
+    const form = formRef.current;
+    let cancelled = false;
+    // Wait until typing pauses, so we don't check on every keystroke.
+    const timer = setTimeout(async () => {
+      setChecking(true);
+      try {
+        const result = await checkRides(new FormData(form));
+        if (!cancelled) setRides(result);
+      } catch {
+        if (!cancelled) setRides(null);
+      } finally {
+        if (!cancelled) setChecking(false);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [editing, destination, direction, wantsXl, changes]);
+
+  const found = rides?.ready ? rides.options : [];
+  // The rest of the form (bags, terminal, notes...): always when editing;
+  // when posting, once we know there's no ride to join (or you chose your own).
+  const showDetails = editing || postOwn || (rides?.ready === true && found.length === 0);
+
   // Submit by hand so React doesn't clear the form if the server finds a problem.
+  // The button you tapped says what to do: post your ride, or join one.
   function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    data.set("intent", button?.value || "post");
     startTransition(() => formAction(data));
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form ref={formRef} onSubmit={onSubmit} onChange={() => setChanges((n) => n + 1)} className="space-y-6">
       {editTripId && <input type="hidden" name="tripId" value={editTripId} />}
       {placeLocked && (
         <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
@@ -283,6 +324,61 @@ export function TripForm({
         </label>
       </fieldset>
 
+      {/* ── Rides already going your way (new trips only) ── */}
+      {!editing && destination && (
+        <section aria-live="polite" className="space-y-3">
+          {!rides?.ready ? (
+            <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
+              {checking ? "Looking for rides going your way…" : "Fill in when you can leave to see rides going your way."}
+            </p>
+          ) : found.length > 0 ? (
+            <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+              <div>
+                <p className="font-semibold text-emerald-800">
+                  <Ico as={CircleCheck} className="mr-1" />
+                  Good news{firstName ? `, ${firstName}` : ""}!
+                </p>
+                <h2 className="text-lg font-bold text-stone-900">
+                  {found.length === 1 ? "There's already a ride." : `There are already ${found.length} rides.`} Would you like to join?
+                </h2>
+              </div>
+              <ul className="space-y-2">
+                {found.map((r) => (
+                  <li key={r.kind + r.id} className="rounded-xl border border-stone-200 bg-white p-3">
+                    <p className="font-semibold text-stone-900">{r.from} → {r.to}</p>
+                    <p className="text-sm text-stone-700">
+                      <Ico as={Users} className="mr-1" />
+                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name} ${p.score}/100`).join(", ")})
+                    </p>
+                    <p className="text-sm text-stone-700">Leaving from {r.leavingFrom} · {r.when}</p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-stone-900">{r.price}</span>
+                      <button type="submit" name="intent" value={`join:${r.kind}:${r.id}`} disabled={pending} className="btn-primary px-4 py-2">
+                        {pending ? "…" : "Join this ride"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-sm text-stone-600">They&apos;ll get your request and can say yes.</p>
+              {!postOwn && (
+                <button type="button" onClick={() => setPostOwn(true)} className="text-sm font-semibold text-brand-600 underline">
+                  No thanks, post my own ride
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
+              <p className="font-semibold text-stone-900">No ride yet.</p>
+              <p className="text-sm text-stone-700">Add a few details below and post yours. We&apos;ll tell you when someone joins.</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* ── The rest: only once you're posting your own ride ── */}
+      <div className={showDetails ? "space-y-6" : "hidden"}>
+
       {/* ── Terminal (airports with terminals only) ── */}
       {isAirport && terminals.length > 0 && (
         <div>
@@ -410,11 +506,12 @@ export function TripForm({
         )}
       </div>
 
-      {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
-
-      <button type="submit" disabled={pending || !destination} className="btn-primary w-full">
-        {pending ? (editing ? "Saving…" : "Posting…") : !destination ? "Choose a destination first" : editing ? "Save changes" : "Post trip"}
+      <button type="submit" name="intent" value="post" disabled={pending || !destination} className="btn-primary w-full">
+        {pending ? (editing ? "Saving…" : "Posting…") : !destination ? "Choose a destination first" : editing ? "Save changes" : "Post my ride"}
       </button>
+      </div>
+
+      {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
     </form>
   );
 }

@@ -3,7 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { listHotspots } from "@/lib/hotspots";
-import { addDays, formatDayLabel, isDateString, localDateString, zonedToUtc } from "@/lib/time";
+import { formatDayLabel } from "@/lib/time";
 import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
@@ -12,15 +12,21 @@ import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
 import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
-import { Car, Plus } from "lucide-react";
-import { Ico, HeroIcon } from "@/components/icons";
+import { Car } from "lucide-react";
+import { HeroIcon } from "@/components/icons";
 import { AirportPrompt } from "./AirportPrompt";
+import { NewRideForm, type NewRideParams } from "@/app/trips/new/NewRideForm";
 
-type Filters = { to?: string; date?: string; dir?: string };
-
-// "Find a ride" (the Rides tab; the URL is still /board): upcoming trips from students at your school.
-// Filters live in the URL (?to=sfo&date=2026-12-12&dir=FROM_CAMPUS) so they're shareable.
-export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters & { blocked?: string; welcome?: string }> }) {
+// The Rides tab (the URL is /board). One place for everything:
+//   1. "Where are you going?": fill in your ride. It shows rides you could
+//      join right away; if there's none, you post yours (TripForm).
+//   2. Every upcoming ride at your school, soonest first, to look around.
+// Links can prefill the form: /board?to=sfo&date=2026-12-12&earliest=09:00&latest=11:00
+export default async function BoardPage({
+  searchParams,
+}: {
+  searchParams: Promise<NewRideParams & { blocked?: string; welcome?: string }>;
+}) {
   const user = await requireProfile();
   const school = user.school;
   const tz = school.timezone;
@@ -33,42 +39,18 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     myOpenTrips(user.id),
   ]);
 
-  // ── Build the database filter from the URL ──
+  // ── Which trips you can see ──
   // Who may see what (blocks, women-only, Uber-only): see lib/visibility.ts.
   const where: Prisma.TripWhereInput = visibleTripsWhere(user, blocked, now);
-  if (filters.to === "other") {
-    where.hotspotId = null;
-  } else if (filters.to) {
-    const h = hotspots.find((x) => x.slug === filters.to);
-    if (h) where.hotspotId = h.id;
-  }
-  if (filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") {
-    where.direction = filters.dir;
-  }
-  if (filters.date && isDateString(filters.date)) {
-    // Trips whose window overlaps that day (in the school's timezone).
-    const dayStart = zonedToUtc(filters.date, "00:00", tz);
-    const dayEnd = zonedToUtc(addDays(filters.date, 1), "00:00", tz);
-    where.earliestDeparture = { lt: dayEnd };
-    where.latestDeparture = { gte: dayStart > now ? dayStart : now };
-  }
 
   const trips = sortForBoard(
     await prisma.trip.findMany({ where, include: tripCardInclude, orderBy: { earliestDeparture: "asc" }, take: 100 }),
   );
 
-  // Open pools (2+ riders, seats left), with the same filters applied.
-  const filterHotspotId = filters.to && filters.to !== "other" ? hotspots.find((h) => h.slug === filters.to)?.id : undefined;
-  const dayRange =
-    filters.date && isDateString(filters.date)
-      ? { start: zonedToUtc(filters.date, "00:00", tz), end: zonedToUtc(addDays(filters.date, 1), "00:00", tz) }
-      : null;
+  // Open pools (2+ riders, seats left).
   const pools = sortForBoard(
     (await openPools(user.schoolId, user.id))
       .filter((p) => poolVisibleTo(user, p))
-      .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
-      .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
-      .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
       .map((p) => ({ ...p, earliestDeparture: p.pickupTime ?? p.windowStart })),
   );
 
@@ -98,18 +80,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     ? trips.filter((t) => t.hotspot?.category === "AIRPORT" && t.userId !== user.id).sort((a, b) => a.earliestDeparture.getTime() - b.earliestDeparture.getTime()).slice(0, 3)
     : [];
 
-  const hasFilters = Boolean(filters.to || filters.date || filters.dir);
-  // "Post it" keeps the place you filtered by, so the form starts filled in.
-  const postParams = new URLSearchParams();
-  if (filters.to && filters.to !== "other") postParams.set("to", filters.to);
-  const postLink = `/trips/new${postParams.size ? `?${postParams}` : ""}`;
-
   return (
     <div className="space-y-7 pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Find a ride</h1>
-        <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
-      </div>
+      <h1 className="text-2xl font-bold">Find a ride</h1>
 
       {filters.welcome && (
         // First visit after signing up: show the airport rides right away.
@@ -126,7 +99,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             <TripCard home={school.shortName} key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay campus={{ lat: school.campusLat, lng: school.campusLng }} />
           ))}
           <div className="grid grid-cols-2 gap-2">
-            <Link href="/trips/new" className="btn-primary py-2">Post a trip</Link>
+            <a href="#ride-form" className="btn-primary py-2">Enter your ride</a>
             <Link href="/invite" className="btn-secondary py-2">Invite friends</Link>
           </div>
         </section>
@@ -142,40 +115,20 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         <div className="rounded-2xl bg-stone-100 p-3 text-sm">Blocked. You won&apos;t see each other. Undo it in your profile.</div>
       )}
 
-      {/* Filters: a plain GET form, so they show up in the URL */}
-      <form className="card grid grid-cols-2 gap-2 p-3" method="get">
-        <select name="to" defaultValue={filters.to ?? ""} className="input col-span-2 py-2 text-sm" aria-label="Destination">
-          <option value="">All destinations</option>
-          {hotspots.map((h) => (
-            <option key={h.id} value={h.slug}>{h.name}</option>
-          ))}
-          <option value="other">Other places</option>
-        </select>
-        <input
-          type="date"
-          name="date"
-          defaultValue={filters.date ?? ""}
-          min={localDateString(now, tz)}
-          className="input py-2 text-sm"
-          aria-label="Date"
-        />
-        <select name="dir" defaultValue={filters.dir ?? ""} className="input py-2 text-sm" aria-label="Direction">
-          <option value="">Both ways</option>
-          <option value="FROM_CAMPUS">Leaving campus</option>
-          <option value="TO_CAMPUS">Back to campus</option>
-        </select>
-        <button type="submit" className="btn-secondary col-span-2 py-2">Filter</button>
-        {hasFilters && (
-          <Link href="/board" className="col-span-2 text-center text-sm text-stone-600 underline">Clear filters</Link>
-        )}
-      </form>
+      {/* 1. Your ride: join one that's already going, or post yours. */}
+      <section id="ride-form" className="card scroll-mt-20 space-y-4">
+        <h2 className="text-lg font-bold">Where are you going?</h2>
+        <NewRideForm user={user} params={filters} />
+      </section>
+
+      {/* 2. Everything coming up, to look around. */}
+      <h2 className="section-title -mb-4">All upcoming rides</h2>
 
       {groups.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">
           <HeroIcon as={Car} className="text-stone-600" />
-          <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
-          <Link href={postLink} className="btn-primary">Post a trip</Link>
-          <p className="text-sm text-stone-600">We&apos;ll tell you when someone matches.</p>
+          <p className="font-semibold">No upcoming rides yet</p>
+          <p className="text-sm text-stone-600">Be the first: enter your ride above. We&apos;ll tell you when someone matches.</p>
         </div>
       ) : (
         groups.map((group) => (
@@ -213,15 +166,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         ))
       )}
 
-      {groups.length > 0 && (
-        <Link href={postLink} className="card flex items-center justify-between text-sm">
-          <span>
-            <span className="block font-semibold"><Ico as={Plus} className="mr-1" />Don&apos;t see your ride?</span>
-            <span className="text-stone-600">Post it. We&apos;ll tell you when someone matches.</span>
-          </span>
-          <span aria-hidden>→</span>
-        </Link>
-      )}
     </div>
   );
 }

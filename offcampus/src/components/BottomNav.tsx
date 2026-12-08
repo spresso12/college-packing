@@ -3,11 +3,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Car, Luggage, MessageCircle, Plus, Radar } from "lucide-react";
+import { Car, Luggage, MessageCircle, Radar } from "lucide-react";
 
 const TABS = [
+  // Rides: enter where you're going (join a ride or post yours), and see all upcoming rides.
   { href: "/board", label: "Rides", icon: Car },
-  { href: "/trips/new", label: "Post", icon: Plus },
   { href: "/nearby", label: "Near me", icon: Radar },
   { href: "/trips", label: "My trips", icon: Luggage },
   // Your profile is the photo in the top bar.
@@ -19,14 +19,14 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
 
   // The tab whose link is the longest match for the current URL is "active".
-  // (So /trips/new highlights "Post", not "My trips".)
+  // (So /trips/abc highlights "My trips".)
   const active = TABS.filter((t) => pathname === t.href || pathname.startsWith(`${t.href}/`)).sort(
     (a, b) => b.href.length - a.href.length,
   )[0]?.href;
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-5">
+      <ul className="mx-auto grid max-w-md grid-cols-4">
         {TABS.map((tab) => (
           <li key={tab.href}>
             <Link
