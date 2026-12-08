@@ -132,7 +132,7 @@ export function NearbyRides({ home }: { home: string }) {
       {!live && (
         <>
           <Slider label="How long will you wait?" range={WAIT_MINUTES} show={waitText} value={wait} onChange={setWait} />
-          <Slider label="How far will you go to meet someone?" range={RADIUS_MILES} show={milesText} value={radius} onChange={setRadiusChoice} />
+          <Slider label="How far will you go?" range={RADIUS_MILES} show={milesText} value={radius} onChange={setRadiusChoice} />
           <Choice label="How many of you?" options={[1, 2, 3, 4].map((n) => ({ value: n, text: String(n) }))} value={party} onChange={setParty} />
           <button type="button" onClick={() => start()} disabled={starting} className="btn-primary w-full gap-2 text-base">
             <LocateFixed aria-hidden strokeWidth={1.75} className="size-5" />
@@ -295,7 +295,8 @@ function Slider({
     <label className="block">
       <span className="flex items-baseline justify-between gap-3">
         <span className="label mb-0">{label}</span>
-        <span className="text-lg font-bold text-stone-900">{show(value)}</span>
+        {/* "Up to": you wait at most this long, and go at most this far. */}
+        <span className="text-lg font-bold whitespace-nowrap text-stone-900">Up to {show(value)}</span>
       </span>
       <input
         type="range"
