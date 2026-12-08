@@ -15,7 +15,7 @@ export const POOL_ERRORS: Record<string, string> = {
   stale: "That request was already handled.",
   pickup_spot: "Choose a pickup spot from the list, or type one in.",
   pickup_time: "The pickup time has to be inside the shared window.",
-  pickup_specific: "For somewhere else, say what to stand in front of AND the street the car stops on.",
+  pickup_specific: "For somewhere else, say what to stand in front of AND which street it's on.",
   pickup_note: "Keep the meeting spot short (80 characters) and the note under 200.",
   // The car (older XL rides only)
   not_car_chooser: "Only the organizer can change the car.",

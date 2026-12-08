@@ -1,6 +1,6 @@
 // Edit one of your own upcoming trips. Uses the same form as "Post a trip",
 // filled in with the trip's current details.
-import { spotNote, terminalSpots } from "@/lib/meetup";
+import { placeMapQuery, spotNote, terminalSpots } from "@/lib/meetup";
 import Link from "next/link";
 import { shuttleOf } from "@/lib/shuttle";
 import { notFound, redirect } from "next/navigation";
@@ -46,7 +46,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
     terminalSpots: terminalSpots(h.slug),
-    pickupSpot: h.meetingSpots[0] ? { name: h.meetingSpots[0].name, note: spotNote(h.meetingSpots[0]) } : null,
+    pickupSpot: h.meetingSpots[0] ? { name: h.meetingSpots[0].name, note: spotNote(h.meetingSpots[0]), map: placeMapQuery(h.slug) } : null,
     lat: h.lat,
     lng: h.lng,
   }));

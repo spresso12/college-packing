@@ -388,10 +388,10 @@ export async function setPickup(formData: FormData) {
     defaultNote = at.note;
   } else if (spot === "other") {
     // Somewhere specific: both a landmark ("In front of Blue Bottle Coffee")
-    // and the street the car stops on, so nobody has to guess.
+    // and the street it's on, so nobody has to guess.
     if (!spotOther || !spotStreet) fail(poolPath, "pickup_specific");
     pickup = { pickupSpot: spotOther, pickupLat: null, pickupLng: null };
-    defaultNote = `Car stops on ${spotStreet}.`;
+    defaultNote = `On ${spotStreet}.`;
   } else {
     fail(poolPath, "pickup_spot");
   }

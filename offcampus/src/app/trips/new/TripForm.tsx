@@ -10,6 +10,7 @@ import { MAX_PARTY } from "@/lib/vehicle";
 import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { RequestNoteField } from "@/components/RequestNoteField";
+import { FIND_EACH_OTHER, mapSearchUrl } from "@/lib/meetup";
 
 export type HotspotOption = {
   id: string;
@@ -19,14 +20,14 @@ export type HotspotOption = {
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
   // Coming back: the exact spot riders meet at this place, e.g. "Trader Joe's front door".
-  pickupSpot: { name: string; note: string | null } | null;
+  pickupSpot: { name: string; note: string | null; map: string | null } | null;
   // Airports, coming back: the exact sign to meet at, per terminal.
-  terminalSpots: Record<string, { spot: string; note: string }>;
+  terminalSpots: Record<string, { spot: string; note: string; map: string }>;
   lat: number;
   lng: number;
 };
 
-/** A campus meeting spot: a landmark, where exactly to stand, and the street the car stops on. */
+/** A campus meeting spot: a landmark, where exactly to stand, and the street it's on. */
 export type CampusSpotOption = { id: string; name: string; meetNote: string | null; street: string | null };
 
 type Destination =
@@ -270,6 +271,12 @@ export function TripForm({
               <Ico as={MapPin} className="mr-1" />Meet at: {destination.hotspot.pickupSpot.name}
             </p>
             {destination.hotspot.pickupSpot.note && <p className="mt-0.5 text-stone-700">{destination.hotspot.pickupSpot.note}</p>}
+            <p className="mt-1 text-stone-600">{FIND_EACH_OTHER}</p>
+            {destination.hotspot.pickupSpot.map && (
+              <a href={mapSearchUrl(destination.hotspot.pickupSpot.map)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand-600 underline">
+                Open in Maps ↗
+              </a>
+            )}
           </div>
         )}
         {destination?.kind === "place" && (
@@ -318,6 +325,10 @@ export function TripForm({
                 <Ico as={MapPin} className="mr-1" />Meet at: {destination.hotspot.terminalSpots[terminal].spot}
               </p>
               <p className="mt-0.5 text-stone-700">{destination.hotspot.terminalSpots[terminal].note}</p>
+              <a href={mapSearchUrl(destination.hotspot.terminalSpots[terminal].map)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand-600 underline">
+                Open in Maps ↗
+              </a>
+              <p className="mt-1 text-stone-600">{FIND_EACH_OTHER}</p>
               <p className="mt-1 text-stone-600">You only see riders arriving at {terminal} too.</p>
             </div>
           )}
@@ -499,10 +510,10 @@ export function TripForm({
           {(() => {
             const chosen = campusSpots.find((s) => s.id === campusSpotId);
             return chosen?.meetNote ? (
-              <p className="rounded-xl bg-stone-50 p-2 text-sm text-stone-600">
-                <Ico as={MapPin} className="mr-1" />{chosen.meetNote}
-                {chosen.street && <> The car picks you up on <strong>{chosen.street}</strong>.</>}
-              </p>
+              <div className="space-y-1 rounded-xl bg-stone-50 p-2 text-sm text-stone-600">
+                <p><Ico as={MapPin} className="mr-1" />{chosen.meetNote}</p>
+                <p>{FIND_EACH_OTHER}</p>
+              </div>
             ) : null;
           })()}
           {campusSpotId && (

@@ -28,6 +28,7 @@ import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 import { payAppNames } from "@/lib/profile-options";
+import { FIND_EACH_OTHER, meetingMapUrl } from "@/lib/meetup";
 
 type Search = { car?: string; handles?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
@@ -323,14 +324,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <div className="space-y-1 rounded-xl bg-brand-50 p-3">
                 <p className="font-medium"><Ico as={MapPin} className="mr-1" />{pool.pickupSpot}</p>
                 {pool.pickupNote && <p className="text-stone-700">{pool.pickupNote}</p>}
-                {pool.pickupLat != null && pool.pickupLng != null && (
-                  <a
-                    href={`https://www.openstreetmap.org/?mlat=${pool.pickupLat}&mlon=${pool.pickupLng}#map=18/${pool.pickupLat}/${pool.pickupLng}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-sm font-semibold text-brand-600"
-                  >
-                    Open map ↗
+                <p className="text-stone-600">{FIND_EACH_OTHER}</p>
+                {meetingMapUrl(pool) && (
+                  <a href={meetingMapUrl(pool)!} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold text-brand-600 underline">
+                    <Ico as={MapPin} className="mr-1" />Open in Maps ↗
                   </a>
                 )}
               </div>
@@ -365,9 +362,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     <input
                       name="spotStreet"
                       maxLength={60}
-                      placeholder="Street the car stops on, e.g. Ramona St at University Ave"
+                      placeholder="Which street, e.g. Ramona St at University Ave"
                       className="input"
-                      aria-label="Street the car stops on"
+                      aria-label="Which street"
                     />
                   </fieldset>
                   <label className="text-sm font-medium text-stone-600" htmlFor="time">

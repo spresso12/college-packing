@@ -90,8 +90,8 @@ export const SCHOOLS: SchoolConfig[] = [
       {
         slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", address: "95 University Ave, Palo Alto, CA 94301", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20,
         meetingSpots: [{
-          slug: "pa-alma-st", name: "Palo Alto Caltrain, Alma St pick-up area", street: "Alma St",
-          meetNote: "In the pick-up/drop-off area on Alma St, on the east side of the Palo Alto Caltrain station, 95 University Ave, Palo Alto.",
+          slug: "pa-alma-st", name: "Palo Alto Caltrain station, Alma St side", street: "Alma St",
+          meetNote: "Right at the station, so you can meet as soon as you get off the train. Go to the Alma St side of the station (east side of the tracks) and wait in the pick-up/drop-off area. 95 University Ave, Palo Alto.",
           lat: 37.4431, lng: -122.1641, sortOrder: 1,
         }],
       },
@@ -114,8 +114,8 @@ export const SCHOOLS: SchoolConfig[] = [
       {
         slug: "california-ave", name: "California Ave Caltrain station", address: "101 California Ave, Palo Alto, CA 94306", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23,
         meetingSpots: [{
-          slug: "cal-ave-station", name: "California Ave Caltrain, station entrance", street: "California Ave",
-          meetNote: "At the end of California Ave by the Caltrain station entrance, 101 California Ave, Palo Alto.",
+          slug: "cal-ave-station", name: "California Ave Caltrain station entrance", street: "California Ave",
+          meetNote: "Right at the station, so you can meet as soon as you get off the train. Wait at the station entrance at the end of California Ave. 101 California Ave, Palo Alto.",
           lat: 37.4293, lng: -122.1421, sortOrder: 1,
         }],
       },
@@ -123,7 +123,7 @@ export const SCHOOLS: SchoolConfig[] = [
         slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", address: "855 El Camino Real, Palo Alto, CA 94301", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24,
         meetingSpots: [{
           slug: "tj-front-door", name: "Trader Joe's front door",
-          meetNote: "At the front door of Trader Joe's, 855 El Camino Real, Palo Alto (Town & Country Village). The car stops in the parking lot in front.",
+          meetNote: "At the front door of Trader Joe's, 855 El Camino Real, Palo Alto (Town & Country Village).",
           lat: 37.4383, lng: -122.159, sortOrder: 1,
         }],
       },
@@ -131,7 +131,7 @@ export const SCHOOLS: SchoolConfig[] = [
         slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", address: "555 Showers Dr, Mountain View, CA 94040", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25,
         meetingSpots: [{
           slug: "target-front-door", name: "Target front door",
-          meetNote: "At the front door of Target, 555 Showers Dr, Mountain View. The car stops in the parking lot in front.",
+          meetNote: "At the front door of Target, 555 Showers Dr, Mountain View.",
           lat: 37.4032, lng: -122.108, sortOrder: 1,
         }],
       },
@@ -139,7 +139,7 @@ export const SCHOOLS: SchoolConfig[] = [
         slug: "costco-mountain-view", name: "Costco (Mountain View)", address: "1000 N Rengstorff Ave, Mountain View, CA 94043", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26,
         meetingSpots: [{
           slug: "costco-front-door", name: "Costco front door",
-          meetNote: "At the front door of Costco, 1000 N Rengstorff Ave, Mountain View. The car stops in the parking lot in front.",
+          meetNote: "At the front door of Costco, 1000 N Rengstorff Ave, Mountain View.",
           lat: 37.4206, lng: -122.0959, sortOrder: 1,
         }],
       },
@@ -162,7 +162,7 @@ export const SCHOOLS: SchoolConfig[] = [
       },
       {
         slug: "faculty-club", name: "Faculty Club (Central Campus, near Tresidder)", street: "Lagunita Dr",
-        meetNote: "On Lagunita Dr in front of the Faculty Club (439 Lagunita Dr). Tresidder's front faces White Plaza, where cars can't go, so meet here instead.",
+        meetNote: "On Lagunita Dr in front of the Faculty Club (439 Lagunita Dr). It's the closest spot on a road to Tresidder, whose front faces White Plaza.",
         lat: 37.4236601, lng: -122.1717641, sortOrder: 3,
       },
       {

@@ -53,14 +53,14 @@ describe("autoMeetingSpot", () => {
 });
 
 describe("spot text", () => {
-  it("adds the street unless the note already says it", () => {
-    expect(spotNote({ meetNote: "In front of AOERC.", street: "Santa Teresa St" })).toBe("In front of AOERC. Car stops on Santa Teresa St.");
-    expect(spotNote({ meetNote: "On Santa Teresa St by AOERC.", street: "Santa Teresa St" })).toBe("On Santa Teresa St by AOERC.");
+  it("never mentions a car (no car is called yet, it's just where you meet)", () => {
+    expect(spotNote({ meetNote: "In front of AOERC.", street: "Santa Teresa St" })).toBe("In front of AOERC.");
+    expect(spotNote({ meetNote: null, street: "Santa Teresa St" })).toBe("On Santa Teresa St.");
     expect(spotNote({ meetNote: null, street: null })).toBeNull();
   });
   it("builds the chat message", () => {
-    expect(meetingSpotMessage("AOERC", "Car stops on Santa Teresa St.", "Maya", "6:30 AM")).toBe(
-      "Maya set the meeting spot: AOERC at 6:30 AM. Car stops on Santa Teresa St.",
+    expect(meetingSpotMessage("AOERC", "On Santa Teresa St.", "Maya", "6:30 AM")).toBe(
+      "Maya set the meeting spot: AOERC at 6:30 AM. On Santa Teresa St.",
     );
     expect(meetingSpotMessage("AOERC", null, null, null)).toBe("Meeting spot: AOERC");
   });
