@@ -11,7 +11,7 @@ import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetCode, meetOpensAt, meetProgress }
 import { Avatar } from "@/components/Avatar";
 import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions";
 import { MeetCode } from "./MeetCode";
-import { Car, Lock, MapPin } from "lucide-react";
+import { Car, MapPin } from "lucide-react";
 import { Ico } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 
@@ -32,55 +32,54 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
     <section id="meet" className="card scroll-mt-20 space-y-3 text-sm">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Find each other</h2>
-        <span className="text-sm text-stone-600"><Ico as={Lock} className="mr-1" />Pool only</span>
+        {/* Only once check-in is open: before that, nobody could have checked in. */}
+        {open && (
+          <span className={`text-sm font-semibold ${everyoneHere ? "text-emerald-800" : "text-stone-600"}`}>
+            {here} of {total} here
+          </span>
+        )}
       </div>
-
-      <p className="text-stone-600">
-        Meet at <strong>{pool.pickupSpot ?? "the meeting spot"}</strong> first. Nobody books the car until everyone is
-        there.
-      </p>
 
       {/* A shared color + word, so riders can recognize each other at a busy spot */}
       <MeetCode label={code.label} hex={code.hex} names={names} />
-      <p className="hint">
-        Not sure it&apos;s them? Ask &ldquo;{code.label}?&rdquo;. Only your pool knows the code.
-      </p>
 
       {/* Everyone, with big photos so you can spot them */}
-      <ul className="grid grid-cols-2 gap-3">
+      <ul className="space-y-2">
         {members.map((m) => (
-          <li key={m.id} className={`rounded-xl p-3 text-center ${m.atMeetingSpotAt ? "bg-emerald-50" : "bg-stone-50"}`}>
-            <div className="flex justify-center">
-              <Avatar src={m.user.image} name={m.user.firstName} size={72} />
+          <li key={m.id} className="flex items-center gap-3">
+            <Avatar src={m.user.image} name={m.user.firstName} size={44} />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{m.userId === meId ? "You" : m.user.firstName}</p>
+              {m.findMeNote && <p className="truncate text-stone-600">&ldquo;{m.findMeNote}&rdquo;</p>}
             </div>
-            <p className="mt-1 font-medium">{m.userId === meId ? "You" : m.user.firstName}</p>
-            <p className={`text-sm ${m.atMeetingSpotAt ? "font-medium text-emerald-800" : "text-stone-600"}`}>
-              {m.atMeetingSpotAt ? `Here since ${formatTime(m.atMeetingSpotAt, timeZone)}` : "On the way"}
-            </p>
-            {m.findMeNote && <p className="mt-1 text-sm text-stone-700">&ldquo;{m.findMeNote}&rdquo;</p>}
+            {/* Only what we know: they tapped "I'm here", or they haven't yet.
+                (We never guess "on the way".) */}
+            {(open || m.atMeetingSpotAt) && (
+              <span className={`shrink-0 text-sm ${m.atMeetingSpotAt ? "font-semibold text-emerald-800" : "text-stone-600"}`}>
+                {m.atMeetingSpotAt ? "Here" : "Not here yet"}
+              </span>
+            )}
           </li>
         ))}
       </ul>
 
-      <p className={`rounded-xl p-2 text-sm ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
-        {everyoneHere
-          ? booked
-            ? "Everyone's here and the car is booked. Pay or accept Split Fare before you get in."
-            : "Everyone's here. Time to book."
-          : `${here} of ${total} at the meeting spot.`}
-      </p>
+      {everyoneHere && (
+        <p className="rounded-xl bg-emerald-50 p-2 text-sm font-semibold text-emerald-900">
+          {booked ? "Everyone's here. Pay before you get in." : "Everyone's here. Time to book."}
+        </p>
+      )}
 
       {/* Which car: the booker copies it from the Uber/Lyft app */}
       {booked && pool.carDescription && (
         <p className="rounded-xl bg-brand-50 p-3 text-brand-900">
           <Ico as={Car} className="mr-1" />Look for: <strong>{pool.carDescription}</strong>
-          <span className="block text-sm">Check the plate before you get in.</span>
+          <span className="block text-sm">Check the plate.</span>
         </p>
       )}
       {booked && isBooker && (
         <form action={setCarDescription} className="space-y-1">
           <input type="hidden" name="poolId" value={pool.id} />
-          <label htmlFor="car" className="text-sm font-medium text-stone-600">Your car (from the app)</label>
+          <label htmlFor="car" className="text-sm font-medium text-stone-600">Your car</label>
           <div className="flex gap-2">
             <input
               id="car"
@@ -98,7 +97,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       {/* My own check-in */}
       {!open ? (
         <p className="text-sm text-stone-600">
-          &ldquo;I&apos;m here&rdquo; opens at {formatTime(opensAt, timeZone)}.
+          Check-in opens at {formatTime(opensAt, timeZone)}.
         </p>
       ) : me.atMeetingSpotAt ? (
         <form action={arriveAtSpot}>
@@ -109,7 +108,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       ) : (
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
-          <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;m at the meeting spot</button>
+          <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;m here</button>
         </form>
       )}
 

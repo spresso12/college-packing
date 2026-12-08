@@ -111,8 +111,8 @@ export async function setPayDirect(formData: FormData) {
       poolId,
       user.id,
       direct
-        ? `${user.firstName} will pay ${booker} back with Venmo, Cash App or Zelle instead of Uber Split Fare.`
-        : `${user.firstName} will use Uber Split Fare after all.`,
+        ? `${user.firstName} will pay ${booker} directly.`
+        : `${user.firstName} is back on Uber Split Fare.`,
     );
   });
   stay(poolId);
@@ -153,8 +153,9 @@ export async function setSplitMethod(formData: FormData) {
   await prisma.$transaction(async (tx) => {
     await tx.pool.update({ where: { id: poolId }, data: { splitMethod: method } });
     if (changed) {
-      const how = method === "UBER_SPLIT_FARE" ? "Uber Split Fare" : `paying ${user.firstName} back`;
-      await postSystemMessage(tx, poolId, user.id, `${user.firstName} changed how we split the fare: ${how}.`);
+      const text =
+        method === "UBER_SPLIT_FARE" ? `${user.firstName} switched to Uber Split Fare.` : `Everyone now pays ${user.firstName} back directly.`;
+      await postSystemMessage(tx, poolId, user.id, text);
     }
   });
   stay(poolId);
@@ -200,8 +201,8 @@ export async function markBooked(formData: FormData) {
     const total = fare !== null ? ` (${formatDollars(fare)} total)` : "";
     const next =
       method === "UBER_SPLIT_FARE"
-        ? `Watch for the Split Fare invite in your Uber app and accept it before the ride ends.${directPayers.length ? " Paying directly? Use the buttons on this page." : ""}`
-        : "Pay your share using the buttons on this page.";
+        ? "Accept the Split Fare invite in Uber."
+        : "Pay your share on this page.";
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} booked the ride${total}. ${next}`);
   });
   queueNotifications(

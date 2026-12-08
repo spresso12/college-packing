@@ -176,7 +176,7 @@ export async function syncPool(db: Db, poolId: string) {
 
   if (carSize === "XL" && pool.carSize !== "XL" && approved.length >= 2) {
     const asker = approved.find((m) => m.trip?.wantsXl)?.user.firstName ?? "A rider";
-    await postSystemMessage(db, poolId, creatorId, `${asker} asked for an UberXL, so this ride is an UberXL (up to 6 riders).`);
+    await postSystemMessage(db, poolId, creatorId, `${asker} asked for an UberXL.`);
   }
   if (switchToPayBack && approved.length >= 2) {
     const name = approved.find((m) => m.userId === bookerId)?.user.firstName ?? "The booker";
@@ -184,7 +184,7 @@ export async function syncPool(db: Db, poolId: string) {
       db,
       poolId,
       bookerId ?? creatorId,
-      `Not everyone has Uber, so ${name} pays the fare and everyone pays ${name} back with Venmo, Cash App or Zelle.`,
+      `Not everyone has Uber, so everyone pays ${name} back.`,
     );
   }
 

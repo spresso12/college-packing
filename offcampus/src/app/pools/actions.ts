@@ -460,8 +460,8 @@ export async function setCarSize(formData: FormData) {
       pool.id,
       user.id,
       size === "XL"
-        ? `${user.firstName} switched to an UberXL: room for up to ${CARS.XL.passengers} riders. It costs more, but the fare is split more ways.`
-        : `${user.firstName} switched back to a regular car (up to ${CARS.STANDARD.passengers} riders).`,
+        ? `${user.firstName} switched to an UberXL (up to ${CARS.XL.passengers} riders).`
+        : `${user.firstName} switched to a regular car.`,
     );
   });
   stay(pool.id);

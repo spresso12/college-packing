@@ -4,7 +4,7 @@
 // page is open and visible (no websockets needed).
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat";
-import { Lock, Pin } from "lucide-react";
+import { Pin } from "lucide-react";
 import { Ico } from "@/components/icons";
 
 const POLL_MS = 4000;
@@ -119,7 +119,6 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
     <section id="chat" className="card scroll-mt-20 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Group chat</h2>
-        <span className="text-sm text-stone-600"><Ico as={Lock} className="mr-1" />Pool only</span>
       </div>
       {pinned && <p className="rounded-xl bg-brand-50 p-2 text-sm text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
 
@@ -183,10 +182,9 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
           </button>
         </form>
       ) : (
-        <p className="text-center text-sm text-stone-600">This pool is over. Chat is read-only.</p>
+        <p className="text-center text-sm text-stone-600">Ride over. Chat is read-only.</p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <p className="hint">No need to swap phone numbers. Don&apos;t share your room number.</p>
     </section>
   );
 }
