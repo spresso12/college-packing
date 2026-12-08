@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { CodeForm } from "./CodeForm";
 import { Mail } from "lucide-react";
 import { HeroIcon } from "@/components/icons";
@@ -29,9 +28,6 @@ export default function CheckEmailPage() {
         </p>
       )}
       <CodeForm />
-      <Link href="/signin" className="inline-block text-sm text-brand-600 underline">
-        Use a different email
-      </Link>
     </div>
   );
 }
