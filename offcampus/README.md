@@ -69,6 +69,16 @@ The `pgbouncer=true` at the end of `DATABASE_URL` is needed for this local datab
 With `AUTH_RESEND_KEY` left empty, no email is sent. The sign-in link is **printed in the terminal**
 running `npm run dev`. Copy it into your browser.
 
+## What's built so far
+| Milestone | Pages |
+|---|---|
+| 1. Auth + schools | `/signin`, `/profile`, `/admin/hotspots`, `/terms`, `/privacy`, `/guidelines` |
+| 2. Trips + ride board | `/board` (filters, break mode), `/trips/new` (hotspots + place search), `/trips`, `/trips/[id]`, `/admin` |
+
+Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ UTC), `geo.ts`
+(distances), `vehicle.ts` (who and what fits in one car), `trip-rules.ts` (valid departure windows),
+`geocode.ts` (place search).
+
 ## Useful commands
 | Command | What it does |
 |---|---|
@@ -76,7 +86,8 @@ running `npm run dev`. Copy it into your browser.
 | `npm test` | Run the unit tests |
 | `npm run typecheck` | Check TypeScript types |
 | `npm run db:studio` | Browse/edit the database in your browser |
-| `npm run db:seed` | Re-load schools & sample data (safe to repeat) |
+| `npm run db:seed` | Re-load schools & sample data (safe to repeat; sample trips move to start tomorrow) |
+| `npm run build` | Production build. **Stop `npm run dev` first**: both use the `.next` folder |
 | `npx prisma migrate dev --name <what-changed>` | Apply schema changes after editing `schema.prisma` |
 
 ## Adding a new school

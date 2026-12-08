@@ -17,7 +17,7 @@ export default async function SignInPage({
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  if (await getCurrentUser()) redirect("/home");
+  if (await getCurrentUser()) redirect("/board");
 
   const { error } = await searchParams;
   const message = error ? (ERROR_MESSAGES[error] ?? "Something went wrong. Please try again.") : null;

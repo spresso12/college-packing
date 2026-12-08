@@ -2,9 +2,9 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 
-// Landing page for signed-out visitors. Signed-in users skip straight to /home.
+// Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
 export default async function LandingPage() {
-  if (await getCurrentUser()) redirect("/home");
+  if (await getCurrentUser()) redirect("/board");
 
   return (
     <div className="space-y-8 pt-10">

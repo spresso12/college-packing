@@ -1,0 +1,133 @@
+import Link from "next/link";
+import type { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { requireProfile } from "@/lib/session";
+import { listHotspots } from "@/lib/hotspots";
+import { addDays, formatDayLabel, isDateString, localDateString, zonedToUtc } from "@/lib/time";
+import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
+import { TripCard } from "@/components/TripCard";
+
+type Filters = { to?: string; date?: string; dir?: string };
+
+// The ride board: upcoming trips from students at your school.
+// Filters live in the URL (?to=sfo&date=2026-12-12&dir=FROM_CAMPUS) so they're shareable.
+export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters> }) {
+  const user = await requireProfile();
+  const school = user.school;
+  const tz = school.timezone;
+  const filters = await searchParams;
+  const now = new Date();
+
+  const [hotspots, blocked] = await Promise.all([listHotspots(user.schoolId), blockedUserIds(user.id)]);
+
+  // ── Build the database filter from the URL ──
+  const where: Prisma.TripWhereInput = {
+    schoolId: user.schoolId, // never show other schools' trips
+    status: "OPEN",
+    latestDeparture: { gte: now }, // hide trips whose window has passed
+    userId: { notIn: blocked },
+    user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
+  };
+  if (filters.to === "other") {
+    where.hotspotId = null;
+  } else if (filters.to) {
+    const h = hotspots.find((x) => x.slug === filters.to);
+    if (h) where.hotspotId = h.id;
+  }
+  if (filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") {
+    where.direction = filters.dir;
+  }
+  if (filters.date && isDateString(filters.date)) {
+    // Trips whose window overlaps that day (in the school's timezone).
+    const dayStart = zonedToUtc(filters.date, "00:00", tz);
+    const dayEnd = zonedToUtc(addDays(filters.date, 1), "00:00", tz);
+    where.earliestDeparture = { lt: dayEnd };
+    where.latestDeparture = { gte: dayStart > now ? dayStart : now };
+  }
+
+  const trips = sortForBoard(
+    await prisma.trip.findMany({ where, include: tripCardInclude, orderBy: { earliestDeparture: "asc" }, take: 100 }),
+    school.breakModeOn,
+  );
+
+  // Group trips under day headings ("Today", "Tomorrow", "Sat, Dec 12").
+  // In break mode, airport trips come first in a group of their own.
+  const groups: { title: string; trips: typeof trips }[] = [];
+  for (const trip of trips) {
+    const title =
+      school.breakModeOn && trip.hotspot?.category === "AIRPORT"
+        ? `✈️ Airport rides · ${formatDayLabel(trip.earliestDeparture, tz, now)}`
+        : formatDayLabel(trip.earliestDeparture, tz, now);
+    const last = groups[groups.length - 1];
+    if (last?.title === title) last.trips.push(trip);
+    else groups.push({ title, trips: [trip] });
+  }
+
+  const hasFilters = Boolean(filters.to || filters.date || filters.dir);
+
+  return (
+    <div className="space-y-5 pt-4">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Ride board</h1>
+          <p className="text-sm text-slate-600">Upcoming trips from {school.shortName} students</p>
+        </div>
+        <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
+      </div>
+
+      {school.breakModeOn && (
+        <div className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900">
+          ✈️ <strong>Break mode:</strong> airport rides are shown first. Post your flight early to find a match!
+        </div>
+      )}
+
+      {/* Filters: a plain GET form, so they show up in the URL */}
+      <form className="card grid grid-cols-2 gap-2 p-3" method="get">
+        <select name="to" defaultValue={filters.to ?? ""} className="input col-span-2 py-2 text-sm" aria-label="Destination">
+          <option value="">All destinations</option>
+          {hotspots.map((h) => (
+            <option key={h.id} value={h.slug}>{h.name}</option>
+          ))}
+          <option value="other">Other places</option>
+        </select>
+        <input
+          type="date"
+          name="date"
+          defaultValue={filters.date ?? ""}
+          min={localDateString(now, tz)}
+          className="input py-2 text-sm"
+          aria-label="Date"
+        />
+        <select name="dir" defaultValue={filters.dir ?? ""} className="input py-2 text-sm" aria-label="Direction">
+          <option value="">Both ways</option>
+          <option value="FROM_CAMPUS">Leaving campus</option>
+          <option value="TO_CAMPUS">Back to campus</option>
+        </select>
+        <button type="submit" className="btn-secondary col-span-2 py-2">Filter</button>
+        {hasFilters && (
+          <Link href="/board" className="col-span-2 text-center text-xs text-slate-500 underline">Clear filters</Link>
+        )}
+      </form>
+
+      {groups.length === 0 ? (
+        <div className="card space-y-3 py-8 text-center">
+          <p className="text-3xl">🚗</p>
+          <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
+          <p className="text-sm text-slate-600">Post yours. Others going the same way will be able to find you.</p>
+          <Link href="/trips/new" className="btn-primary">Post a trip</Link>
+        </div>
+      ) : (
+        groups.map((group) => (
+          <section key={group.title} className="space-y-2">
+            <h2 className="text-sm font-semibold text-slate-500">{group.title}</h2>
+            {group.trips.map((trip) => (
+              <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={trip.userId === user.id} />
+            ))}
+          </section>
+        ))
+      )}
+
+      <p className="text-center text-xs text-slate-400">Matching and ride pools arrive in Milestone 3.</p>
+    </div>
+  );
+}

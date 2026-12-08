@@ -7,14 +7,14 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-md items-center justify-between px-4">
-        <Link href={user ? "/home" : "/"} className="text-lg font-extrabold tracking-tight text-indigo-600">
+        <Link href={user ? "/board" : "/"} className="text-lg font-extrabold tracking-tight text-indigo-600">
           OffCampus
         </Link>
 
         {user ? (
           <nav className="flex items-center gap-3 text-sm">
             {isAdmin(user) && (
-              <Link href="/admin/hotspots" className="font-medium text-slate-600">
+              <Link href="/admin" className="font-medium text-slate-600">
                 Admin
               </Link>
             )}

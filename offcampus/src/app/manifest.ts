@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "OffCampus",
     short_name: "OffCampus",
     description: "Split rides with verified students from your school.",
-    start_url: "/home",
+    start_url: "/board",
     display: "standalone",
     background_color: "#f8fafc",
     theme_color: "#4f46e5",

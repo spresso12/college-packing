@@ -1,0 +1,62 @@
+import Link from "next/link";
+import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
+import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
+import { CATEGORY_LABELS } from "@/lib/hotspots";
+
+type Props = {
+  trip: TripWithPeople;
+  timeZone: string;
+  isMine: boolean;
+  showDay?: boolean; // the board shows the day in a heading instead
+};
+
+/** One trip on the ride board or in "My trips". */
+export function TripCard({ trip, timeZone, isMine, showDay = false }: Props) {
+  const { from, to } = routeLabel(trip.direction, trip.placeName);
+  const icon = trip.hotspot ? CATEGORY_LABELS[trip.hotspot.category].icon : "📍";
+  const bags = [
+    trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
+    trip.smallBags > 0 && `${trip.smallBags} backpack${trip.smallBags > 1 ? "s" : ""}`,
+  ].filter(Boolean);
+
+  return (
+    <Link href={`/trips/${trip.id}`} className="card block transition hover:border-indigo-300">
+      <div className="flex items-start gap-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={trip.user.image ?? ""} alt="" className="h-10 w-10 shrink-0 rounded-full bg-slate-200 object-cover" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">
+            {icon} {from} → {to}
+          </p>
+          <p className="text-sm text-slate-700">
+            {showDay && `${formatDayLabel(trip.earliestDeparture, timeZone)} · `}
+            {formatWindow(trip.earliestDeparture, trip.latestDeparture, timeZone)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            {isMine ? "You" : trip.user.firstName}
+            {trip.user.classYear && !isMine && ` · ${trip.user.classYear}`}
+            {` · ${trip.partySize} ${trip.partySize === 1 ? "person" : "people"}`}
+            {bags.length > 0 && ` · ${bags.join(", ")}`}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            {isMine && <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-medium text-indigo-700">Your trip</span>}
+            {trip.status !== "OPEN" && (
+              <span className="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-700">{trip.status.toLowerCase()}</span>
+            )}
+            {trip.flightTime && (
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+                ✈️ Flight {formatTime(trip.flightTime, timeZone)}
+              </span>
+            )}
+            {isLateNight(trip, timeZone) && (
+              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">🌙 Late night</span>
+            )}
+            {trip.user.reliabilityScore < 80 && !isMine && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Reliability {trip.user.reliabilityScore}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}

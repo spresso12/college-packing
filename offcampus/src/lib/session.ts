@@ -62,6 +62,6 @@ export function isAdmin(user: CurrentUser): boolean {
 
 export async function requireAdmin(): Promise<CurrentUser> {
   const user = await requireProfile();
-  if (!isAdmin(user)) redirect("/home");
+  if (!isAdmin(user)) redirect("/board");
   return user;
 }

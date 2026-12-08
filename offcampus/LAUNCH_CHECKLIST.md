@@ -18,4 +18,6 @@ This list is updated after each milestone. None of it is legal advice. Items mar
 - [ ] **Profile photos** are stored as small data URLs in Postgres (fine for an MVP). Move them to file storage (e.g. Vercel Blob or S3) before the user base grows.
 - [ ] **Exact-domain matching:** only `@stanford.edu` is accepted, not subdomains like `@alumni.stanford.edu`. Decide whether alumni should be allowed.
 - [ ] **Rate limits** on sign-in emails (Milestone 5). Until then, someone could trigger lots of sign-in emails.
+- [ ] **Place search provider.** Photon (photon.komoot.io) is free but fair-use only, with no uptime guarantee. Before launch, self-host Photon or switch to a paid geocoder (Mapbox, Google). Only `src/lib/geocode.ts` needs to change. Keep the "© OpenStreetMap contributors" credit wherever OSM data is shown.
+- [ ] **Late-night windows across midnight** (e.g. 11pm–1am) can't be entered yet. Latest must be after earliest on the same day. Decide whether to support it.
 - [ ] Back up the production database (Neon/Supabase have point-in-time restore on paid plans).

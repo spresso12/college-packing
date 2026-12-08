@@ -87,6 +87,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
   revalidatePath("/", "layout"); // refresh the header avatar everywhere
 
   // New users go straight to the app; returning users stay on the page.
-  if (isFirstTime) redirect("/home");
+  if (isFirstTime) redirect("/board");
   return { saved: true };
 }

@@ -23,5 +23,5 @@ export async function requestSignInLink(_prev: SignInState, formData: FormData):
 
   // Sends the email and redirects to /signin/check-email.
   // (signIn works by throwing a redirect, so don't wrap it in try/catch.)
-  await signIn("resend", { email, redirectTo: "/home" });
+  await signIn("resend", { email, redirectTo: "/board" });
 }
