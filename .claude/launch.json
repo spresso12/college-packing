@@ -6,6 +6,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "4173"],
       "port": 4173
+    },
+    {
+      "name": "offcampus",
+      "runtimeExecutable": "/Users/sia/.nvm/versions/node/v26.14.0/bin/node",
+      "runtimeArgs": ["offcampus/node_modules/next/dist/bin/next", "dev", "offcampus"],
+      "port": 3000
     }
   ]
 }

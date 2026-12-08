@@ -1,0 +1,649 @@
+// OffCampus database schema.
+//
+// How to read this file:
+// - Each `model` becomes a table in Postgres.
+// - `String @id @default(cuid())` = a random unique id for each row.
+// - `fooId String` + `foo Foo @relation(...)` = a link (foreign key) to another table.
+// - `?` after a type means the column is optional (can be NULL).
+//
+// MULTI-TENANCY: almost every table has a `schoolId`. Every query in the app
+// filters by the signed-in user's school, so schools never see each other's data.
+// Adding a new college means adding a `School` row (see prisma/schools.ts), not code.
+//
+// Tables marked "LATER" are designed now but no feature uses them yet.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────── Schools ───────────────────────────────
+
+model School {
+  id          String   @id @default(cuid())
+  slug        String   @unique // e.g. "stanford"
+  name        String // "Stanford University"
+  shortName   String // "Stanford"
+  emailDomain String   @unique // "stanford.edu" — only emails ending in @<domain> can sign up
+  campusLabel String // what we call the campus pickup area, e.g. "Stanford campus"
+  campusLat   Float
+  campusLng   Float
+  timezone    String   @default("America/Los_Angeles")
+  isActive    Boolean  @default(true)
+  // Break / finals-week mode: pushes airport trips to the top of the ride board.
+  breakModeOn Boolean  @default(false)
+  settings    Json? // free-form per-school settings for later
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  hotspots Hotspot[]
+  users    User[]
+  trips    Trip[]
+  pools    Pool[]
+  reports  Report[]
+  waitlist WaitlistRequest[]
+  clusters DestinationCluster[]
+  invites  Invite[]
+  events   AnalyticsEvent[]
+}
+
+// A hotspot is a popular destination shown as a one-tap shortcut.
+// Users can also type any destination; hotspots are just shortcuts.
+model Hotspot {
+  id              String          @id @default(cuid())
+  schoolId        String
+  school          School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  slug            String
+  name            String
+  category        HotspotCategory @default(OTHER)
+  lat             Float
+  lng             Float
+  // True if a free campus shuttle (e.g. Stanford's Marguerite) already goes there.
+  // The UI uses this to gently point students to the free shuttle.
+  servedByShuttle Boolean         @default(false)
+  sortOrder       Int             @default(100) // lower = shown first
+  isActive        Boolean         @default(true)
+  source          HotspotSource   @default(SEEDED)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  trips    Trip[]
+  pools    Pool[]
+  waitlist WaitlistRequest[]
+  clusters DestinationCluster[]
+
+  @@unique([schoolId, slug])
+}
+
+enum HotspotCategory {
+  AIRPORT
+  TRANSIT
+  SHOPPING
+  CITY
+  BEACH
+  OTHER
+}
+
+enum HotspotSource {
+  SEEDED // from prisma/schools.ts
+  ADMIN // added by an admin in the app
+  SUGGESTED // auto-promoted because many students went there
+}
+
+// ─────────────────────────────── Users ───────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  // `name` and `image` are standard Auth.js fields. We use `image` for the
+  // profile photo and keep `name` unused (we only show first names).
+  name          String?
+  image         String?
+
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id])
+
+  firstName String?
+  classYear String? // "2028", "Grad", "Other"
+  bio       String?
+  // Optional. Only used for the opt-in same-gender pool filter.
+  gender    Gender?
+
+  // We check 18+ at signup but DO NOT store the birth date (minimum data).
+  ageVerifiedAt      DateTime?
+  termsAcceptedAt    DateTime?
+  profileCompletedAt DateTime?
+
+  // Safety: private, never shown to other users.
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  // Only shared with a pool if the user opts in for that pool.
+  phone                 String?
+
+  reliabilityScore Int        @default(100) // 0–100, lowered by late cancels / no-shows
+  role             Role       @default(USER)
+  status           UserStatus @default(ACTIVE)
+  flagReason       String? // why a user was flagged as suspicious
+
+  invitedById  String?
+  invitedBy    Invite?   @relation("InvitedVia", fields: [invitedById], references: [id])
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  accounts          Account[]
+  sessions          Session[]
+  trips             Trip[]
+  poolsCreated      Pool[]             @relation("PoolCreator")
+  poolsBooked       Pool[]             @relation("PoolBooker")
+  memberships       PoolMember[]
+  messages          Message[]
+  reportsMade       Report[]           @relation("ReportReporter")
+  reportsAgainst    Report[]           @relation("ReportTarget")
+  reportsResolved   Report[]           @relation("ReportResolver")
+  blocksMade        Block[]            @relation("Blocker")
+  blocksReceived    Block[]            @relation("Blocked")
+  reliabilityEvents ReliabilityEvent[]
+  ratingsGiven      Rating[]           @relation("RatingRater")
+  ratingsReceived   Rating[]           @relation("RatingRatee")
+  waitlist          WaitlistRequest[]
+  invitesCreated    Invite[]           @relation("InviteCreator")
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
+  locationShares    LocationShare[]
+  driverProfile     DriverProfile?
+  events            AnalyticsEvent[]
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  FLAGGED // still active, but a moderator should look
+  SUSPENDED // temporarily can't sign in
+  BANNED
+}
+
+enum Gender {
+  WOMAN
+  MAN
+  NONBINARY
+}
+
+// ───────────── Auth.js tables (required by @auth/prisma-adapter) ─────────────
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// Stores the one-time sign-in links sent by email.
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ─────────────────────────────── Trips ───────────────────────────────
+
+// A trip is one student's plan: "I'm going from campus to SFO on Dec 12, 6–8am".
+model Trip {
+  id       String @id @default(cuid())
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId String
+  school   School @relation(fields: [schoolId], references: [id])
+
+  mode      TripMode      @default(RIDESHARE)
+  direction TripDirection
+
+  // The non-campus end of the trip. Always filled in (copied from the hotspot
+  // if one was picked) so matching can compare coordinates directly.
+  hotspotId    String?
+  hotspot      Hotspot?            @relation(fields: [hotspotId], references: [id])
+  placeName    String
+  placeAddress String?
+  placeLat     Float
+  placeLng     Float
+  clusterId    String?
+  cluster      DestinationCluster? @relation(fields: [clusterId], references: [id])
+
+  // The departure window, stored in UTC.
+  earliestDeparture DateTime
+  latestDeparture   DateTime
+
+  partySize Int @default(1) // people in this student's group, 1–4
+  largeBags Int @default(0) // checked-size suitcases
+  smallBags Int @default(0) // backpacks / carry-ons
+
+  notes          String?
+  flightNumber   String? // manual entry in v1
+  flightTime     DateTime?
+  sameGenderOnly Boolean   @default(false)
+
+  // Optional fare guess the student types in (total for the car, in cents).
+  costEstimateCents Int?
+
+  // Driver mode — LATER. A student with a car offers seats.
+  seatsOffered               Int?
+  suggestedContributionCents Int?
+
+  // Recurring trips — LATER. e.g. "FREQ=WEEKLY;BYDAY=SU" (iCal RRULE format).
+  recurrenceRule    String?
+  recurringParentId String?
+  recurringParent   Trip?   @relation("TripRecurrence", fields: [recurringParentId], references: [id])
+  recurringChildren Trip[]  @relation("TripRecurrence")
+
+  // Flight sync — LATER. When set, the departure window was auto-suggested.
+  flightSyncedAt DateTime?
+
+  status      TripStatus @default(OPEN)
+  cancelledAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  memberships PoolMember[]
+
+  @@index([schoolId, status, earliestDeparture])
+}
+
+enum TripMode {
+  RIDESHARE // split an Uber/Lyft — ships first
+  DRIVER // student driver offers seats — LATER
+}
+
+enum TripDirection {
+  FROM_CAMPUS // campus → place
+  TO_CAMPUS // place → campus
+}
+
+enum TripStatus {
+  OPEN // looking for a pool
+  POOLED // in an approved pool
+  COMPLETED
+  CANCELLED
+  EXPIRED // the window passed without a pool
+}
+
+// ─────────────────────────────── Pools ───────────────────────────────
+
+// A pool is a group of compatible trips riding together in one car.
+model Pool {
+  id        String  @id @default(cuid())
+  schoolId  String
+  school    School  @relation(fields: [schoolId], references: [id])
+  creatorId String
+  creator   User    @relation("PoolCreator", fields: [creatorId], references: [id])
+  // The member who books the Uber/Lyft and fronts the fare.
+  bookerId  String?
+  booker    User?   @relation("PoolBooker", fields: [bookerId], references: [id])
+
+  mode      TripMode      @default(RIDESHARE)
+  direction TripDirection
+  hotspotId String?
+  hotspot   Hotspot?      @relation(fields: [hotspotId], references: [id])
+  placeName String
+  placeLat  Float
+  placeLng  Float
+
+  // The time window every member can make (the overlap of their trips).
+  windowStart DateTime
+  windowEnd   DateTime
+
+  // Agreed details. Only pool members can see these.
+  pickupTime DateTime?
+  pickupSpot String?
+
+  estFareLowCents  Int?
+  estFareHighCents Int?
+
+  sameGenderOnly    Boolean @default(false)
+  genderRestriction Gender?
+
+  // Late-night / early-morning pools ask members to confirm pickup and arrival.
+  needsSafeRideCheckin Boolean @default(false)
+
+  // Secret token for the "share my trip status" link sent to friends.
+  shareToken String @unique @default(cuid())
+
+  status      PoolStatus @default(OPEN)
+  bookedAt    DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  members           PoolMember[]
+  messages          Message[]
+  reports           Report[]
+  ratings           Rating[]
+  reliabilityEvents ReliabilityEvent[]
+
+  @@index([schoolId, status, windowStart])
+}
+
+enum PoolStatus {
+  OPEN // accepting join requests
+  FULL // car is full
+  BOOKED // booker has booked the ride
+  COMPLETED
+  CANCELLED
+}
+
+model PoolMember {
+  id     String @id @default(cuid())
+  poolId String
+  pool   Pool   @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tripId String?
+  trip   Trip?  @relation(fields: [tripId], references: [id])
+
+  status      PoolMemberStatus @default(REQUESTED)
+  requestNote String?
+
+  // The member saw their cost share and confirmed it.
+  shareConfirmedAt DateTime?
+  // Per-pool opt-in to share phone number with this pool only.
+  sharePhone       Boolean   @default(false)
+
+  // Safe-ride check-ins.
+  pickupConfirmedAt DateTime?
+  arrivedAt         DateTime?
+
+  leftAt    DateTime?
+  joinedAt  DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([poolId, userId])
+}
+
+enum PoolMemberStatus {
+  REQUESTED // asked to join, waiting for the creator
+  APPROVED
+  DECLINED
+  LEFT
+  REMOVED
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  poolId    String
+  pool      Pool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+
+  reports Report[]
+
+  @@index([poolId, createdAt])
+}
+
+// ─────────────────────────── Safety & trust ───────────────────────────
+
+model Report {
+  id             String       @id @default(cuid())
+  schoolId       String
+  school         School       @relation(fields: [schoolId], references: [id])
+  reporterId     String
+  reporter       User         @relation("ReportReporter", fields: [reporterId], references: [id])
+  targetUserId   String?
+  targetUser     User?        @relation("ReportTarget", fields: [targetUserId], references: [id])
+  poolId         String?
+  pool           Pool?        @relation(fields: [poolId], references: [id])
+  messageId      String?
+  message        Message?     @relation(fields: [messageId], references: [id])
+  reason         ReportReason
+  details        String?
+  status         ReportStatus @default(OPEN)
+  resolvedById   String?
+  resolvedBy     User?        @relation("ReportResolver", fields: [resolvedById], references: [id])
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([schoolId, status])
+}
+
+enum ReportReason {
+  SAFETY
+  HARASSMENT
+  NO_SHOW
+  FAKE_ACCOUNT
+  PAYMENT
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+// If A blocks B, they never see each other's trips or get matched.
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blockedId String
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+}
+
+// Every change to a reliability score is logged here, so it's explainable.
+model ReliabilityEvent {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  poolId    String?
+  pool      Pool?                @relation(fields: [poolId], references: [id])
+  type      ReliabilityEventType
+  delta     Int // e.g. -10 for a late cancel
+  createdAt DateTime             @default(now())
+}
+
+enum ReliabilityEventType {
+  COMPLETED_RIDE
+  ON_TIME_CANCEL // free cancel (3+ hours before) — delta 0, logged for stats
+  LATE_CANCEL
+  NO_SHOW
+}
+
+// Post-trip "would ride again?" rating.
+model Rating {
+  id             String   @id @default(cuid())
+  poolId         String
+  pool           Pool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  raterId        String
+  rater          User     @relation("RatingRater", fields: [raterId], references: [id], onDelete: Cascade)
+  rateeId        String
+  ratee          User     @relation("RatingRatee", fields: [rateeId], references: [id], onDelete: Cascade)
+  wouldRideAgain Boolean
+  createdAt      DateTime @default(now())
+
+  @@unique([poolId, raterId, rateeId])
+}
+
+// ─────────────────────────── Demand & growth ───────────────────────────
+
+// "Tell me when someone posts a ride to SFO on Dec 12."
+model WaitlistRequest {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId  String
+  school    School        @relation(fields: [schoolId], references: [id])
+  direction TripDirection
+  hotspotId String?
+  hotspot   Hotspot?      @relation(fields: [hotspotId], references: [id])
+  placeName String
+  placeLat  Float
+  placeLng  Float
+  date      DateTime // the day they want to travel (midnight, school timezone)
+  isActive  Boolean       @default(true)
+  notifiedAt DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([schoolId, isActive, date])
+}
+
+// User-typed destinations within ~500m are grouped into one cluster.
+// Popular clusters get promoted to "suggested" hotspots.
+model DestinationCluster {
+  id                String   @id @default(cuid())
+  schoolId          String
+  school            School   @relation(fields: [schoolId], references: [id])
+  label             String // most common name used for this place
+  lat               Float // center of the cluster
+  lng               Float
+  requestCount      Int      @default(0)
+  promotedHotspotId String?
+  promotedHotspot   Hotspot? @relation(fields: [promotedHotspotId], references: [id])
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  trips Trip[]
+
+  @@index([schoolId])
+}
+
+// Shareable invite links / QR codes for dorms and clubs.
+model Invite {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id])
+  createdById String?
+  createdBy   User?    @relation("InviteCreator", fields: [createdById], references: [id])
+  label       String? // e.g. "Branner Hall group chat"
+  createdAt   DateTime @default(now())
+
+  signups User[] @relation("InvitedVia")
+}
+
+// ─────────────────────────── Notifications ───────────────────────────
+
+model Notification {
+  id        String              @id @default(cuid())
+  userId    String
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  channel   NotificationChannel
+  payload   Json?
+  // Prevents sending the same notification twice (e.g. "reminder:<poolId>").
+  dedupeKey String?             @unique
+  sentAt    DateTime?
+  readAt    DateTime?
+  createdAt DateTime            @default(now())
+}
+
+enum NotificationType {
+  MATCH_FOUND
+  JOIN_REQUEST
+  JOIN_APPROVED
+  POOL_UPDATED
+  DEPARTURE_REMINDER
+  WAITLIST_MATCH
+  SAFE_RIDE_CHECKIN
+}
+
+enum NotificationChannel {
+  EMAIL
+  PUSH
+  IN_APP
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}
+
+// ─────────────────────────── Analytics ───────────────────────────
+
+// Simple event log for things we can't derive from other tables
+// (e.g. "viewed match suggestions", "tapped Book it").
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id])
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  name      String
+  props     Json?
+  createdAt DateTime @default(now())
+
+  @@index([schoolId, name, createdAt])
+}
+
+// ─────────────────────────── LATER features ───────────────────────────
+
+// LATER: opt-in "nearby students" view. Off by default. Coordinates are
+// rounded (coarse, ~1km) before saving and expire automatically.
+model LocationShare {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  coarseLat Float
+  coarseLng Float
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// LATER: driver mode. Needs license + insurance checks before it can launch.
+model DriverProfile {
+  id                  String    @id @default(cuid())
+  userId              String    @unique
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicleDescription  String?
+  seats               Int?
+  licenseVerifiedAt   DateTime?
+  insuranceProvider   String?
+  insuranceVerifiedAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
