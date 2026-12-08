@@ -16,8 +16,7 @@ import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
-import { airportMeetNote, meetingSpotMessage, spotNote } from "@/lib/meetup";
-import { hasUnsettledShare } from "@/lib/rides";
+import { airportMeetNote, MEET_THEN_CALL, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { CARS, fitsInOneCar, MAX_PARTY, type CarSize } from "@/lib/vehicle";
@@ -59,8 +58,8 @@ export async function requestToJoin(formData: FormData) {
   const requestNote = String(formData.get("requestNote") ?? "").replace(/\s+/g, " ").trim().slice(0, REQUEST_NOTE_MAX) || null;
   const backTo = poolIdInput ? `/pools/${poolIdInput}` : `/trips/${targetTripId}`;
 
-  // Owe a booker money from an earlier ride? Settle up before joining another.
-  if (await hasUnsettledShare(user.id)) fail(backTo, "settle_up");
+  // (No "settle up first" block any more: OffCampus doesn't track payments.
+  // Not paying is reported after the ride instead, -100 reliability.)
 
   const pending = await prisma.poolMember.count({ where: { userId: user.id, status: "REQUESTED" } });
   if (pending >= MAX_PENDING_REQUESTS) fail(backTo, "too_many");
@@ -266,13 +265,13 @@ export async function respondToRequest(formData: FormData) {
       userId: member.userId,
       type: "JOIN_APPROVED",
       title: `You're in! Ride to ${pool.placeName}`,
-      body: `${user.firstName} accepted your request. Say hi in the pool chat.`,
+      body: `${user.firstName} accepted your request. ${MEET_THEN_CALL}`,
       url: poolPath,
     },
     ...forMembers(othersInPool, user.id, {
       type: "POOL_UPDATED",
       title: `${joinerName} joined your ride to ${pool.placeName}`,
-      body: "The cost per person just went down. Check the pool for the new split.",
+      body: "Say hi in the group chat.",
       url: poolPath,
     }),
   ]);

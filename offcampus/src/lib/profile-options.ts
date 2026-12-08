@@ -39,3 +39,9 @@ export function payAppsLabel(apps: string[]): string {
   const names = PAY_APP_OPTIONS.filter((o) => apps.includes(o.value)).map((o) => o.label.replace(" app", ""));
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 }
+
+/** ["UBER", "VENMO"] -> "Uber Split Fare, Venmo": how a rider can pay the others back. */
+export function payAppNames(apps: readonly string[]): string {
+  const names: Record<string, string> = { UBER: "Uber Split Fare", VENMO: "Venmo", CASH_APP: "Cash App", ZELLE: "Zelle" };
+  return apps.filter((a) => names[a]).map((a) => names[a]).join(", ");
+}

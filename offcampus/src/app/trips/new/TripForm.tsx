@@ -380,6 +380,11 @@ export function TripForm({
                   {found.length === 1 ? "There's already a ride." : `There are already ${found.length} rides.`} Would you like to join?
                 </h2>
               </div>
+              {/* Nobody should think a car is coming: say it before they join. */}
+              <p className="rounded-xl border-2 border-red-300 bg-red-50 p-3 text-sm text-red-900">
+                <strong>Please note:</strong> if you join, you&apos;ll meet the group at their meeting spot at the leave time.
+                Once everyone is there, one of you calls an Uber or Lyft. Don&apos;t call it before you&apos;ve all met up.
+              </p>
               <ul className="space-y-2">
                 {found.map((r) => (
                   <li key={r.kind + r.id} className="rounded-xl border border-stone-200 bg-white p-3">

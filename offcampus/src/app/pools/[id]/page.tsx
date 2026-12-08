@@ -9,14 +9,13 @@ import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
 import { approvedMembers, approvedTrips, poolInclude, ridersIn } from "@/lib/pools";
 import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { checkGroup } from "@/lib/matching";
-import { CARS, fitsInOneCar, seatsLeft } from "@/lib/vehicle";
+import { seatsLeft } from "@/lib/vehicle";
 import { Avatar } from "@/components/Avatar";
 import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
 import { campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
-import { leavePool, respondToRequest, setCarSize, setPickup } from "../actions";
+import { leavePool, respondToRequest, setPickup } from "../actions";
 import { chatSummary, previewOf } from "@/lib/chat";
-import { MoneyPanel } from "./MoneyPanel";
 import { POOL_ERRORS } from "../errors";
 import { RideDonePanel } from "./RideDonePanel";
 import { rideEventFor } from "@/lib/ride-event";
@@ -25,9 +24,10 @@ import { MeetPanel } from "./MeetPanel";
 import { reportNoShow } from "../ride-actions";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
 import { cancelType, departureOf } from "@/lib/reliability";
-import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
+import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
+import { payAppNames } from "@/lib/profile-options";
 
 type Search = { car?: string; handles?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
@@ -36,7 +36,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const { id } = await params;
   const search = await searchParams;
   const tz = user.school.timezone;
-  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
 
   // Close any rides that have finished, so this page shows the right state.
   await completeFinishedPools(user.schoolId);
@@ -58,14 +57,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   const trips = approvedTrips(pool);
   const seats = seatsLeft(trips, pool.carSize);
-  // UberXL was removed: an older XL ride can switch back to a regular car
-  // (if everyone fits), but nobody can switch up to XL any more.
-  const canChooseCar =
-    isMember &&
-    (pool.status === "OPEN" || pool.status === "FULL") &&
-    (isOrganizer || pool.bookerId === user.id) &&
-    pool.carSize === "XL" &&
-    fitsInOneCar(trips, "STANDARD").ok;
   const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
 
   // Meeting spots the organizer can choose from: campus spots when leaving
@@ -89,32 +80,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       (pool.pickupSpot ? "other" : "");
   const organizerName = pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "The organizer";
 
-  // Members only: the chat's last message (the chat itself is its own page,
-  // /messages/<id>), and (for the booker) the phone numbers riders chose to
-  // share for Uber Split Fare.
+  // Members only: the chat's last message (the chat itself is its own page, /messages/<id>).
   const chat = isMember ? await chatSummary(pool.id, user.id) : null;
-  const phones = new Map<string, string>();
-  if (isMember && pool.bookerId === user.id) {
-    const sharing = await prisma.user.findMany({
-      where: { memberships: { some: { poolId: pool.id, status: "APPROVED", sharePhone: true } }, phone: { not: null } },
-      select: { id: true, phone: true },
-    });
-    for (const u of sharing) phones.set(u.id, u.phone!);
-  }
-  // The booker's Venmo / Cash App / Zelle from their last ride, to prefill
-  // the boxes here (they still tap Save; nothing is shared until then).
-  const savedHandles =
-    isMember && pool.bookerId === user.id && !pool.payVenmo && !pool.payCashtag && !pool.payZelle
-      ? await prisma.pool.findFirst({
-          where: { bookerId: user.id, id: { not: pool.id }, OR: [{ payVenmo: { not: null } }, { payCashtag: { not: null } }, { payZelle: { not: null } }] },
-          orderBy: { updatedAt: "desc" },
-          select: { payVenmo: true, payCashtag: true, payZelle: true },
-        })
-      : null;
 
   // After the ride, problems can be reported for RATING_DAYS days.
   const reportOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
-  // Riders already reported late on this ride (counted once each).
+  // Riders already reported late / not paying on this ride (counted once each).
+  const unpaidReported = new Set(
+    isDone
+      ? (await prisma.reliabilityEvent.findMany({ where: { poolId: pool.id, type: "UNPAID_SHARE" }, select: { userId: true } })).map((e) => e.userId)
+      : [],
+  );
   const lateReported = new Set(
     isDone
       ? (await prisma.reliabilityEvent.findMany({ where: { poolId: pool.id, type: "LATE_ARRIVAL" }, select: { userId: true } })).map((e) => e.userId)
@@ -176,9 +152,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           <Ico as={CircleCheck} className="mr-1" />Request sent.
         </div>
       )}
-      {search.booked && isMember && (
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Booked. Your pool was told.</div>
-      )}
       {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Accepted. They&apos;re in the ride.</div>}
 
       <div>
@@ -197,23 +170,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         </p>
       </div>
 
-      {/* Who's riding and the car, in one short row. (No price estimate.) */}
-      <section className="card flex flex-wrap items-center justify-between gap-2 py-3">
-        <p>
-          <strong className="text-lg text-stone-900">{ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}</strong>
-        </p>
-        <div className="flex items-center gap-2 text-stone-700">
-          <span><Ico as={Car} className="mr-1" />{CARS[pool.carSize].name}</span>
-          {canChooseCar && (
-            <form action={setCarSize}>
-              <input type="hidden" name="poolId" value={pool.id} />
-              <input type="hidden" name="size" value={pool.carSize === "XL" ? "STANDARD" : "XL"} />
-              <button type="submit" className="text-sm font-semibold text-brand-600 underline whitespace-nowrap">
-                {pool.carSize === "XL" ? "Use regular" : "Use XL"}
-              </button>
-            </form>
-          )}
-        </div>
+      {/* Who's riding. (No booking or price here: OffCampus only matches you.
+          Once you've all met up, one of you calls the Uber or Lyft.) */}
+      <section className="card py-3">
+        <strong className="text-lg text-stone-900">{ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}</strong>
       </section>
 
       {/* Members */}
@@ -236,6 +196,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 {m.trip!.largeBags} bag{m.trip!.largeBags === 1 ? "" : "s"}
                 {m.trip!.airportTerminal && ` · ${m.trip!.airportTerminal}`}
               </p>
+              {/* How they can pay each other back once they're in the car. */}
+              {isMember && m.user.payApps.length > 0 && (
+                <p className="text-sm text-stone-600">Can pay with: {payAppNames(m.user.payApps)}</p>
+              )}
               {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
               {/* Other members: report, or say they never showed up */}
               {isMember && m.userId !== user.id && (
@@ -331,7 +295,25 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       ) : isMember ? (
         <>
           {isDone && <div className="rounded-2xl bg-stone-100 p-3 text-sm"><Ico as={Flag} className="mr-1" />This ride is over.</div>}
-          {/* ── Meeting spot: members only. Riders meet here in person, then one books the car. ── */}
+          {/* ── The one thing everyone must understand: OffCampus doesn't call a
+              car. You meet first, THEN one of you calls the Uber or Lyft. ── */}
+          {isLive && members.length >= 2 && (
+            <div className="rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-900">
+              <p className="font-bold">
+                <Ico as={TriangleAlert} className="mr-1" />Please note: nobody has called a car yet.
+              </p>
+              <p className="mt-1">
+                You&apos;ll meet your group at <strong>{pool.pickupSpot ?? "the meeting spot below"}</strong>{" "}
+                {pool.pickupTime ? (
+                  <>at <strong>{formatTime(pool.pickupTime, tz)}</strong></>
+                ) : (
+                  <>between <strong>{formatWindow(pool.windowStart, pool.windowEnd, tz)}</strong></>
+                )}
+                . Once everyone is there, one of you calls an Uber or Lyft. Don&apos;t call it before you&apos;ve all met up.
+              </p>
+            </div>
+          )}
+          {/* ── Meeting spot: members only. Riders meet here in person, then one of them calls the car. ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Meeting spot</h2>
@@ -414,16 +396,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
 
-          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} isBooker={pool.bookerId === user.id} lateReported={lateReported} />}
+          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} lateReported={lateReported} unpaidReported={unpaidReported} />}
 
-          <MoneyPanel
-            pool={pool}
-            meId={user.id}
-            myPhone={user.phone}
-            phones={phones}
-            savedHandles={savedHandles}
-            campus={{ ...campus, label: user.school.campusLabel }}
-          />
 
           {/* The group chat opens as its own full-screen page. */}
           <Link href={`/messages/${pool.id}`} className="card flex items-center gap-3 py-3 transition hover:border-brand-300">
@@ -453,9 +427,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               )}
               {leaveCost === "ON_TIME_CANCEL" && (
                 <p className="text-sm text-emerald-700">Free to leave.</p>
-              )}
-              {pool.status === "BOOKED" && (
-                <p className="text-sm font-semibold text-red-700">Already booked. Tell the pool in chat first.</p>
               )}
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>
             </form>

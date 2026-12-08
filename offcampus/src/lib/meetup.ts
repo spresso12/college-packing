@@ -28,7 +28,7 @@ export const NEARBY_SPOT_KM = 1;
 
 /** Airports only let Uber/Lyft pick up in a signed rideshare zone. */
 export const AIRPORT_MEET_NOTE =
-  "Meet at baggage claim, then walk together to the rideshare pickup zone (follow the \"Rideshare\" signs). Book once you're all there.";
+  "Meet at baggage claim, then walk together to the rideshare pickup zone (follow the \"Rideshare\" signs). Once you're all there, one of you calls the Uber or Lyft.";
 
 /**
  * Exactly where riders coming back meet at each airport terminal: baggage
@@ -40,19 +40,19 @@ export const AIRPORT_MEET_NOTE =
 const AIRPORT_PICKUPS: Record<string, Record<string, string>> = {
   sfo: {
     "Terminal 1":
-      "Meet at Terminal 1 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone A or B). Book once you're all there.",
+      "Meet at Terminal 1 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone A or B). Once you're all there, one of you calls the Uber or Lyft.",
     "Terminal 2":
-      "Meet at Terminal 2 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone C or D). Book once you're all there.",
+      "Meet at Terminal 2 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone C or D). Once you're all there, one of you calls the Uber or Lyft.",
     "Terminal 3":
-      "Meet at Terminal 3 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone E or F). Book once you're all there.",
+      "Meet at Terminal 3 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone E or F). Once you're all there, one of you calls the Uber or Lyft.",
     International:
-      "Meet at International Terminal baggage claim. Then go up to the Departures level and cross to the center island (Zones 14 to 17). Book once you're all there.",
+      "Meet at International Terminal baggage claim. Then go up to the Departures level and cross to the center island (Zones 14 to 17). Once you're all there, one of you calls the Uber or Lyft.",
   },
   sjc: {
     "Terminal A":
-      "Meet at Terminal A baggage claim. Then walk out to the arrivals curb, Stop 1 on the Ground Transportation Island. Book once you're all there.",
+      "Meet at Terminal A baggage claim. Then walk out to the arrivals curb, Stop 1 on the Ground Transportation Island. Once you're all there, one of you calls the Uber or Lyft.",
     "Terminal B":
-      "Meet at Terminal B baggage claim. Then walk out to the arrivals curb just past baggage claim (Uber: Stop 8, Lyft: Stop 10). Book once you're all there.",
+      "Meet at Terminal B baggage claim. Then walk out to the arrivals curb just past baggage claim (Uber: Stop 8, Lyft: Stop 10). Once you're all there, one of you calls the Uber or Lyft.",
   },
 };
 
@@ -145,3 +145,11 @@ export function meetCode(poolId: string): { label: string; hex: string } {
 
 /** Longest car description the booker can enter, e.g. "White Toyota Camry · 8ABC123". */
 export const CAR_DESCRIPTION_MAX = 60;
+
+/**
+ * The one rule everyone must understand: OffCampus only matches you. Nobody
+ * has called a car yet. You meet first, then one of you calls the Uber or Lyft.
+ * Used in emails, the calendar event and the app.
+ */
+export const MEET_THEN_CALL =
+  "Nobody has called a car yet. Meet your group at the meeting spot at the leave time. Once everyone is there, one of you calls an Uber or Lyft. Don't call it before you've all met up.";

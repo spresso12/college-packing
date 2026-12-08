@@ -7,6 +7,7 @@
 //   • /api/cron, called by a scheduler (Vercel Cron, once a day), and
 //   • at most every 5 minutes when someone uses the app (see kickScheduledJobs),
 //     so everything also works in development with no scheduler.
+import { MEET_THEN_CALL } from "@/lib/meetup";
 import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { completeFinishedPools } from "@/lib/rides";
@@ -68,7 +69,7 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
           userId: m.userId,
           type: "DEPARTURE_REMINDER",
           title: `Your ride to ${pool.placeName} leaves in ${Math.max(1, Math.round(untilDeparture / MINUTE))} minutes (${formatTime(departure, tz)})`,
-          body: `${where} Head to the meeting spot now and tap "I'm here" when you arrive.`,
+          body: `${where} Head to the meeting spot now and tap "I'm here" when you arrive. Once everyone is there, one of you calls an Uber or Lyft.`,
           url: `/pools/${pool.id}`,
           dedupeKey: `reminder30:${pool.id}:${m.userId}`,
         });
@@ -77,13 +78,11 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
     }
 
     for (const m of pool.members) {
-      const booking =
-        m.userId === pool.bookerId && pool.status !== "BOOKED" ? " You're booking: tap Book it once everyone is ready." : "";
       notifications.push({
         userId: m.userId,
         type: "DEPARTURE_REMINDER",
         title: `Your ride to ${pool.placeName} leaves at ${formatTime(departure, tz)}`,
-        body: `${where}${booking}`,
+        body: `${where} ${MEET_THEN_CALL}`,
         url: `/pools/${pool.id}`,
         dedupeKey: `reminder:${pool.id}:${m.userId}`,
       });

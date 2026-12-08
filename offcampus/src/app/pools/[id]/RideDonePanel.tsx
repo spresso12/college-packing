@@ -4,13 +4,12 @@
 // a number, and the app applies a fixed amount (see lib/reliability.ts):
 //   Late ............... −20   (reportLate)
 //   Didn't show up ..... −50   (reportNoShow)
-//   Didn't pay ......... −100  (flagUnpaid: only the booker, who was owed it)
+//   Didn't pay ......... −100  (reportUnpaid: any rider, since riders pay each other)
 //   Rude or unsafe ..... no change to the score; goes to moderators (/report)
 import Link from "next/link";
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
-import { reportLate, reportNoShow } from "../ride-actions";
-import { flagUnpaid } from "../payment-actions";
+import { reportLate, reportNoShow, reportUnpaid } from "../ride-actions";
 import { CircleCheck } from "lucide-react";
 import { Ico } from "@/components/icons";
 
@@ -18,8 +17,8 @@ type Props = {
   pool: PoolWithMembers;
   meId: string;
   open: boolean; // false once the report window has passed
-  isBooker: boolean; // only the booker can say someone didn't pay (they were owed it)
   lateReported: Set<string>; // userIds already reported late on this ride
+  unpaidReported: Set<string>; // userIds already reported for not paying on this ride
 };
 
 // One small choice button. Every choice is its own tiny form.
@@ -35,10 +34,9 @@ function Choice({ action, poolId, memberId, children }: { action: (f: FormData) 
   );
 }
 
-export function RideDonePanel({ pool, meId, open, isBooker, lateReported }: Props) {
+export function RideDonePanel({ pool, meId, open, lateReported, unpaidReported }: Props) {
   const others = approvedMembers(pool).filter((m) => m.userId !== meId);
   if (others.length === 0) return null;
-  const booked = pool.bookedAt !== null;
 
   return (
     <section id="rate" className="card scroll-mt-20 space-y-2 text-sm">
@@ -55,7 +53,6 @@ export function RideDonePanel({ pool, meId, open, isBooker, lateReported }: Prop
             {others.map((m) => {
               const checkedIn = Boolean(m.pickupConfirmedAt || m.atMeetingSpotAt);
               const late = lateReported.has(m.userId);
-              const unpaidChoice = isBooker && booked && !m.paymentConfirmedAt;
               return (
                 <div key={m.id} className="space-y-1.5 rounded-xl bg-stone-50 p-2">
                   <p className="font-medium">What happened with {m.user.firstName}?</p>
@@ -73,11 +70,11 @@ export function RideDonePanel({ pool, meId, open, isBooker, lateReported }: Prop
                         {!checkedIn && <Choice action={reportNoShow} poolId={pool.id} memberId={m.id}>Didn&apos;t show up</Choice>}
                       </>
                     )}
-                    {unpaidChoice &&
-                      (m.paymentFlaggedAt ? (
+                    {!m.noShowAt &&
+                      (unpaidReported.has(m.userId) ? (
                         <span className="text-stone-600">Reported: didn&apos;t pay</span>
                       ) : (
-                        <Choice action={flagUnpaid} poolId={pool.id} memberId={m.id}>Didn&apos;t pay</Choice>
+                        <Choice action={reportUnpaid} poolId={pool.id} memberId={m.id}>Didn&apos;t pay</Choice>
                       ))}
                     <Link
                       href={`/report?user=${m.userId}&pool=${pool.id}`}
@@ -90,7 +87,7 @@ export function RideDonePanel({ pool, meId, open, isBooker, lateReported }: Prop
               );
             })}
             <p className="hint">
-              Late, didn&apos;t show up{isBooker && booked ? " and didn't pay" : ""} lower their reliability score. Rude or unsafe goes to
+              Late, didn&apos;t show up and didn&apos;t pay lower their reliability score. Rude or unsafe goes to
               our team instead, who can suspend the account.
             </p>
           </div>

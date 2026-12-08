@@ -71,15 +71,12 @@ export async function arriveAtSpot(formData: FormData) {
   // Last one there: tell the group it's time to book (the booker if one is
   // chosen, otherwise everyone). Booked already? Nothing to do.
   if (everyoneHere && !pool.bookedAt) {
-    const to = pool.bookerId ? [pool.bookerId] : memberIds;
     queueNotifications(
-      forMembers(to, null, {
+      forMembers(memberIds, null, {
         type: "POOL_UPDATED",
         title: "Everyone's at the meeting spot",
-        body: pool.bookerId
-          ? "Everyone's here. Book the ride now, and add everyone to Split Fare before you get in."
-          : "Everyone's here. Decide who books, then call the car.",
-        url: `/pools/${poolId}#money`,
+        body: "Everyone's here. Now one of you calls the Uber or Lyft, and you sort out paying each other.",
+        url: `/pools/${poolId}`,
         dedupeKey: `everyone-here:${poolId}`,
       }),
     );
@@ -236,3 +233,32 @@ export async function reportLate(formData: FormData) {
   stay(poolId);
 }
 
+
+/**
+ * After the ride: "they didn't pay their share". OffCampus doesn't handle
+ * money (riders pay each other back with Venmo, Zelle, Cash App or Uber Split
+ * Fare), so any rider in the ride can say so. It counts once per rider per
+ * ride (-100 reliability) and our team sees it in admin reports.
+ */
+export async function reportUnpaid(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const targetId = String(formData.get("memberId") ?? "");
+  const me = await myMembership(user, poolId);
+  if (me.pool.windowStart > new Date()) back(poolId, "#rate");
+
+  const target = await prisma.poolMember.findFirst({
+    where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
+  });
+  if (!target || target.noShowAt) return stay(poolId);
+  const already = await prisma.reliabilityEvent.count({ where: { userId: target.userId, poolId, type: "UNPAID_SHARE" } });
+  if (already > 0) return stay(poolId);
+
+  await prisma.$transaction(async (tx) => {
+    await recordReliability(tx, target.userId, poolId, "UNPAID_SHARE");
+    await tx.report.create({
+      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "OTHER", details: "Didn't pay their share (reported after the ride)." },
+    });
+  });
+  stay(poolId);
+}

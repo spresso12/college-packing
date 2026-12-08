@@ -43,7 +43,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   const others = pool.members.filter((m) => m.userId !== member.userId).map((m) => m.user.firstName);
   const name = member.user.firstName ?? "Your friend";
   const steps = [
-    { done: pool.status === "BOOKED" || pool.status === "COMPLETED", label: "Ride booked" },
+    { done: Boolean(member.atMeetingSpotAt) || pool.status === "COMPLETED", label: "Met the group" },
     { done: Boolean(member.pickupConfirmedAt), label: member.pickupConfirmedAt ? `Picked up at ${formatTime(member.pickupConfirmedAt, tz)}` : "Picked up" },
     { done: Boolean(member.arrivedAt), label: member.arrivedAt ? `Arrived safely at ${formatTime(member.arrivedAt, tz)}` : "Arrived safely" },
   ];

@@ -1,4 +1,5 @@
 // Turns a pool into a calendar event (used by "Add to calendar").
+import { MEET_THEN_CALL } from "@/lib/meetup";
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
 import { routeLabel } from "@/lib/trips";
@@ -27,7 +28,7 @@ export function rideEventFor(pool: PoolWithMembers, school: { campusLat: number;
     details: [
       `Riding with: ${riders.join(", ")}.`,
       `About ${driveMinutes} minutes at that time of day (estimate, not live traffic).`,
-      "Meet at the meeting spot, then one person books the car.",
+      MEET_THEN_CALL,
       `Pool page (times can change): ${absoluteUrl(`/pools/${pool.id}`)}`,
     ].join("\n"),
   };

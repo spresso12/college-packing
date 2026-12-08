@@ -1,7 +1,7 @@
 // "Meet up" on the pool page (members only).
 //
 // OffCampus riders meet in person at the meeting spot FIRST, and only then
-// does the booker call the Uber/Lyft. Before the car is called there's no
+// does one of them call the Uber/Lyft. Before the car is called there's no
 // license plate to look for, so this panel helps riders find each other:
 // big photos, a "how to find me" note, and who's already there.
 import type { PoolWithMembers } from "@/lib/pools";
@@ -25,7 +25,6 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
   const opensAt = meetOpensAt(pool);
   const open = now >= opensAt;
   const { here, total, everyoneHere } = meetProgress(members);
-  const booked = pool.status === "BOOKED";
   const code = meetCode(pool.id);
   const names = members.map((m) => m.user.firstName).join(" · ");
 
@@ -69,7 +68,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
 
       {everyoneHere && (
         <p className="rounded-xl bg-emerald-50 p-2 text-sm font-semibold text-emerald-900">
-          {booked ? "Everyone's here. Pay before you get in." : "Everyone's here. Time to book."}
+          Everyone&apos;s here. Now one of you calls the Uber or Lyft.
         </p>
       )}
 
