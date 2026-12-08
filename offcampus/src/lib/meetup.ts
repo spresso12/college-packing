@@ -71,7 +71,7 @@ const AIRPORT_PICKUPS: Record<string, Record<string, TerminalSpot>> = {
     },
     "Terminal B": {
       spot: "SJC Terminal B Uber/Lyft pickup: arrivals curb, Stop 8",
-      note: "This is where Uber and Lyft pick up for Terminal B. Get your bags at baggage claim and walk out to the arrivals curb, just past baggage claim. Wait by the Stop 8 sign (Lyft picks up at Stop 10, a few steps along).",
+      note: "This is where Uber and Lyft pick up for Terminal B. Get your bags at baggage claim and walk out to the arrivals curb, just past baggage claim. Wait by the Stop 8 sign.",
       map: "San Jose Mineta International Airport Terminal B",
     },
   },

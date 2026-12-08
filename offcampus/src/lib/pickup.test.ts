@@ -69,13 +69,20 @@ describe("pickupOutsideWindow", () => {
 
 describe("autoPickupTime", () => {
   const at = (iso: string) => new Date(iso);
+  const before = at("2026-12-12T20:00:00Z"); // "now", before these windows start
   it("rounds the window start up to the next 15 minutes", () => {
-    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T23:00:00Z") })).toEqual(at("2026-12-12T21:15:00Z"));
+    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T23:00:00Z") }, before)).toEqual(at("2026-12-12T21:15:00Z"));
   });
   it("keeps a start that is already on a quarter hour", () => {
-    expect(autoPickupTime({ start: at("2026-12-12T21:30:00Z"), end: at("2026-12-12T23:00:00Z") })).toEqual(at("2026-12-12T21:30:00Z"));
+    expect(autoPickupTime({ start: at("2026-12-12T21:30:00Z"), end: at("2026-12-12T23:00:00Z") }, before)).toEqual(at("2026-12-12T21:30:00Z"));
   });
   it("never goes past the end of the window", () => {
-    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T21:10:00Z") })).toEqual(at("2026-12-12T21:05:00Z"));
+    expect(autoPickupTime({ start: at("2026-12-12T21:05:00Z"), end: at("2026-12-12T21:10:00Z") }, before)).toEqual(at("2026-12-12T21:05:00Z"));
+  });
+  it("is never in the past: starts from now when the window already began", () => {
+    // Posted at 3:10 for a 3:00-4:00 window: leaves at 3:15, not 3:00.
+    expect(autoPickupTime({ start: at("2026-12-12T23:00:00Z"), end: at("2026-12-13T00:00:00Z") }, at("2026-12-12T23:10:00Z"))).toEqual(at("2026-12-12T23:15:00Z"));
+    // Less than 15 minutes left in the window: right now.
+    expect(autoPickupTime({ start: at("2026-12-12T23:00:00Z"), end: at("2026-12-12T23:12:00Z") }, at("2026-12-12T23:10:00Z"))).toEqual(at("2026-12-12T23:10:00Z"));
   });
 });

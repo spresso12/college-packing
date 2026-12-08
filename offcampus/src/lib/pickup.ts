@@ -76,9 +76,12 @@ export function pickupOutsideWindow(pickupTime: Date | null, window: { start: Da
  * rounded UP to the next 15 minutes. The window starts at the latest
  * "earliest" time in the group, so that's the first moment everyone is ready.
  *   window 1:05–3:00 PM  ->  1:15 PM
+ * Never in the past: posted at 3:10 for "3:00–4:00", it leaves at 3:15 (a
+ * leave time that already passed would close the ride to new people).
  */
-export function autoPickupTime(window: { start: Date; end: Date }): Date {
+export function autoPickupTime(window: { start: Date; end: Date }, now: Date = new Date()): Date {
   const QUARTER = 15 * 60_000;
-  const rounded = new Date(Math.ceil(window.start.getTime() / QUARTER) * QUARTER);
-  return rounded <= window.end ? rounded : window.start;
+  const from = Math.max(window.start.getTime(), now.getTime());
+  const rounded = Math.ceil(from / QUARTER) * QUARTER;
+  return new Date(rounded <= window.end.getTime() ? rounded : Math.min(from, window.end.getTime()));
 }
