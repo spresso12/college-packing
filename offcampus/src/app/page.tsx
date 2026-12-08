@@ -67,16 +67,17 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         </ol>
       </section>
 
-      <section className="grid grid-cols-3 gap-2 text-center">
+      {/* Three quick facts. Plain text (no boxes), so they don't look like buttons. */}
+      <section className="grid grid-cols-3 divide-x divide-stone-200 border-t border-stone-200 pt-4 text-center">
         {(
           [
-            [Plane, "Airport runs", "split the fare"],
+            [Plane, "Airport runs + more", "split the fare"],
             [GraduationCap, "Students only", "verified school email"],
             [Handshake, "You decide", "approve who joins"],
           ] as const
         ).map(([Icon, title, body]) => (
-          <div key={title} className="rounded-2xl border border-stone-200/80 bg-sandstone-light/60 px-2 py-3">
-            <Icon aria-hidden strokeWidth={1.5} className="mx-auto size-6 text-brand-600" />
+          <div key={title} className="px-2">
+            <Icon aria-hidden strokeWidth={1.5} className="mx-auto size-5 text-stone-500" />
             <p className="mt-1 text-sm font-semibold">{title}</p>
             <p className="text-sm text-stone-600">{body}</p>
           </div>
