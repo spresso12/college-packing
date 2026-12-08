@@ -492,8 +492,8 @@ export function TripForm({
             <span>
               Only ride with people splitting in the Uber app
               <span className="block text-sm text-stone-600">
-                Uber charges everyone&apos;s share, so nobody has to pay you back. Fewer matches, and Lyft-only riders
-                won&apos;t match.
+                Uber charges everyone&apos;s share, so nobody has to pay you back. Fewer matches: riders without
+                Uber won&apos;t match.
               </span>
             </span>
           </label>

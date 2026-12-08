@@ -21,11 +21,11 @@ export function isValidPhotoDataUrl(value: string): boolean {
  * Ways a student can pay their share. Uber's Split Fare is the safest: each
  * rider's card is charged inside the Uber app, so the booker can see who
  * accepted before the ride ends. The others are pay-the-booker-back apps that
- * OffCampus can't check.
+ * OffCampus can't check. (Lyft isn't a choice: it has no way to split a fare
+ * or send money, so ticking it told us nothing about how someone pays.)
  */
 export const PAY_APP_OPTIONS = [
   { value: "UBER", label: "Uber app", hint: "I'll accept Uber Split Fare", inApp: true },
-  { value: "LYFT", label: "Lyft app", hint: "No in-app split, so I'll pay the other rider(s) back", inApp: false },
   { value: "VENMO", label: "Venmo", hint: "", inApp: false },
   { value: "CASH_APP", label: "Cash App", hint: "", inApp: false },
   { value: "ZELLE", label: "Zelle", hint: "", inApp: false },
@@ -34,7 +34,7 @@ export const PAY_APP_OPTIONS = [
 export type PayAppValue = (typeof PAY_APP_OPTIONS)[number]["value"];
 
 /** "Uber, Venmo" */
-/** "Lyft, Venmo, Cash App or Zelle": the apps someone CAN pay with (any one of them). */
+/** "Venmo, Cash App or Zelle": the apps someone CAN pay with (any one of them). */
 export function payAppsLabel(apps: string[]): string {
   const names = PAY_APP_OPTIONS.filter((o) => apps.includes(o.value)).map((o) => o.label.replace(" app", ""));
   return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;

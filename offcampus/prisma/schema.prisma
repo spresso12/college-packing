@@ -230,7 +230,7 @@ enum UserStatus {
 
 enum PayApp {
   UBER // will accept Uber Split Fare (charged in the Uber app)
-  LYFT // has Lyft (Lyft has no split feature: the booker pays, riders pay back)
+  LYFT // no longer offered (Lyft has no split or pay feature); kept for old data
   VENMO
   CASH_APP
   ZELLE
