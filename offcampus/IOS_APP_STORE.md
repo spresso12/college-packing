@@ -29,6 +29,7 @@ Total cost: **$99/year** (Apple Developer Program). Hosting can start on free pl
    | `EMAIL_FROM` | `OffCampus <rides@yourdomain.com>` |
    | `APP_URL` | `https://yourdomain.com` |
    | `ADMIN_EMAILS` | your Stanford email |
+   | `SUPPORT_EMAIL` | where people can reach you, e.g. `support@yourdomain.com` (shown in Terms/Privacy) |
    | `CRON_SECRET` | any long random string |
    | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | run `npx web-push generate-vapid-keys` |
 
@@ -114,7 +115,6 @@ At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps →
 | Email address | sign-in |
 | Name, photo (optional), other user content (bio, chat messages) | profile and pool chat |
 | Phone number (optional emergency contact) | safety features |
-| Coarse location (only when a rider shares it) | safety features |
 | User ID, product interaction | app features, analytics |
 
 ## Part 7 · Upload and test with TestFlight

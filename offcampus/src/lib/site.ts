@@ -12,3 +12,11 @@ export function siteUrl(): string {
 export function absoluteUrl(path: string): string {
   return `${siteUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 }
+
+/**
+ * Where people can reach you (shown in the Terms and Privacy Policy, and
+ * needed for the App Store). Set SUPPORT_EMAIL in .env / Vercel.
+ */
+export function supportEmail(): string {
+  return process.env.SUPPORT_EMAIL?.trim() || "support@offcampus.example.com";
+}

@@ -3,7 +3,7 @@
 This list is updated after each milestone. None of it is legal advice. Items marked **⚖️** need a lawyer.
 
 ## Legal and liability
-- [ ] **⚖️ Liability for matching strangers.** Terms of Service need a lawyer's real assumption of risk, limitation of liability, indemnity and arbitration clauses. Current pages are placeholders.
+- [ ] **⚖️ Liability for matching strangers.** Full drafts of the Terms and Privacy Policy are written (assumption of risk, no warranties, $100 liability cap, indemnity, California law, Apple terms, CCPA rights). A lawyer still needs to review them, especially whether to add an arbitration clause. Set SUPPORT_EMAIL so the contact address is real.
 - [ ] **⚖️ Not a transportation provider.** Make sure no wording in the app or marketing ("we'll get you there") suggests OffCampus provides rides.
 - [ ] **⚖️ Driver mode insurance.** Students carrying passengers for gas money can void personal auto insurance and may count as "for hire" under California CPUC rules. Don't launch driver mode without legal review, a cost-sharing cap (contribution ≤ actual costs), and license/insurance checks. The `DriverProfile` table is ready for this.
 - [ ] **⚖️ 18+ only.** Age is self-reported at signup. Decide whether that's enough.
