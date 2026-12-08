@@ -50,7 +50,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <p className="eyebrow">How it works</p>
         <ol className="space-y-3">
           {[
-            ["Post your trip", "Where you're going and when you can leave, e.g. San Francisco International Airport, Friday 5–7am."],
+            ["Post your trip", "Where you're going and when you can leave."],
             ["Get matched", "We find students leaving at the same time. You approve who rides with you."],
             ["Meet, then book", "Meet at a roadside spot on campus, then one of you books the car and the fare is split."],
           ].map(([title, body], i) => (
