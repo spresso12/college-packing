@@ -182,8 +182,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                 {me.payDirect && (
                   <p className="mb-2">
                     <Ico as={Banknote} className="mr-1" />You&apos;ll pay {booker.user.firstName} back with Venmo, Cash App or Zelle,
-                    not Split Fare. Once {booker.user.firstName} books, buttons here open the app with{" "}
-                    {booker.user.firstName}&apos;s name and your share filled in.
+                    not Split Fare.
                   </p>
                 )}
                 <button type="submit" className="text-xs font-semibold text-brand-600 underline">
@@ -192,6 +191,14 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
               </form>
             )}
           </div>
+
+          {/* ── Riders paying the booker back: the buttons, right away ── */}
+          {iPayBooker && (
+            <div className="space-y-2 rounded-xl bg-stone-50 p-3">
+              <p className="font-medium">Pay {booker.user.firstName} back</p>
+              <PayButtons pool={pool} cents={undefined} bookerName={booker.user.firstName ?? "the booker"} estimate={formatRange(myEstimate)} />
+            </div>
+          )}
 
           {/* ── Booker: where riders who pay directly send their share ── */}
           {isBooker && (
@@ -461,26 +468,42 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
 // Zelle is inside most bank apps, and its site lists them.
 const ZELLE_HOME = "https://www.zellepay.com/";
 
-/** Venmo / Cash App / Zelle buttons for paying the booker back. */
-function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents: number | undefined; bookerName: string }) {
+/**
+ * Venmo / Cash App / Zelle buttons for paying the booker back. Each one opens
+ * the app with the booker's username filled in, and the amount too once the
+ * fare is known (`cents`). Before that, `estimate` says roughly how much.
+ */
+function PayButtons({
+  pool,
+  cents,
+  bookerName,
+  estimate,
+}: {
+  pool: PoolWithMembers;
+  cents: number | undefined;
+  bookerName: string;
+  estimate?: string;
+}) {
   const note = `OffCampus ride to ${pool.placeName}`;
-  if (cents == null) {
-    return <p className="text-stone-600">Waiting for {bookerName} to enter the fare.</p>;
-  }
   if (!pool.payVenmo && !pool.payCashtag && !pool.payZelle) {
-    return <p className="text-stone-600">Waiting for {bookerName} to add their Venmo, Cash App or Zelle.</p>;
+    return (
+      <p className="text-xs text-stone-600">
+        {bookerName} hasn&apos;t added their Venmo, Cash App or Zelle yet. The buttons show up here as soon as they do.
+      </p>
+    );
   }
+  const amount = cents ?? null;
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid gap-2 sm:grid-cols-2">
         {pool.payVenmo && (
-          <a href={venmoLink(pool.payVenmo, cents, note)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
-            Pay with Venmo
+          <a href={venmoLink(pool.payVenmo, amount, note)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
+            Pay @{pool.payVenmo} on Venmo
           </a>
         )}
         {pool.payCashtag && (
-          <a href={cashAppLink(pool.payCashtag, cents)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
-            Pay with Cash App
+          <a href={cashAppLink(pool.payCashtag, amount)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
+            Pay ${pool.payCashtag} on Cash App
           </a>
         )}
       </div>
@@ -491,12 +514,16 @@ function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents:
             Pay with Zelle
           </a>
           <p className="text-xs text-stone-600">
-            In your bank app (or Zelle), send <strong>{formatDollars(cents)}</strong> to{" "}
+            In your bank app (or Zelle), send {cents != null ? <strong>{formatDollars(cents)}</strong> : "your share"} to{" "}
             <strong>{pool.payZelle.includes("@") ? pool.payZelle : formatPhone(pool.payZelle)}</strong>.
           </p>
         </div>
       )}
-      <p className="hint">{bookerName}&apos;s name and the amount are filled in. You still tap Pay in the app.</p>
+      <p className="hint">
+        {cents != null
+          ? `${bookerName}'s name and the amount are filled in. You still tap Pay in the app.`
+          : `${bookerName}'s name is filled in. Your share is about ${estimate ?? "a few dollars"}; the exact amount fills in once ${bookerName} books and enters the fare.`}
+      </p>
     </div>
   );
 }

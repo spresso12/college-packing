@@ -121,12 +121,13 @@ export function lyftLink(pickup: Pickup, dropoff: Point): string {
 const dollars = (cents: number) => (cents / 100).toFixed(2);
 
 /** Opens Venmo with a payment to `username` prefilled. The rider still taps Pay. */
-export function venmoLink(username: string, cents: number, note: string): string {
-  const q = new URLSearchParams({ txn: "pay", recipients: username, amount: dollars(cents), note });
+export function venmoLink(username: string, cents: number | null, note: string): string {
+  // Without an amount (fare not known yet) it opens a payment to them, amount blank.
+  const q = new URLSearchParams({ txn: "pay", recipients: username, ...(cents != null ? { amount: dollars(cents) } : {}), note });
   return `https://venmo.com/?${q.toString()}`;
 }
 
-/** Opens Cash App with a payment to $cashtag prefilled. */
-export function cashAppLink(cashtag: string, cents: number): string {
-  return `https://cash.app/$${encodeURIComponent(cashtag)}/${dollars(cents)}`;
+/** Opens Cash App with a payment to $cashtag prefilled (amount too, once known). */
+export function cashAppLink(cashtag: string, cents: number | null): string {
+  return `https://cash.app/$${encodeURIComponent(cashtag)}${cents != null ? `/${dollars(cents)}` : ""}`;
 }
