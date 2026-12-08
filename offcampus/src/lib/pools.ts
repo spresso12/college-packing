@@ -135,9 +135,9 @@ export async function syncPool(db: Db, poolId: string) {
       needsSafeRideCheckin: isLateNight({ earliestDeparture: window.start, latestDeparture: window.end }, pool.school.timezone),
       // Same-gender rides: if any rider asked for it, the whole pool is restricted.
       sameGenderOnly: trips.some((t) => t.sameGenderOnly),
-      // "Uber Split Fare only": if any rider asked, the booker can't switch to "pay me back".
+      // "Uber Split Fare only": remembered so the booker sees that a rider asked
+      // for it. The booker can still switch to "pay me back" (everyone is told).
       appSplitOnly: trips.some((t) => t.appSplitOnly),
-      ...(trips.some((t) => t.appSplitOnly) && pool.status !== "BOOKED" ? { splitMethod: "UBER_SPLIT_FARE" as const } : {}),
       // One leave time for everyone. The app picks it (start of the shared
       // window, rounded to 15 minutes) unless the organizer chose one. If the
       // organizer's time no longer fits the window, the app takes over again.

@@ -66,8 +66,8 @@ export async function setSplitMethod(formData: FormData) {
   if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const method: SplitMethod = formData.get("method") === "PAY_BOOKER" ? "PAY_BOOKER" : "UBER_SPLIT_FARE";
-  // A rider joined on the promise that everyone splits in Uber.
-  if (method === "PAY_BOOKER" && pool.appSplitOnly) fail(poolId, "app_split_only");
+  // A rider may have asked for Uber only; the booker can still change their
+  // mind. The chat message below tells everyone.
   // Split Fare needs everyone (booker included) to have Uber.
   if (method === "UBER_SPLIT_FARE" && approvedMembers(pool).some((m) => !m.user.payApps.includes("UBER"))) fail(poolId, "no_uber");
   const handles = { payVenmo: null as string | null, payCashtag: null as string | null, payZelle: null as string | null };

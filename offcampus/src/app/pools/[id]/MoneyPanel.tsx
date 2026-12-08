@@ -170,16 +170,28 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   </span>
                 </label>
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} disabled={pool.appSplitOnly} className="mt-1" />
-                  <span className={pool.appSplitOnly ? "text-stone-400" : ""}>
-                    {pool.appSplitOnly && "Not available: a rider asked to split in Uber only. "}
+                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} className="mt-1" />
+                  <span>
                     <strong>Pay me back.</strong> You pay the whole fare and riders send you their share. Add at least one:
+                    {pool.appSplitOnly && (
+                      <span className="block text-xs text-amber-800">A rider asked to split in Uber. If you switch, the pool chat tells everyone.</span>
+                    )}
                   </span>
                 </label>
                 <div className="grid gap-2 pl-6">
-                  <input name="venmo" defaultValue={pool.payVenmo ?? ""} placeholder="Venmo username, e.g. @Maya-Lee" className="input py-2" aria-label="Venmo username" />
-                  <input name="cashtag" defaultValue={pool.payCashtag ? `$${pool.payCashtag}` : ""} placeholder="Cash App $cashtag" className="input py-2" aria-label="Cash App cashtag" />
-                  <input name="zelle" defaultValue={pool.payZelle ?? ""} placeholder="Zelle email or phone" className="input py-2" aria-label="Zelle email or phone" />
+                  {/* Each box has a link to the app, to look up your username. */}
+                  <div className="flex items-center gap-2">
+                    <input name="venmo" defaultValue={pool.payVenmo ?? ""} placeholder="Venmo username, e.g. @Maya-Lee" className="input flex-1 py-2" aria-label="Venmo username" />
+                    <a href={VENMO_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Venmo ↗</a>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input name="cashtag" defaultValue={pool.payCashtag ? `$${pool.payCashtag}` : ""} placeholder="Cash App $cashtag" className="input flex-1 py-2" aria-label="Cash App cashtag" />
+                    <a href={CASH_APP_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Cash App ↗</a>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input name="zelle" defaultValue={pool.payZelle ?? ""} placeholder="Zelle email or phone" className="input flex-1 py-2" aria-label="Zelle email or phone" />
+                    <a href={ZELLE_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Zelle ↗</a>
+                  </div>
                   <p className="hint">Only riders in this pool see these.</p>
                 </div>
                 <button type="submit" className="btn-secondary w-full py-2">Save</button>
@@ -207,7 +219,8 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   <a href={uberLink("current", end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
                     Open Uber
                   </a>
-                  <a href={lyftLink("current", end)} target="_blank" rel="noreferrer" className={`btn-secondary py-2 ${uberSplit ? "pointer-events-none opacity-40" : ""}`} aria-disabled={uberSplit}>
+                  {/* Always available: compare prices and book whichever is cheaper. */}
+                  <a href={lyftLink("current", end)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
                     Open Lyft
                   </a>
                 </div>
@@ -215,7 +228,13 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   Opens with your current location → {end.name} filled in.
                   {pool.pickupSpot && ` Check the pickup pin is at ${pool.pickupSpot}.`}
                   {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " Lots of suitcases: consider UberXL."}
-                  {uberSplit && " Split Fare only works in Uber."}
+                  {" "}Compare both and book the cheaper one.
+                  {uberSplit && (
+                    <>
+                      {" "}Lyft can&apos;t split the fare: if you book Lyft, switch to <strong>Pay me back</strong> in
+                      &ldquo;Change how we split&rdquo; above first, so riders know to pay you.
+                    </>
+                  )}
                 </p>
                 {uberSplit && (
                   <ol className="list-decimal space-y-1 rounded-xl bg-amber-50 p-3 pl-7 text-xs text-amber-900">
@@ -381,6 +400,12 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   );
 }
 
+// Where the "Open …" links go. Venmo and Cash App open their app on a phone;
+// Zelle is inside most bank apps, and its site lists them.
+const VENMO_HOME = "https://venmo.com/";
+const CASH_APP_HOME = "https://cash.app/";
+const ZELLE_HOME = "https://www.zellepay.com/";
+
 /** Venmo / Cash App / Zelle buttons for paying the booker back. */
 function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents: number | undefined; bookerName: string }) {
   const note = `OffCampus ride to ${pool.placeName}`;
@@ -402,9 +427,16 @@ function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents:
         )}
       </div>
       {pool.payZelle && (
-        <p className="text-xs text-stone-600">
-          Zelle: in your bank app, send <strong>{formatDollars(cents)}</strong> to <strong>{formatPhone(pool.payZelle)}</strong>.
-        </p>
+        <div className="space-y-1">
+          {/* Zelle has no "pay this person" link: it lives in your bank's app. */}
+          <a href={ZELLE_HOME} target="_blank" rel="noreferrer" className="btn-secondary w-full py-2">
+            Pay with Zelle
+          </a>
+          <p className="text-xs text-stone-600">
+            In your bank app (or Zelle), send <strong>{formatDollars(cents)}</strong> to{" "}
+            <strong>{pool.payZelle.includes("@") ? pool.payZelle : formatPhone(pool.payZelle)}</strong>.
+          </p>
+        </div>
       )}
       <p className="hint">The amount is filled in. You still tap Pay in the app.</p>
     </div>

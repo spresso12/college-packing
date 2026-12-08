@@ -39,7 +39,6 @@ export const POOL_ERRORS: Record<string, string> = {
   settle_up: "You have an unpaid share from an earlier ride. Pay the booker (they tap \"Got it\"), then you can join another ride. Wrong? Use Report on that pool.",
   no_uber_me: "This ride uses Uber Split Fare, but your profile doesn't list the Uber app. Add it in your profile, or ask the booker to switch to \"pay me back\".",
   no_uber: "Not everyone has the Uber app, so Split Fare won't work. Use \"pay me back\".",
-  app_split_only: "A rider joined because this ride splits in Uber only, so \"pay me back\" isn't available.",
   not_here: "Check in at the meeting spot from 1 hour before the ride.",
   rating_closed: "Ratings close 14 days after the ride.",
   trip_gone: "That trip is no longer open, so the request was closed.",
