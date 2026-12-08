@@ -16,7 +16,6 @@ export function CodeForm() {
         id="code"
         name="code"
         className="input text-center font-mono text-xl tracking-[0.3em] uppercase"
-        placeholder="K7Q2MX4P"
         maxLength={40}
         autoComplete="one-time-code"
         autoCapitalize="characters"
