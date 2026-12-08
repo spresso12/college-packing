@@ -14,6 +14,7 @@ import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
 import { Bell, Car, Plane } from "lucide-react";
 import { Ico, HeroIcon } from "@/components/icons";
+import { AirportPrompt } from "./AirportPrompt";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
@@ -130,7 +131,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             </p>
           </div>
           {airportTrips.map((trip) => (
-            <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay campus={{ lat: school.campusLat, lng: school.campusLng }} />
+            <TripCard home={school.shortName} key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay campus={{ lat: school.campusLat, lng: school.campusLng }} />
           ))}
           <div className="grid grid-cols-2 gap-2">
             <Link href="/trips/new" className="btn-primary py-2">Post a trip</Link>
@@ -138,6 +139,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           </div>
         </section>
       )}
+
+      {/* At an airport right now? Offer Near me (only if location is already allowed). */}
+      <AirportPrompt
+        home={school.shortName}
+        airports={hotspots.filter((h) => h.category === "AIRPORT").map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))}
+      />
 
       {filters.blocked && (
         <div className="rounded-2xl bg-stone-100 p-3 text-sm">Blocked. You won&apos;t see each other. Undo it in your profile.</div>
@@ -193,6 +200,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             {group.items.map((item) =>
               item.kind === "pool" ? (
                 <PoolCard
+                  home={school.shortName}
                   key={item.pool.id}
                   pool={item.pool}
                   timeZone={tz}
@@ -207,6 +215,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                 />
               ) : (
                 <TripCard
+                  home={school.shortName}
                   key={item.trip.id}
                   trip={item.trip}
                   timeZone={tz}

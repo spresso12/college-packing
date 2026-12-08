@@ -79,16 +79,16 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
     ...realPools.map((p) => ({
       at: p.pickupTime ?? p.windowStart,
       key: `pool-${p.id}`,
-      card: <PoolCard pool={p} timeZone={tz} campus={campus} showDay isMember meId={user.id} />,
+      card: <PoolCard home={user.school.shortName} pool={p} timeZone={tz} campus={campus} showDay isMember meId={user.id} />,
     })),
     ...sentRequests.map((r) => ({
       at: r.pool.pickupTime ?? r.pool.windowStart,
       key: `req-${r.id}`,
-      card: <RequestCard pool={r.pool} tz={tz} />,
+      card: <RequestCard pool={r.pool} tz={tz} home={user.school.shortName} />,
     })),
     ...upcoming
       .filter((t) => !inPool.has(t.id))
-      .map((t) => ({ at: t.earliestDeparture, key: `trip-${t.id}`, card: <TripCard trip={t} timeZone={tz} isMine showDay /> })),
+      .map((t) => ({ at: t.earliestDeparture, key: `trip-${t.id}`, card: <TripCard home={user.school.shortName} trip={t} timeZone={tz} isMine showDay /> })),
   ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
   return (
@@ -157,7 +157,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
           <h2 className="section-title text-stone-600">Past &amp; cancelled</h2>
           <ul className="card divide-y divide-stone-100 p-0">
             {past.map((t) => {
-              const { from, to } = routeLabel(t.direction, t.placeName);
+              const { from, to } = routeLabel(t.direction, t.placeName, user.school.shortName);
               const status = t.status === "CANCELLED" ? "Cancelled" : t.status === "COMPLETED" ? "Done" : "Ended";
               return (
                 <li key={t.id}>
@@ -197,11 +197,13 @@ function ActionRow({ href, icon, children }: { href: string; icon: React.ReactNo
 function RequestCard({
   pool,
   tz,
+  home,
 }: {
+  home: string;
   pool: { id: string; placeName: string; direction: TripDirection; windowStart: Date; pickupTime: Date | null; hotspot: { category: HotspotCategory } | null };
   tz: string;
 }) {
-  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const { from, to } = routeLabel(pool.direction, pool.placeName, home);
   const at = pool.pickupTime ?? pool.windowStart;
   return (
     <Link href={`/pools/${pool.id}`} className="card block transition hover:border-brand-300">

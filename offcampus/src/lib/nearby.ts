@@ -1,36 +1,28 @@
-// "Students near you": rides that START near where you are right now and
-// leave soon. Pure functions, tested in nearby.test.ts.
+// "Near me": live, for getting back to campus.
 //
-// Where a ride starts:
-//   - leaving campus (FROM_CAMPUS): on campus,
-//   - coming back (TO_CAMPUS): at the place, e.g. SFO.
-// So at the airport you see students heading back to campus, and on campus
-// you see students about to leave.
+// A student who is out (just landed at the airport, done in the city) taps
+// "Start looking" and picks how long they'll wait (15–60 minutes). While
+// they're looking, they can see other students who are ALSO looking right
+// now, close by, and heading back too. Then they ask to ride together.
 //
-// Privacy: your location is only used for this one check. It's never saved,
-// and nobody else ever sees it. Results are rides that are already on the
-// ride board.
+// Privacy, on purpose:
+//   - You only see others while you're looking yourself (it's two-way).
+//   - Others see your first name and ROUGHLY how far away you are ("about
+//     1 mile away"), never your exact spot. We store it rounded (~100 m).
+//   - It turns off when you stop or when your wait time runs out, and the
+//     location is deleted then.
+// Pure functions here, tested in nearby.test.ts.
 import { haversineKm, type LatLng } from "./geo";
 
-/** How far the start can be: campus is big, other places are a few km. */
+/** On campus (closer than this to the campus center) you don't need a ride back. */
 export const CAMPUS_RADIUS_KM = 4;
+/** How close another student has to be (about 2 miles). */
+export const LIVE_RADIUS_KM = 3;
+/** A place (like an airport) counts as "where you are" within this distance. */
 export const PLACE_RADIUS_KM = 3;
-/** "Soon": rides whose window overlaps the next 6 hours (or started 30 min ago). */
-export const NEARBY_HOURS = 6;
-const GRACE_MS = 30 * 60_000;
-
-export type NearbyRide = {
-  direction: "FROM_CAMPUS" | "TO_CAMPUS";
-  placeLat: number;
-  placeLng: number;
-  start: Date; // earliest departure (or the pool's window start)
-  end: Date; // latest departure
-};
-
-/** Where this ride starts. */
-export function startPoint(ride: NearbyRide, campus: LatLng): LatLng {
-  return ride.direction === "FROM_CAMPUS" ? campus : { lat: ride.placeLat, lng: ride.placeLng };
-}
+/** How long you can choose to wait, in minutes. */
+export const WAIT_CHOICES = [15, 30, 45, 60] as const;
+export const DEFAULT_WAIT = 30;
 
 /** Is this a plausible location (not 0,0 or out of range)? */
 export function isValidLocation(p: { lat: unknown; lng: unknown }): p is LatLng {
@@ -42,22 +34,53 @@ export function isValidLocation(p: { lat: unknown; lng: unknown }): p is LatLng 
   );
 }
 
-/**
- * How far (km) this ride's start is from me, if it starts near me and leaves
- * soon. Null otherwise.
- */
-export function nearbyKm(ride: NearbyRide, me: LatLng, campus: LatLng, now: Date): number | null {
-  const soonEnd = now.getTime() + NEARBY_HOURS * 3600_000;
-  const leavesSoon = ride.start.getTime() <= soonEnd && ride.end.getTime() >= now.getTime() - GRACE_MS;
-  if (!leavesSoon) return null;
-  const km = haversineKm(me, startPoint(ride, campus));
-  const radius = ride.direction === "FROM_CAMPUS" ? CAMPUS_RADIUS_KM : PLACE_RADIUS_KM;
-  return km <= radius ? km : null;
+/** One of the wait choices; anything else becomes the default. */
+export function parseWait(minutes: unknown): number {
+  const n = Number(minutes);
+  return (WAIT_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_WAIT;
 }
 
-/** "0.3 mi away" / "2 mi away" (US students think in miles). */
+/** Rounded to 3 decimals (about 100 m), so we never keep an exact spot. */
+export function roundLocation(p: LatLng): LatLng {
+  return { lat: Math.round(p.lat * 1000) / 1000, lng: Math.round(p.lng * 1000) / 1000 };
+}
+
+export function isOnCampus(me: LatLng, campus: LatLng): boolean {
+  return haversineKm(me, campus) <= CAMPUS_RADIUS_KM;
+}
+
+/** The closest known place (airport, station...) if you're at it, else null. */
+export function placeAt<T extends { lat: number; lng: number }>(me: LatLng, places: T[]): T | null {
+  let best: T | null = null;
+  let bestKm = PLACE_RADIUS_KM;
+  for (const p of places) {
+    const km = haversineKm(me, p);
+    if (km <= bestKm) {
+      best = p;
+      bestKm = km;
+    }
+  }
+  return best;
+}
+
+/** Is another student close enough to share a ride back? */
+export function isClose(me: LatLng, them: LatLng): boolean {
+  return haversineKm(me, them) <= LIVE_RADIUS_KM;
+}
+
+/**
+ * Roughly how far, on purpose not exact (so nobody can pinpoint anyone):
+ * "very close", "about half a mile away", "about 1 mile away", "about 2 miles away".
+ */
 export function distanceLabel(km: number): string {
   const miles = km * 0.621371;
-  if (miles < 0.1) return "right here";
-  return `${miles < 1 ? miles.toFixed(1) : Math.round(miles)} mi away`;
+  if (miles < 0.25) return "very close";
+  if (miles < 0.75) return "about half a mile away";
+  if (miles < 1.5) return "about 1 mile away";
+  return `about ${Math.round(miles)} miles away`;
+}
+
+/** "28 min left" (never below 1 while it's still on). */
+export function minutesLeft(expiresAt: Date, now: Date): number {
+  return Math.max(1, Math.ceil((expiresAt.getTime() - now.getTime()) / 60_000));
 }

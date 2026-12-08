@@ -10,6 +10,8 @@ import { CategoryIcon } from "@/components/icons";
 import { Chip, peopleLabel, StatusChip } from "@/components/RideBits";
 
 type Props = {
+  /** The school's short name, e.g. "Stanford" (shown instead of "Campus"). */
+  home: string;
   pool: PoolWithMembers;
   timeZone: string;
   campus: { lat: number; lng: number };
@@ -24,10 +26,10 @@ type Props = {
  * Layout: day + status, the leave time big, where, then who's riding and the
  * price. Same order as TripCard (see RideBits.tsx).
  */
-export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMember = false, meId }: Props) {
+export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, isMember = false, meId }: Props) {
   const members = approvedMembers(pool);
   const trips = approvedTrips(pool);
-  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const { from, to } = routeLabel(pool.direction, pool.placeName, home);
   const seats = seatsLeft(trips, pool.carSize);
   const leaveAt = pool.pickupTime ?? pool.windowStart;
   // Members see today's split; visitors see the split if one more person joined.

@@ -68,7 +68,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     (isOrganizer || pool.bookerId === user.id) &&
     (pool.carSize === "STANDARD" || (fitsInOneCar(trips, "STANDARD").ok && !trips.some((t) => t.wantsXl)));
   const { perPerson, fare } = shareFor(trips, campus, pool.carSize);
-  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
 
   // Meeting spots the organizer can choose from: campus spots when leaving
   // campus, spots at the destination when coming back.

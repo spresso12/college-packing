@@ -39,7 +39,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   const { pool } = member;
   const tz = pool.school.timezone;
-  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const { from, to } = routeLabel(pool.direction, pool.placeName, pool.school.shortName);
   const others = pool.members.filter((m) => m.userId !== member.userId).map((m) => m.user.firstName);
   const name = member.user.firstName ?? "Your friend";
   const steps = [
@@ -54,7 +54,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         <p className="text-sm text-stone-600">Trip status</p>
         <h1 className="text-2xl font-bold">{name}&apos;s ride</h1>
         <p className="text-stone-700">
-          {from === "Campus" ? pool.school.campusLabel : from} → {to === "Campus" ? pool.school.campusLabel : to}
+          {from} → {to}
         </p>
       </div>
 

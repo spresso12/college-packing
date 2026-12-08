@@ -23,9 +23,12 @@ export async function blockedUserIds(userId: string): Promise<string[]> {
   return blocks.map((b) => (b.blockerId === userId ? b.blockedId : b.blockerId));
 }
 
-/** { from: "Campus", to: "SFO" } or the reverse, depending on direction. */
-export function routeLabel(direction: TripDirection, placeName: string) {
-  return direction === "FROM_CAMPUS" ? { from: "Campus", to: placeName } : { from: placeName, to: "Campus" };
+/**
+ * { from: "Stanford", to: "San Francisco International Airport" } or the
+ * reverse, depending on direction. `home` is the school's short name.
+ */
+export function routeLabel(direction: TripDirection, placeName: string, home: string) {
+  return direction === "FROM_CAMPUS" ? { from: home, to: placeName } : { from: placeName, to: home };
 }
 
 export function isAirportTrip(trip: { hotspot: { category: string } | null }): boolean {

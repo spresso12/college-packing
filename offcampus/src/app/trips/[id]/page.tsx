@@ -51,7 +51,7 @@ export default async function TripPage({
   const trackRecord = trackRecordLabel((await trackRecords([trip.userId])).get(trip.userId));
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
-  const { from, to } = routeLabel(trip.direction, trip.placeName);
+  const { from, to } = routeLabel(trip.direction, trip.placeName, user.school.shortName);
   const isPast = trip.latestDeparture < new Date();
   const isActive = (trip.status === "OPEN" || trip.status === "POOLED") && !isPast;
 
@@ -125,9 +125,9 @@ export default async function TripPage({
             </p>
           </div>
           {offerPool ? (
-            <PoolCard pool={offerPool} timeZone={tz} campus={campus} showDay />
+            <PoolCard home={user.school.shortName} pool={offerPool} timeZone={tz} campus={campus} showDay />
           ) : (
-            <TripCard trip={offerTrip!.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+            <TripCard home={user.school.shortName} trip={offerTrip!.trip} timeZone={tz} isMine={false} campus={campus} showDay />
           )}
           <form action={requestToJoin} className="grid grid-cols-2 gap-2">
             <input type="hidden" name="myTripId" value={trip.id} />
@@ -241,13 +241,13 @@ export default async function TripPage({
           ) : (
             <>
               {matches.pools.filter(({ pool: p }) => p !== offerPool).map(({ pool: p }) => (
-                <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} note="Fits your trip" />
+                <PoolCard home={user.school.shortName} key={p.id} pool={p} timeZone={tz} campus={campus} note="Fits your trip" />
               ))}
               {matches.trips.filter((m) => m !== offerTrip).map((m) => {
                 const share = shareFor([trip, m.trip], campus).perPerson;
                 return (
                   <div key={m.trip.id} className="space-y-2">
-                    <TripCard trip={m.trip} timeZone={tz} isMine={false} note={`Overlap ${formatWindow(m.window.start, m.window.end, tz)}`} />
+                    <TripCard home={user.school.shortName} trip={m.trip} timeZone={tz} isMine={false} note={`Overlap ${formatWindow(m.window.start, m.window.end, tz)}`} />
                     <form action={requestToJoin} className="flex items-center justify-between gap-2 px-1">
                       <input type="hidden" name="myTripId" value={trip.id} />
                       <input type="hidden" name="targetTripId" value={m.trip.id} />
@@ -274,9 +274,9 @@ export default async function TripPage({
           {matches.nearMisses.map((n) => (
             <div key={n.kind === "pool" ? n.pool.id : n.trip.id} className="space-y-2">
               {n.kind === "pool" ? (
-                <PoolCard pool={n.pool} timeZone={tz} campus={campus} showDay />
+                <PoolCard home={user.school.shortName} pool={n.pool} timeZone={tz} campus={campus} showDay />
               ) : (
-                <TripCard trip={n.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+                <TripCard home={user.school.shortName} trip={n.trip} timeZone={tz} isMine={false} campus={campus} showDay />
               )}
               <p className="flex gap-2 px-1 text-stone-800">
                 <Ico as={Info} className="mt-1 shrink-0 text-amber-700" />

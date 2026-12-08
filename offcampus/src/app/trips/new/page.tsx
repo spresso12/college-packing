@@ -50,7 +50,7 @@ export default async function NewTripPage({
           payAppsText={payAppsLabel(user.payApps)}
           canWomenOnly={user.gender === "WOMAN"}
             hasGender={user.gender !== null}
-          campusLabel="Campus"
+          campusLabel={user.school.shortName}
           campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
           today={today}
           maxDate={addDays(today, MAX_DAYS_AHEAD)}

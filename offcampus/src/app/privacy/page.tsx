@@ -9,7 +9,7 @@ export const metadata = { title: "Privacy Policy · OffCampus" };
 export default function PrivacyPage() {
   const email = supportEmail();
   return (
-    <LegalPage title="Privacy Policy" updated="December 7, 2026">
+    <LegalPage title="Privacy Policy" updated="December 8, 2026">
       <p>
         This policy explains what OffCampus collects, why, and who can see it. It covers our website and our iPhone app.
         The short version: we collect what&apos;s needed to match you with other students and keep rides safe. We
@@ -25,6 +25,7 @@ export default function PrivacyPage() {
         <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, and whether you marked your share paid.</li>
         <li><strong>Trust and safety:</strong> ratings, reliability events (finished rides, late cancels, no-shows, unpaid shares), reports, blocks, and moderator notes.</li>
         <li><strong>Optional phone number</strong> you can choose to share with one pool.</li>
+        <li><strong>Your location, only while you use Near me:</strong> when you tap &ldquo;Start looking&rdquo;, we keep your location, rounded to about 100 meters, for the wait time you pick (15 to 60 minutes). It&apos;s deleted when you stop looking or the time runs out. We also make a short ride back to campus for you, from the place you&apos;re at (like an airport) or &ldquo;Off campus&rdquo;, that works like any ride you post. When you open Rides, the app may check on your phone whether you&apos;re at an airport (only if you already allowed location). That check doesn&apos;t send your location to us.</li>
         <li><strong>Notifications:</strong> your ride alerts, your notification history, email settings, and, if you turn on push, a technical address for your device.</li>
         <li><strong>Invites and usage:</strong> which invite link you joined with, if any, and simple counts such as how often an invite link was opened.</li>
         <li><strong>Technical data:</strong> your IP address, used only to limit sign-in attempts and kept for up to 48 hours, plus standard server logs kept by our hosting provider. We use a few essential cookies: one keeps you signed in, one remembers an invite code (7 days), and one remembers your email while you type a sign-in code (15 minutes). We don&apos;t use advertising or tracking cookies.</li>
@@ -33,7 +34,7 @@ export default function PrivacyPage() {
       <h2>What we don&apos;t collect</h2>
       <ul>
         <li>We check that you&apos;re 18 or older, but we don&apos;t store your date of birth.</li>
-        <li>We don&apos;t collect your GPS or live location.</li>
+        <li>We don&apos;t track your location in the background or keep a history of where you&apos;ve been. Near me only uses it while you&apos;re looking (see above).</li>
         <li>We don&apos;t collect payment details or your Uber, Lyft or Venmo account details.</li>
       </ul>
 
@@ -48,6 +49,7 @@ export default function PrivacyPage() {
       <h2>Who sees what</h2>
       <ul>
         <li>Students at your school see your first name, photo, class year, bio, payment apps, reliability score and track record, and each trip&apos;s general destination and time window.</li>
+        <li>While you look on Near me, other students at your school who are also looking nearby see your first name, photo, class year, how many of you there are, about how far away you are (like &ldquo;about 1 mile away&rdquo;) and how much longer you&apos;ll wait. Never your exact location.</li>
         <li>Only members of a pool see its exact meeting spot, pickup time, chat, check-ins, &ldquo;how to find me&rdquo; notes and car description.</li>
         <li>If you share a &ldquo;follow my trip&rdquo; link, whoever has the link sees your ride&apos;s status until you turn it off or 12 hours after the ride.</li>
         <li>People who open an invite link see only totals (like &ldquo;6 rides to San Francisco International Airport&rdquo;), never names or trip details. Your personal invite link shows your first name as the inviter.</li>

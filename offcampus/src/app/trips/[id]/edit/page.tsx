@@ -97,7 +97,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
             payAppsText={payAppsLabel(user.payApps)}
             canWomenOnly={user.gender === "WOMAN"}
             hasGender={user.gender !== null}
-            campusLabel="Campus"
+            campusLabel={user.school.shortName}
             campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
             // Don't block saving a trip that's for today.
             today={today < localDateString(trip.earliestDeparture, tz) ? today : localDateString(trip.earliestDeparture, tz)}

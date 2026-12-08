@@ -189,6 +189,7 @@ model User {
   accounts          Account[]
   sessions          Session[]
   trips             Trip[]
+  liveLook          LiveLook?
   poolsCreated      Pool[]             @relation("PoolCreator")
   poolsBooked       Pool[]             @relation("PoolBooker")
   memberships       PoolMember[]
@@ -330,7 +331,7 @@ model Trip {
   canUberSplit   Boolean   @default(false)
   // Copy of the rider's payment apps (Uber, Venmo, ...), kept in sync with the
   // profile, so matching can check that riders can pay each other (lib/pay-paths.ts).
-  payApps      PayApp[] @default([])
+  payApps        PayApp[]  @default([])
   // Only match with riders who'll split the fare in the Uber app (no Venmo pay-backs).
   // "We want an UberXL": room for up to 6 riders. A pool with this trip is an XL.
   wantsXl        Boolean   @default(false)
@@ -364,6 +365,7 @@ model Trip {
   updatedAt   DateTime   @updatedAt
 
   memberships PoolMember[]
+  liveLook    LiveLook?
 
   @@index([schoolId, status, earliestDeparture])
 }
@@ -811,4 +813,27 @@ model RateLimitHit {
   createdAt DateTime @default(now())
 
   @@index([key, createdAt])
+}
+
+// "Near me": a student who is out (e.g. just landed at the airport) and wants
+// to head back to campus in the next 30 minutes. While this row exists,
+// other students who are ALSO looking nearby can see their first name and
+// roughly how far away they are (never the exact spot).
+// Deleted when they stop looking, and cleaned up soon after it expires.
+model LiveLook {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId  String
+  // The short trip made for this (leaving in the next 30 minutes), so asking
+  // to ride together uses the normal pool, chat and fare split.
+  tripId    String   @unique
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  // Rounded to about 100 m. Only used to work out "about 1 mile away".
+  lat       Float
+  lng       Float
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([schoolId, expiresAt])
 }

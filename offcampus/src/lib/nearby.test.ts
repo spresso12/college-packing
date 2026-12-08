@@ -1,44 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { distanceLabel, isValidLocation, nearbyKm } from "./nearby";
+import { distanceLabel, isClose, isOnCampus, isValidLocation, minutesLeft, parseWait, placeAt, roundLocation } from "./nearby";
 
 const campus = { lat: 37.4275, lng: -122.1697 };
-const sfo = { lat: 37.6213, lng: -122.379 };
-const now = new Date("2026-12-10T18:00:00Z");
-const at = (h: number) => new Date(now.getTime() + h * 3600_000);
+const sfo = { lat: 37.6213, lng: -122.379, name: "San Francisco International Airport" };
+const sjc = { lat: 37.3639, lng: -121.9289, name: "San José Mineta International Airport" };
 
-const backFromSfo = { direction: "TO_CAMPUS" as const, placeLat: sfo.lat, placeLng: sfo.lng, start: at(1), end: at(2) };
-const leavingCampus = { direction: "FROM_CAMPUS" as const, placeLat: sfo.lat, placeLng: sfo.lng, start: at(1), end: at(2) };
-
-describe("students near you", () => {
-  it("at SFO, finds students heading back to campus", () => {
-    const meAtSfo = { lat: 37.6155, lng: -122.39 };
-    expect(nearbyKm(backFromSfo, meAtSfo, campus, now)).not.toBeNull();
-    expect(nearbyKm(leavingCampus, meAtSfo, campus, now)).toBeNull(); // starts on campus, far away
+describe("near me (live)", () => {
+  it("knows when you're on campus", () => {
+    expect(isOnCampus({ lat: 37.4249, lng: -122.165 }, campus)).toBe(true);
+    expect(isOnCampus({ lat: 37.6155, lng: -122.39 }, campus)).toBe(false);
   });
 
-  it("on campus, finds students about to leave campus", () => {
-    const meOnCampus = { lat: 37.4249, lng: -122.165 };
-    expect(nearbyKm(leavingCampus, meOnCampus, campus, now)).not.toBeNull();
-    expect(nearbyKm(backFromSfo, meOnCampus, campus, now)).toBeNull();
+  it("names the place you're at (the closest one), or nothing", () => {
+    expect(placeAt({ lat: 37.6155, lng: -122.39 }, [sjc, sfo])?.name).toBe(sfo.name);
+    expect(placeAt({ lat: 37.78, lng: -122.41 }, [sjc, sfo])).toBeNull(); // downtown SF
   });
 
-  it("only shows rides leaving in the next 6 hours", () => {
-    const meAtSfo = { lat: 37.6155, lng: -122.39 };
-    expect(nearbyKm({ ...backFromSfo, start: at(7), end: at(8) }, meAtSfo, campus, now)).toBeNull();
-    expect(nearbyKm({ ...backFromSfo, start: at(-3), end: at(-1) }, meAtSfo, campus, now)).toBeNull();
-    expect(nearbyKm({ ...backFromSfo, start: at(-1), end: at(0.25) }, meAtSfo, campus, now)).not.toBeNull();
+  it("only counts students within about 2 miles", () => {
+    expect(isClose({ lat: 37.6155, lng: -122.39 }, { lat: 37.6213, lng: -122.379 })).toBe(true);
+    expect(isClose({ lat: 37.6155, lng: -122.39 }, { lat: 37.78, lng: -122.41 })).toBe(false);
   });
 
-  it("rejects made-up locations", () => {
+  it("only allows the wait choices", () => {
+    expect(parseWait("45")).toBe(45);
+    expect(parseWait(60)).toBe(60);
+    expect(parseWait(600)).toBe(30);
+    expect(parseWait("abc")).toBe(30);
+  });
+
+  it("never keeps an exact spot", () => {
+    expect(roundLocation({ lat: 37.615512, lng: -122.390049 })).toEqual({ lat: 37.616, lng: -122.39 });
+  });
+
+  it("shows distance roughly", () => {
+    expect(distanceLabel(0.2)).toBe("very close");
+    expect(distanceLabel(0.8)).toBe("about half a mile away");
+    expect(distanceLabel(1.6)).toBe("about 1 mile away");
+    expect(distanceLabel(2.9)).toBe("about 2 miles away");
+  });
+
+  it("counts down the wait", () => {
+    const now = new Date("2026-12-10T18:00:00Z");
+    expect(minutesLeft(new Date("2026-12-10T18:27:10Z"), now)).toBe(28);
+    expect(minutesLeft(new Date("2026-12-10T17:59:00Z"), now)).toBe(1);
+  });
+
+  it("rejects bad locations", () => {
     expect(isValidLocation({ lat: 0, lng: 0 })).toBe(false);
-    expect(isValidLocation({ lat: 120, lng: 10 })).toBe(false);
+    expect(isValidLocation({ lat: 91, lng: 0 })).toBe(false);
     expect(isValidLocation({ lat: "37", lng: -122 })).toBe(false);
-    expect(isValidLocation(sfo)).toBe(true);
-  });
-
-  it("says distance in miles", () => {
-    expect(distanceLabel(0.05)).toBe("right here");
-    expect(distanceLabel(0.8)).toBe("0.5 mi away");
-    expect(distanceLabel(3.2)).toBe("2 mi away");
+    expect(isValidLocation({ lat: 37.6, lng: -122.4 })).toBe(true);
   });
 });

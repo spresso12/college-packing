@@ -10,6 +10,8 @@ import { CategoryIcon } from "@/components/icons";
 import { Chip, StatusChip } from "@/components/RideBits";
 
 type Props = {
+  /** The school's short name, e.g. "Stanford" (shown instead of "Campus"). */
+  home: string;
   trip: TripWithPeople;
   timeZone: string;
   isMine: boolean;
@@ -32,10 +34,10 @@ function myStatus(trip: TripWithPeople) {
  * One trip (a student looking for others to ride with), on the ride board and
  * in "My trips". Same top-to-bottom order as PoolCard (see RideBits.tsx).
  */
-export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus }: Props) {
+export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, campus }: Props) {
   // Estimated fare for the car, split between their group and you (1 person).
   const share = campus && !isMine ? formatRange(shareFor([trip, { ...trip, partySize: 1 }], campus, trip.wantsXl ? "XL" : "STANDARD").perPerson) : null;
-  const { from, to } = routeLabel(trip.direction, trip.placeName);
+  const { from, to } = routeLabel(trip.direction, trip.placeName, home);
   const bags = [
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
     trip.smallBags > 0 && `${trip.smallBags} backpack${trip.smallBags > 1 ? "s" : ""}`,
