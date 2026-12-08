@@ -1,15 +1,15 @@
-// Web push: notifications that pop up on a student's phone or laptop, even
-// when OffCampus isn't open. Uses the free, standard Web Push protocol (no
-// Apple/Google accounts needed).
-//
-// Setup: run `npx web-push generate-vapid-keys` once and put the two keys in
-// .env as NEXT_PUBLIC_VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY. Without them,
-// push is simply turned off and students get email + in-app notifications.
-//
-// iPhone note: push only works after the student adds OffCampus to their
-// home screen (Share → Add to Home Screen), on iOS 16.4 or newer.
+// Push notifications: alerts that pop up on a student's phone or laptop, even
+// when OffCampus isn't open. Two kinds:
+//   1. Web push (browsers, and the website added to an iPhone home screen):
+//      the free, standard Web Push protocol. Setup: run
+//      `npx web-push generate-vapid-keys` once and put the two keys in .env as
+//      NEXT_PUBLIC_VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY.
+//   2. The iPhone app: through Apple's push service, see src/lib/apns.ts.
+// Without the keys, that kind is simply off and students get email + in-app
+// notifications.
 import webpush from "web-push";
 import { prisma } from "@/lib/db";
+import { apnsEnabled, sendToPhone } from "@/lib/apns";
 
 export function pushEnabled(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY);
@@ -29,11 +29,16 @@ function configure() {
 export type PushPayload = { title: string; body: string; url: string };
 
 /**
- * Sends a push to every device the student turned push on for.
- * Returns how many devices it reached. Dead subscriptions (the student
- * uninstalled the app or revoked permission) are deleted.
+ * Sends a push to every device the student turned push on for (browsers and
+ * iPhone app). Returns how many devices it reached. Dead ones (the student
+ * deleted the app or turned notifications off) are forgotten.
  */
 export async function sendPush(userId: string, payload: PushPayload): Promise<number> {
+  const [web, app] = await Promise.all([sendWebPush(userId, payload), sendAppPush(userId, payload)]);
+  return web + app;
+}
+
+async function sendWebPush(userId: string, payload: PushPayload): Promise<number> {
   if (!pushEnabled()) return 0;
   configure();
 
@@ -57,4 +62,13 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<nu
     }
   }
   return sent;
+}
+
+async function sendAppPush(userId: string, payload: PushPayload): Promise<number> {
+  if (!apnsEnabled()) return 0;
+  const phones = await prisma.appPushToken.findMany({ where: { userId } });
+  const results = await Promise.all(phones.map((p) => sendToPhone(p.token, p.sandbox, payload)));
+  const gone = phones.filter((_, i) => results[i] === "gone").map((p) => p.id);
+  if (gone.length) await prisma.appPushToken.deleteMany({ where: { id: { in: gone } } });
+  return results.filter((r) => r === "sent").length;
 }

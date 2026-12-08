@@ -30,7 +30,7 @@ JUST LANDED? NEAR ME
 At the airport with no plan? Tap Near me to see other students around you heading back to campus right now, plus rides already leaving soon. Turn on airport alerts and your iPhone asks when you arrive at the airport.
 
 ONE PLACE FOR RIDE CHATS
-Every ride has its own group chat, all in the Messages tab.
+Every ride has its own group chat, all in the Messages tab. Notifications tell you when someone messages, joins or when it's time to leave.
 
 BUILT FOR SAFETY
 • Students only: everyone signs up with a school email

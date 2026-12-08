@@ -5,6 +5,7 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { AutoUpdate } from "@/components/AutoUpdate";
+import { AppPushSync } from "@/components/AppPushSync";
 import { BottomNav } from "@/components/BottomNav";
 import { unreadChatCount } from "@/lib/chat";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
@@ -60,6 +61,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {showNav && <BottomNav unread={await unreadChatCount(user!.id)} />}
         <RegisterServiceWorker />
         <AutoUpdate />
+        <AppPushSync signedIn={showNav} />
       </body>
     </html>
   );

@@ -29,6 +29,15 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> UIInterfaceOrientationMask {
         ApplicationDelegateProxy.shared.application(application, supportedInterfaceOrientationsFor: window)
     }
+
+    // Ride notifications: Apple gives us this phone's push address ("device token").
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        PushRegistrar.shared.finish(token: deviceToken.map { String(format: "%02x", $0) }.joined(), error: nil)
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        PushRegistrar.shared.finish(token: nil, error: error)
+    }
 }
 
 // MARK: - Airport alerts
@@ -95,6 +104,11 @@ final class AirportMonitor: NSObject, CLLocationManagerDelegate, UNUserNotificat
     }
 
     var isOn: Bool { defaults.bool(forKey: Key.on) }
+
+    /// The site notifications open (the live site, or your laptop when testing).
+    func remember(site: String) {
+        defaults.set(site, forKey: Key.site)
+    }
 
     func enable(airports: [Airport], home: String, site: String) {
         defaults.set(true, forKey: Key.on)
@@ -180,7 +194,10 @@ final class AirportMonitor: NSObject, CLLocationManagerDelegate, UNUserNotificat
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
-        if let path = response.notification.request.content.userInfo["path"] as? String {
+        // Used by airport alerts AND ride notifications from our server.
+        // Only a path on our own site ("/messages/123"), never another website.
+        if let path = response.notification.request.content.userInfo["path"] as? String,
+           path.hasPrefix("/"), !path.hasPrefix("//") {
             let site = defaults.string(forKey: Key.site) ?? "https://offcampusrides.com"
             if let url = URL(string: site + path) {
                 DispatchQueue.main.async {
@@ -250,6 +267,94 @@ public class AirportAlertsPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func status(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
             call.resolve(AirportMonitor.shared.status())
+        }
+    }
+}
+
+// MARK: - Ride notifications
+//
+// "Jordan sent a message", "Your ride leaves in 1 hour": sent by our server
+// through Apple's push service (APNs, see src/lib/apns.ts), so they arrive even
+// when OffCampus is closed.
+//
+// How: the app asks to show notifications, then asks Apple for this phone's
+// push address (a "device token"). The website saves it to the student's
+// account. Tapping a notification opens its page (see userNotificationCenter
+// in AirportMonitor above, which handles taps for both features).
+
+final class PushRegistrar {
+    static let shared = PushRegistrar()
+    private var waiting: [CAPPluginCall] = []
+
+    /// Ask Apple for the push address. The answer arrives in AppDelegate.
+    func register(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.waiting.append(call)
+            UIApplication.shared.registerForRemoteNotifications()
+            // If Apple never answers (no internet), don't leave the website waiting forever.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                guard let index = self.waiting.firstIndex(where: { $0.callbackId == call.callbackId }) else { return }
+                self.waiting.remove(at: index).reject("Timed out")
+            }
+        }
+    }
+
+    func finish(token: String?, error: Error?) {
+        DispatchQueue.main.async {
+            let calls = self.waiting
+            self.waiting = []
+            for call in calls {
+                if let token {
+                    // Test builds from Xcode use Apple's test push server ("sandbox").
+                    #if DEBUG
+                    call.resolve(["token": token, "sandbox": true])
+                    #else
+                    call.resolve(["token": token, "sandbox": false])
+                    #endif
+                } else {
+                    call.reject(error?.localizedDescription ?? "Couldn't turn on notifications")
+                }
+            }
+        }
+    }
+}
+
+/// Lets the website turn ride notifications on:
+///   AppPush.status() → { permission: "granted" | "denied" | "prompt" }
+///   AppPush.register({ site }) → { token, sandbox }  (asks permission first if needed)
+/// (see src/lib/app-push.ts).
+@objc(AppPushPlugin)
+public class AppPushPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AppPushPlugin"
+    public let jsName = "AppPush"
+    public let pluginMethods: [CAPPluginMethod] = [
+        .init(name: "status", returnType: CAPPluginReturnPromise),
+        .init(name: "register", returnType: CAPPluginReturnPromise),
+    ]
+
+    @objc func status(_ call: CAPPluginCall) {
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            let permission: String
+            switch settings.authorizationStatus {
+            case .authorized, .provisional, .ephemeral: permission = "granted"
+            case .denied: permission = "denied"
+            default: permission = "prompt"
+            }
+            call.resolve(["permission": permission])
+        }
+    }
+
+    @objc func register(_ call: CAPPluginCall) {
+        if let site = call.getString("site") {
+            AirportMonitor.shared.remember(site: site)
+        }
+        // iPhone shows "OffCampus would like to send you notifications" the first time.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+            if granted {
+                PushRegistrar.shared.register(call)
+            } else {
+                call.reject("denied")
+            }
         }
     }
 }

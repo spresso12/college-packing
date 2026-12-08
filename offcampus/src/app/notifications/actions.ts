@@ -1,10 +1,11 @@
 "use server";
-// Notification settings: email on/off, and web push subscriptions per device.
+// Notification settings: email on/off, and push per device (browsers and the iPhone app).
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { HOUR, isRateLimited } from "@/lib/rate-limit";
+import { isDeviceToken } from "@/lib/apns";
 
 export async function setEmailNotifications(formData: FormData) {
   const user = await requireProfile();
@@ -42,6 +43,41 @@ export async function savePushSubscription(sub: BrowserSubscription): Promise<{ 
 export async function removePushSubscription(endpoint: string): Promise<void> {
   const user = await requireProfile();
   await prisma.pushSubscription.deleteMany({ where: { userId: user.id, endpoint: String(endpoint) } });
+}
+
+/** Saves this phone's push address from the iPhone app (sent by src/lib/app-push.ts). */
+export async function saveAppPushToken(input: { token: string; sandbox: boolean }): Promise<{ ok: boolean }> {
+  const user = await requireProfile();
+  if (!isDeviceToken(input?.token)) return { ok: false };
+  const token = input.token.toLowerCase();
+  const sandbox = input.sandbox === true;
+
+  const mine = await prisma.appPushToken.findUnique({ where: { token } });
+  if (!mine || mine.userId !== user.id) {
+    const count = await prisma.appPushToken.count({ where: { userId: user.id } });
+    if (count >= 10) return { ok: false }; // 10 phones is plenty
+  }
+  // The same phone could have been signed in to another account before: it now belongs to this one.
+  await prisma.appPushToken.upsert({
+    where: { token },
+    update: { userId: user.id, sandbox },
+    create: { userId: user.id, token, sandbox },
+  });
+  return { ok: true };
+}
+
+export async function removeAppPushToken(token: string): Promise<void> {
+  const user = await requireProfile();
+  await prisma.appPushToken.deleteMany({ where: { userId: user.id, token: String(token).toLowerCase() } });
+}
+
+/**
+ * Signed out in the app: stop sending to this phone. No sign-in needed (you
+ * just signed out), but you must know the phone's long secret address.
+ */
+export async function forgetAppPushToken(token: string): Promise<void> {
+  if (!isDeviceToken(token)) return;
+  await prisma.appPushToken.deleteMany({ where: { token: token.toLowerCase() } });
 }
 
 /** "Send me a test notification", to check email/push are working. */

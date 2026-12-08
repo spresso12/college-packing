@@ -9,6 +9,7 @@ import { unblockUser } from "@/app/safety/actions";
 import type { ReliabilityEventType } from "@prisma/client";
 import Link from "next/link";
 import { pushEnabled } from "@/lib/push";
+import { apnsEnabled } from "@/lib/apns";
 import { PushToggle } from "@/app/notifications/PushToggle";
 import { sendTestNotification, setEmailNotifications } from "@/app/notifications/actions";
 import { UserPlus } from "lucide-react";
@@ -112,7 +113,8 @@ export default async function ProfilePage({
               Turn {user.emailNotifications ? "off" : "on"}
             </button>
           </form>
-          {pushEnabled() && <PushToggle publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!} />}
+          {/* Shown in the iPhone app too, where it explains if notifications aren't ready yet. */}
+          <PushToggle publicKey={pushEnabled() ? process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY! : ""} appReady={apnsEnabled()} />
           <form action={sendTestNotification}>
             <button type="submit" className="text-sm text-brand-600 underline">Send me a test notification</button>
           </form>

@@ -37,6 +37,7 @@ export async function deleteAccount(_prev: DeleteState, formData: FormData): Pro
       await tx.session.deleteMany({ where: { userId: user.id } });
       await tx.account.deleteMany({ where: { userId: user.id } });
       await tx.pushSubscription.deleteMany({ where: { userId: user.id } });
+      await tx.appPushToken.deleteMany({ where: { userId: user.id } });
       await tx.locationShare.deleteMany({ where: { userId: user.id } });
       await tx.waitlistRequest.deleteMany({ where: { userId: user.id } });
       await tx.notification.deleteMany({ where: { userId: user.id } });

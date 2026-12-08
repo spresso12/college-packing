@@ -206,6 +206,7 @@ model User {
   invitesCreated    Invite[]           @relation("InviteCreator")
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
+  appPushTokens     AppPushToken[]
   locationShares    LocationShare[]
   driverProfile     DriverProfile?
   events            AnalyticsEvent[]
@@ -760,6 +761,20 @@ model PushSubscription {
   p256dh    String
   auth      String
   createdAt DateTime @default(now())
+}
+
+// The iPhone app's push address for one phone (Apple's "device token").
+// Ride notifications go to it through Apple (src/lib/apns.ts).
+model AppPushToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token     String   @unique
+  sandbox   Boolean  @default(false) // a test build from Xcode: uses Apple's test push server
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 // ─────────────────────────── Analytics ───────────────────────────

@@ -1,9 +1,22 @@
 "use client";
 // Turns push notifications on or off for THIS device (phone or laptop).
+// In the iPhone app it uses Apple's notifications (src/lib/app-push.ts);
+// in a browser it uses web push.
 import { useEffect, useState } from "react";
-import { removePushSubscription, savePushSubscription } from "./actions";
+import { appPush, appPushAvailable } from "@/lib/app-push";
+import { removeAppPushToken, removePushSubscription, saveAppPushToken, savePushSubscription } from "./actions";
 
-type Status = "loading" | "unsupported" | "ios-install" | "native-app" | "blocked" | "off" | "on" | "working";
+type Status =
+  | "loading"
+  | "hidden"
+  | "unsupported"
+  | "ios-install"
+  | "native-app"
+  | "app-blocked"
+  | "blocked"
+  | "off"
+  | "on"
+  | "working";
 
 // True inside the OffCampus iPhone app (Capacitor adds window.Capacitor).
 function inNativeApp(): boolean {
@@ -20,13 +33,26 @@ function keyToBytes(base64: string): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-export function PushToggle({ publicKey }: { publicKey: string }) {
+/**
+ * publicKey: the web push key ("" if web push isn't set up).
+ * appReady: our server can send iPhone app notifications (APNs keys are set).
+ */
+export function PushToggle({ publicKey, appReady }: { publicKey: string; appReady: boolean }) {
   const [status, setStatus] = useState<Status>("loading");
+  const [isApp, setIsApp] = useState(false); // known only once we're on the phone
 
   useEffect(() => {
     (async () => {
-      // Web push doesn't work inside the iPhone app; email covers it for now.
-      if (inNativeApp()) return setStatus("native-app");
+      if (inNativeApp()) {
+        setIsApp(true);
+        // An older app version, or the server isn't set up yet: email covers it.
+        if (!appReady || !appPushAvailable()) return setStatus("native-app");
+        const permission = await appPush.permission();
+        if (permission === "denied") return setStatus("app-blocked");
+        setStatus(permission === "granted" && appPush.savedToken() ? "on" : "off");
+        return;
+      }
+      if (!publicKey) return setStatus("hidden");
       if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
         // iPhones only allow push for apps added to the home screen.
         const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -37,9 +63,28 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
       const reg = await navigator.serviceWorker.ready;
       setStatus((await reg.pushManager.getSubscription()) ? "on" : "off");
     })().catch(() => setStatus("unsupported"));
-  }, []);
+  }, [publicKey, appReady]);
+
+  async function turnOnInApp() {
+    setStatus("working");
+    try {
+      const result = await appPush.register(); // iPhone asks "Allow notifications?" the first time
+      setStatus((await saveAppPushToken(result)).ok ? "on" : "off");
+    } catch {
+      setStatus((await appPush.permission().catch(() => "prompt")) === "denied" ? "app-blocked" : "off");
+    }
+  }
+
+  async function turnOffInApp() {
+    setStatus("working");
+    const token = appPush.savedToken();
+    appPush.markOff();
+    if (token) await removeAppPushToken(token).catch(() => {});
+    setStatus("off");
+  }
 
   async function turnOn() {
+    if (isApp) return turnOnInApp();
     setStatus("working");
     try {
       const permission = await Notification.requestPermission();
@@ -55,6 +100,7 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
   }
 
   async function turnOff() {
+    if (isApp) return turnOffInApp();
     setStatus("working");
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
@@ -70,12 +116,15 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
     "ios-install": "On iPhone, add OffCampus to your home screen first (Share → Add to Home Screen), then open it from there.",
     "native-app": "Not in the iPhone app yet. You'll get ride updates by email.",
     blocked: "Notifications are blocked for this site. Allow them in your browser settings, then reload.",
+    "app-blocked": "Notifications are off for OffCampus. Turn them on in iPhone Settings → OffCampus → Notifications.",
   };
+
+  if (status === "hidden") return null;
 
   return (
     <div className="flex items-center justify-between gap-3">
       <div>
-        <p className="font-medium">Push on this device</p>
+        <p className="font-medium">{isApp ? "Notifications" : "Push on this device"}</p>
         <p className="text-sm text-stone-600">{messages[status] ?? "Alerts even when the app is closed."}</p>
       </div>
       {(status === "on" || status === "off" || status === "working") && (

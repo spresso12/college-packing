@@ -11,6 +11,7 @@
 | A real support email on the site (`SUPPORT_EMAIL` in Vercel) | **To do**: Apple needs a way to reach you |
 | Try it in the Simulator | Next (Part 3) |
 | Apple Developer Program ($99/year) | **You**: Part 4 |
+| Ride notifications in the app (code done) | **You**: make the push key, Part 5b |
 | Sign, upload, TestFlight, submit | Parts 5 to 8. Listing text is in `APP_STORE_LISTING.md` |
 
 The iPhone app lives in `ios/`. It's a native shell (made with **Capacitor**) that shows the live
@@ -111,6 +112,28 @@ Enroll at [developer.apple.com/programs](https://developer.apple.com/programs/en
 **On your own iPhone:** plug it in, choose it at the top of Xcode, and press ▶︎. The first time, the
 iPhone asks you to turn on *Settings → Privacy & Security → Developer Mode*.
 
+**Push Notifications** is already listed under Signing & Capabilities (from `App/App.entitlements`).
+It only works with a paid Developer Program team. A free "Personal Team" shows an error about it.
+
+## Part 5b · Turn on ride notifications in the app (10 minutes)
+
+The app can already receive notifications ("Jordan sent a message", ride reminders). Our server just
+needs a key to send them through Apple:
+
+1. At [developer.apple.com/account/resources/authkeys/list](https://developer.apple.com/account/resources/authkeys/list),
+   click **＋**, name it `OffCampus push`, tick **Apple Push Notifications service (APNs)**,
+   then **Continue → Register → Download**. You get a file like `AuthKey_ABC123DEFG.p8`.
+   You can only download it once, so keep it somewhere safe (not in this project folder).
+2. In Vercel → the offcampus project → **Settings → Environment Variables**, add for Production:
+   - `APNS_KEY_ID`: the 10 characters in the file name (`ABC123DEFG`)
+   - `APNS_TEAM_ID`: your Team ID, shown at the top right of developer.apple.com/account
+   - `APNS_PRIVATE_KEY`: open the .p8 file in TextEdit and paste all of it, including the
+     `BEGIN` and `END` lines
+3. Redeploy (or ask Claude to). In the app: tap your photo → **Notifications → Turn on**, then
+   **Send me a test notification**.
+
+One key works for both test builds from Xcode and the App Store version.
+
 ## Part 6 · Create the App Store listing
 
 At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps → ＋ → New App**:
@@ -122,8 +145,7 @@ At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps →
 - **Support URL:** a page or email where people can reach you
 - **Age rating:** answer the questionnaire honestly. There's chat with other users and the app is
   for students who are 18+, so mark it 18+.
-- **Screenshots:** 6.9" iPhone, at least 3. Take them in the Simulator with ⌘S: Find a ride, a pool,
-  the meeting spot, and Post a trip.
+- **Screenshots:** ready in `app-store/screenshots/` (6.9" iPhone, upload in number order).
 
 **App Privacy** (Apple's "nutrition label"): copy the answers from `APP_STORE_LISTING.md`. They
 include location, which Near me uses.
@@ -162,14 +184,13 @@ include location, which Near me uses.
 | Privacy policy | ✅ `/privacy` |
 | Demo account for reviewers (2.1) | ✅ the review account above |
 | Sign-in works in the app (links open Safari) | ✅ type the code from the email |
+| Notifications only after asking (4.5.4) | ✅ asked only when you tap Turn on; turn off any time |
 | "Minimum functionality" for web-based apps (4.2) | ⚠️ the main risk, see below |
 
 **About 4.2:** Apple sometimes rejects apps that are "just a website in a wrapper". OffCampus is
-a real service with accounts, matching and chat, and it has a native feature the website can't do
-(airport alerts with the app closed), which helps. If it's rejected anyway, the usual fix
-is adding native features. The most valuable one is **native push notifications**
-(`@capacitor/push-notifications` with an APNs key). That's a good next step, because web push
-doesn't work inside the app. Until then, notifications in the app arrive by email.
+a real service with accounts, matching and chat, and it has native features the website can't do:
+airport alerts with the app closed, and native ride notifications (once the key from Part 5b is
+set). If it's rejected anyway, reply in App Store Connect pointing to those two features.
 
 **Meanwhile, without the App Store:** students can already "install" OffCampus. In Safari, open your
 site, tap **Share → Add to Home Screen**. It gets an icon and web push notifications, for free and

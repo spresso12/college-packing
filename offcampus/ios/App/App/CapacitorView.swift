@@ -9,11 +9,12 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-/// The screen that shows the OffCampus website, plus our own native piece:
-/// airport alerts (see AirportMonitor in AppDelegate.swift).
+/// The screen that shows the OffCampus website, plus our own native pieces:
+/// airport alerts and ride notifications (see AppDelegate.swift).
 class OffCampusBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(AirportAlertsPlugin())
+        bridge?.registerPluginInstance(AppPushPlugin())
         AirportMonitor.shared.attach(webView)
     }
 }
