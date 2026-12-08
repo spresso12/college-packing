@@ -9,3 +9,6 @@ next-env.d.ts
 .env*.local
 
 .vercel
+
+# Test inbox (pretend emails on your laptop, see src/lib/test-inbox.ts)
+.test-inbox/

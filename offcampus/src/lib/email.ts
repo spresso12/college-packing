@@ -1,8 +1,13 @@
 // Sends email through Resend (resend.com).
 //
+// TESTING ON YOUR LAPTOP: with TEST_INBOX=1 in .env, nothing is sent and every
+// email shows at http://localhost:3000/test-inbox instead (src/lib/test-inbox.ts).
+//
 // DEVELOPMENT: if AUTH_RESEND_KEY is empty, nothing is sent. The email is
 // printed in the terminal where `npm run dev` is running, so you can click the
 // sign-in link from there.
+
+import { saveTestEmail, testInboxOn } from "@/lib/test-inbox";
 
 type Email = {
   to: string;
@@ -12,6 +17,12 @@ type Email = {
 };
 
 export async function sendEmail(email: Email): Promise<void> {
+  // Pretend email server: keep it on the laptop, send nothing.
+  if (testInboxOn()) {
+    saveTestEmail(email);
+    return;
+  }
+
   const apiKey = process.env.AUTH_RESEND_KEY;
 
   if (!apiKey) {

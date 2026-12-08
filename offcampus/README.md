@@ -70,6 +70,12 @@ With `AUTH_RESEND_KEY` left empty, no email is sent. The sign-in link **and an 8
 **printed in the terminal** running `npm run dev`. Open the link, or type the code on the *Check your
 email* page. (The code is how people sign in inside the iPhone app, where email links open Safari.)
 
+### Test inbox: pretend to be any student
+Add `TEST_INBOX=1` to `.env`. Then no email is sent at all, and every email (sign-in codes, ride
+notifications) shows at **http://localhost:3000/test-inbox**. Sign in with any made-up address like
+`maya.test@stanford.edu`, copy the code from the test inbox, and you're a new student. Use a private
+window for a second student at the same time. It only works on your laptop: the live site ignores it.
+
 ## The iPhone app
 `ios/` is the App Store app (Capacitor, showing the live website). See **[IOS_APP_STORE.md](IOS_APP_STORE.md)**
 for testing it in the Simulator and publishing it.
