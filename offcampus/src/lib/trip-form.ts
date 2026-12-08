@@ -32,7 +32,6 @@ const TripSchema = z.object({
   campusSpotNote: z.string().trim().max(80, "Keep the campus spot short (80 characters)."),
   sameGenderOnly: z.string(),
   appSplitOnly: z.string(),
-  wantsXl: z.string(),
 });
 
 /**
@@ -68,6 +67,8 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
     const lat = Number(input.placeLat);
     const lng = Number(input.placeLng);
     if (!input.placeName || !isValidLatLng(lat, lng)) return { error: "Choose a destination." };
+    // "Somewhere else" must be a street address (the search only offers those).
+    if (!input.placeAddress) return { error: "Enter a street address, like 101 Forest Ave." };
     const km = haversineKm({ lat: user.school.campusLat, lng: user.school.campusLng }, { lat, lng });
     if (km > MAX_DISTANCE_KM) return { error: "That destination is too far from campus." };
     if (km < 0.3) return { error: "That place is on campus. Pick where you're going." };
@@ -80,14 +81,11 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
   const windowError = checkDepartureWindow(earliestDeparture, latestDeparture);
   if (windowError) return { error: windowError };
 
-  // ── Does this group fit in one car on its own? ──
-  // "We want an UberXL" fits up to 6 people and more bags.
-  const wantsXl = input.wantsXl === "on";
-  const fit = fitsInOneCar([input], wantsXl ? "XL" : "STANDARD");
-  if (!fit.ok) {
-    if (!wantsXl) return { error: "That won't fit in a regular car. Tick \"We want an UberXL\" for up to 6 people and more bags." };
-    return { error: "That much luggage won't fit, even in an UberXL." };
-  }
+  // ── Does this group fit in one regular car on its own? ──
+  // (There's no UberXL option any more: every ride is a regular car.)
+  const wantsXl = false;
+  const fit = fitsInOneCar([input], "STANDARD");
+  if (!fit.ok) return { error: "That won't fit in one regular car. Bring fewer bags, or split into two rides." };
 
   // ── Pickup / drop-off spot on campus (private: only the pool sees it) ──
   let campusSpotId: string | null = null;

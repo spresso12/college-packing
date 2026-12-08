@@ -52,15 +52,18 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="e.g. Half Moon Bay"
+        placeholder="Street address, e.g. 101 Forest Ave"
         className="input"
         autoFocus
-        aria-label="Search for a destination"
+        aria-label="Street address"
       />
+      {/* Exact places only: whole cities and streets are left out of the results,
+          because two people "going to San Francisco" could end up miles apart. */}
+      <p className="hint">Enter a street address (or a business name with an address). A town like &quot;Half Moon Bay&quot; won&apos;t work: you&apos;ll only match with people going within a few blocks.</p>
       {status === "loading" && <p className="hint">Searching…</p>}
       {status === "error" && message && <p className="text-sm text-red-600">{message}</p>}
       {status === "idle" && query.trim().length >= 3 && results.length === 0 && (
-        <p className="hint">No places found.</p>
+        <p className="hint">No addresses found. Type a street number and street, like 101 Forest Ave.</p>
       )}
       {results.length > 0 && (
         <ul className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white">

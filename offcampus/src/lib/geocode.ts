@@ -22,6 +22,21 @@ export type PlaceResult = {
 // (e.g. "Pinnacles" in Australia).
 export const MAX_DISTANCE_KM = 400;
 
+// Results that cover a whole area. Two students who both typed "San Francisco"
+// could be going to opposite ends of the city, so we only accept exact places
+// (a store, station, park, or address) and leave these out.
+export const AREA_TYPES = new Set(["country", "state", "county", "city", "district", "locality", "street"]);
+// OpenStreetMap tags that also mean "a big area": any town, region or
+// neighborhood (place=...), city limits, and big natural features like a bay.
+// A single beach or park is fine: that's one place people can agree on.
+const AREA_NATURAL = new Set(["bay", "water", "strait", "peninsula", "valley", "ridge", "mountain_range", "coastline"]);
+function isArea(p: PhotonFeature["properties"]): boolean {
+  if (p.type && AREA_TYPES.has(p.type)) return true;
+  if (p.osm_key === "place" || p.osm_key === "highway") return true;
+  if (p.osm_key === "boundary" && p.osm_value === "administrative") return true;
+  return p.osm_key === "natural" && AREA_NATURAL.has(p.osm_value ?? "");
+}
+
 type PhotonFeature = {
   geometry: { coordinates: [number, number] }; // [longitude, latitude]
   properties: {
@@ -34,6 +49,8 @@ type PhotonFeature = {
     county?: string;
     state?: string;
     type?: string; // "house", "street", "city", ...
+    osm_key?: string; // OpenStreetMap tag, e.g. "place" in place=region
+    osm_value?: string; // e.g. "region", "bay", "station"
   };
 };
 
@@ -41,6 +58,10 @@ type PhotonFeature = {
 export function toPlaceResult(feature: PhotonFeature, campus: LatLng): PlaceResult | null {
   const [lng, lat] = feature.geometry.coordinates;
   const p = feature.properties;
+  if (isArea(p)) return null; // too broad to share a drop-off
+  // Street addresses only: "Somewhere else" must be a real door on a street
+  // (a home, or a business at one), never just a town name like "Half Moon Bay".
+  if (!p.street) return null;
   const area = p.city || p.district || p.locality || p.county || "";
   const streetLine = [p.housenumber, p.street].filter(Boolean).join(" ");
 

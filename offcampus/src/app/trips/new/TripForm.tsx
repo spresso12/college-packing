@@ -87,8 +87,8 @@ export function TripForm({
   });
   const [searching, setSearching] = useState(false);
   // "We want an UberXL": more seats (up to 6) and room for more bags.
-  const [wantsXl, setWantsXl] = useState(initial?.wantsXl ?? false);
-  const car = CARS[wantsXl ? "XL" : "STANDARD"];
+  // Every ride is a regular car (UberX / Lyft): the UberXL option was removed.
+  const car = CARS.STANDARD;
   // "" = decide later, "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
 
@@ -96,7 +96,7 @@ export function TripForm({
   const destinationPoint =
     destination?.kind === "hotspot" ? destination.hotspot : destination?.kind === "place" ? destination.place : null;
   const fare = destinationPoint
-    ? fareForCarSize(estimateFareFromDistance(haversineKm(campus, destinationPoint)), wantsXl ? "XL" : "STANDARD")
+    ? fareForCarSize(estimateFareFromDistance(haversineKm(campus, destinationPoint)), "STANDARD")
     : null;
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
@@ -141,7 +141,7 @@ export function TripForm({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [editing, destination, direction, wantsXl, changes]);
+  }, [editing, destination, direction, changes]);
 
   const found = rides?.ready ? rides.options : [];
   // The rest of the form (bags, terminal, notes...): always when editing;
@@ -277,7 +277,7 @@ export function TripForm({
 
       {/* ── When ── */}
       <fieldset className="space-y-3">
-        <legend className="label">When can you leave?</legend>
+        <legend className="label">When do you want to leave?</legend>
         <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label="Date" />
         <div className="grid grid-cols-2 gap-3">
           <div>
@@ -292,44 +292,30 @@ export function TripForm({
         <p className="hint">Up to 6 hours. Wider means more matches.</p>
       </fieldset>
 
-      {/* ── Who & what ── */}
+      {/* ── Who & what ──
+          The number boxes are narrow (w-20) so the dropdown arrow sits right
+          next to the number instead of far off on the right. */}
       <fieldset className="grid grid-cols-3 gap-3">
         <legend className="label col-span-3">Who and what&apos;s coming?</legend>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="partySize">People</label>
-          <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input">
+          <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input w-20">
             {Array.from({ length: car.passengers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="largeBags">Big suitcases</label>
-          <select id="largeBags" name="largeBags" defaultValue={String(initial?.largeBags ?? 0)} className="input">
+          <select id="largeBags" name="largeBags" defaultValue={String(initial?.largeBags ?? 0)} className="input w-20">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="smallBags">Backpacks</label>
-          <select id="smallBags" name="smallBags" defaultValue={String(initial?.smallBags ?? 0)} className="input">
+          <select id="smallBags" name="smallBags" defaultValue={String(initial?.smallBags ?? 0)} className="input w-20">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <p className="hint col-span-3">&ldquo;People&rdquo; includes you.</p>
-        <label className="col-span-3 flex items-start gap-2 rounded-xl bg-stone-50 p-3 text-sm">
-          <input
-            type="checkbox"
-            name="wantsXl"
-            checked={wantsXl}
-            onChange={(e) => setWantsXl(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>
-            <strong>We want an UberXL</strong>
-            <span className="block text-sm text-stone-600">
-              Room for up to {CARS.XL.passengers} riders and more suitcases. It costs about {XL_PRICE_FACTOR}× more, but is
-              split more ways.
-            </span>
-          </span>
-        </label>
       </fieldset>
 
       {/* ── Terminal (airports with terminals only) ──
@@ -370,6 +356,14 @@ export function TripForm({
                 {found.map((r) => (
                   <li key={r.kind + r.id} className="rounded-xl border border-stone-200 bg-white p-3">
                     <p className="font-semibold text-stone-900">{r.from} → {r.to}</p>
+                    {/* Matches can be a few blocks apart: say so before anyone joins. */}
+                    {!r.sameStop && destination && (
+                      <p className="mt-0.5">
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                          A few blocks from yours: {destination.kind === "hotspot" ? destination.hotspot.name : destination.place.publicName}
+                        </span>
+                      </p>
+                    )}
                     <p className="text-sm text-stone-700">
                       <Ico as={Users} className="mr-1" />
                       {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name} ${p.score}/100`).join(", ")})

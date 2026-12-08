@@ -23,6 +23,7 @@ export type RideOption = {
   to: string; // "San José Mineta International Airport"
   leavingFrom: string; // the meeting spot if it's set, else where it starts
   terminals: string[]; // airport terminals the riders picked (doesn't stop a match, just good to know)
+  sameStop: boolean; // false = their drop-off is a different place a few blocks from yours
   people: { name: string; score: number }[];
   riders: number; // how many people are already in it (a group of 2 counts as 2)
   when: string; // "Tomorrow · 10:15 AM – 12:45 PM"
@@ -120,6 +121,10 @@ async function ridesGoingMyWay(
     listed: true,
   } as unknown as Trip;
   const matches = await findMatchesForTrip(draft, user.id);
+  // Same hotspot, or the same typed-in place. Anything else that matched is a
+  // nearby but different stop, which we point out so nobody is surprised.
+  const sameStop = (other: { hotspotId: string | null; placeName: string }) =>
+    data.hotspotId ? other.hotspotId === data.hotspotId : !other.hotspotId && other.placeName === data.placeName;
   const when = (start: Date, end: Date) =>
     `${formatDayLabel(start, tz)} · ${formatWindow(start, end, tz)}`;
 
@@ -132,6 +137,7 @@ async function ridesGoingMyWay(
       from,
       to,
       leavingFrom: pool.pickupSpot ?? from,
+      sameStop: sameStop(pool),
       terminals: [...new Set(trips.map((t) => t.airportTerminal).filter((x): x is string => Boolean(x)))],
       people: approvedMembers(pool).map((m) => ({
         name: m.user.firstName ?? "A rider",
@@ -157,6 +163,7 @@ async function ridesGoingMyWay(
       from,
       to,
       leavingFrom,
+      sameStop: sameStop(t),
       terminals: t.airportTerminal ? [t.airportTerminal] : [],
       people: [
         {

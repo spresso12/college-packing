@@ -3,7 +3,8 @@
 // Trips are compatible when ALL of these are true:
 //   1. Different students, same school.
 //   2. Same direction (both leaving campus, or both coming back).
-//   3. Same destination: the same hotspot, or within DESTINATION_RADIUS_KM.
+//   3. Same destination: the same hotspot, or within DESTINATION_RADIUS_KM
+//      (a few blocks, so nobody ends up dropped off across town).
 //   4. Their departure windows overlap by at least MIN_OVERLAP_MINUTES.
 //   5. Everyone (people + luggage) fits in one car (see vehicle.ts).
 //   6. If anyone asked for a women-only ride, everyone is a woman.
@@ -17,7 +18,9 @@ import { haversineKm } from "./geo";
 import { fitsInOneCar, type CarSize, type RiderGroup } from "./vehicle";
 import { canSplitFare } from "./pay-paths";
 
-export const DESTINATION_RADIUS_KM = 1.5;
+// 0.5 km is about a 6 minute walk. It used to be 1.5 km, but that let two
+// students going to opposite ends of downtown match, which wastes everyone's time.
+export const DESTINATION_RADIUS_KM = 0.5;
 export const MIN_OVERLAP_MINUTES = 15;
 
 export type MatchableTrip = RiderGroup & {

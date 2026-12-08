@@ -58,13 +58,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   const trips = approvedTrips(pool);
   const seats = seatsLeft(trips, pool.carSize);
-  // Organizer or booker can switch regular car ↔ UberXL before booking.
-  // Back to regular only if everyone still fits in one.
+  // UberXL was removed: an older XL ride can switch back to a regular car
+  // (if everyone fits), but nobody can switch up to XL any more.
   const canChooseCar =
     isMember &&
     (pool.status === "OPEN" || pool.status === "FULL") &&
     (isOrganizer || pool.bookerId === user.id) &&
-    (pool.carSize === "STANDARD" || (fitsInOneCar(trips, "STANDARD").ok && !trips.some((t) => t.wantsXl)));
+    pool.carSize === "XL" &&
+    fitsInOneCar(trips, "STANDARD").ok;
   const { perPerson } = shareFor(trips, campus, pool.carSize);
   const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
 

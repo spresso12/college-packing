@@ -61,9 +61,13 @@ describe("sameDestination", () => {
     expect(sameDestination(trip(), trip())).toBe(true);
   });
 
-  it("matches a custom place within 1.5 km", () => {
-    // ~1 km north of SFO
-    expect(sameDestination(trip(), trip({ hotspotId: null, placeLat: 37.6303 }))).toBe(true);
+  it("matches a custom place a few blocks away", () => {
+    // ~0.4 km north of SFO
+    expect(sameDestination(trip(), trip({ hotspotId: null, placeLat: 37.6249 }))).toBe(true);
+  });
+
+  it("doesn't match custom places across town (1 km apart)", () => {
+    expect(sameDestination(trip(), trip({ hotspotId: null, placeLat: 37.6303 }))).toBe(false);
   });
 
   it("doesn't match places far apart", () => {
@@ -119,10 +123,10 @@ describe("checkGroup", () => {
   });
 
   it("checks every pair of destinations in a bigger group", () => {
-    // A–B and B–C are each ~1.1 km apart, but A–C is ~2.2 km: too far.
+    // A–B and B–C are each ~0.44 km apart, but A–C is ~0.89 km: too far.
     const a = trip({ hotspotId: null, placeLat: 37.6213 });
-    const b = trip({ hotspotId: null, placeLat: 37.6313 });
-    const c = trip({ hotspotId: null, placeLat: 37.6413 });
+    const b = trip({ hotspotId: null, placeLat: 37.6253 });
+    const c = trip({ hotspotId: null, placeLat: 37.6293 });
     expect(checkGroup([a, b]).ok).toBe(true);
     expect(checkGroup([b, c]).ok).toBe(true);
     expect(checkGroup([a, b, c])).toEqual({ ok: false, reason: "different_destination" });

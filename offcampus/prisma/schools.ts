@@ -80,21 +80,13 @@ export const SCHOOLS: SchoolConfig[] = [
         slug: "sjc", name: "San José Mineta International Airport", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
         terminals: ["Terminal A", "Terminal B"],
       },
-      {
-        slug: "san-francisco", name: "San Francisco (downtown / 4th & King Caltrain)", category: "CITY", lat: 37.7766, lng: -122.3947, sortOrder: 10,
-        meetingSpots: [
-          {
-            slug: "sf-townsend-taxi", name: "4th & King Caltrain, Townsend St side", street: "Townsend St",
-            meetNote: "On Townsend St about 250 ft west of 4th St, next to the taxi and tour bus zone. Not on 4th St or King St: rideshare pickups get ticketed there.",
-            lat: 37.7774, lng: -122.3961, sortOrder: 1,
-          },
-        ],
-      },
-      { slug: "santa-cruz", name: "Santa Cruz / beaches", category: "BEACH", lat: 36.9641, lng: -122.0177, sortOrder: 11 },
-      // Places the free Marguerite shuttle serves — still listed, but flagged.
+      // Every place is ONE exact spot, never a whole city or neighborhood, so two
+      // students who match are really going to the same door. (San Francisco and
+      // Santa Cruz were removed for that reason; add exact spots there later.)
+      // Places the free Marguerite shuttle serves are still listed, but flagged.
       { slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20 },
       {
-        slug: "downtown-palo-alto", name: "Downtown Palo Alto (University Ave)", category: "CITY", lat: 37.4447, lng: -122.1612, servedByShuttle: true, sortOrder: 21,
+        slug: "downtown-palo-alto", name: "Stanford Theatre (downtown Palo Alto)", category: "CITY", lat: 37.448, lng: -122.1598, servedByShuttle: true, sortOrder: 21,
         meetingSpots: [
           {
             slug: "pa-transit-center", name: "Palo Alto Transit Center (Caltrain)", street: "University Ave",
@@ -114,9 +106,10 @@ export const SCHOOLS: SchoolConfig[] = [
         ],
       },
       { slug: "stanford-shopping-center", name: "Stanford Shopping Center", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22 },
-      { slug: "california-ave", name: "California Ave (Palo Alto)", category: "CITY", lat: 37.4289, lng: -122.1431, sortOrder: 23 },
-      { slug: "town-and-country", name: "Town & Country Village", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24 },
-      { slug: "san-antonio-target", name: "San Antonio Shopping Center / Target (Mountain View)", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25 },
+      { slug: "california-ave", name: "California Ave Caltrain station", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23 },
+      { slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24 },
+      { slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25 },
+      { slug: "costco-mountain-view", name: "Costco (Mountain View)", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26 },
     ],
     // Campus meeting spots. Riders meet here in person BEFORE one of them
     // books the car, so each one is on a real road where Uber/Lyft can stop.
