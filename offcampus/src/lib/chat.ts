@@ -132,6 +132,7 @@ export async function inboxFor(userId: string) {
     },
     select: {
       chatReadAt: true,
+      chatHiddenAt: true,
       joinedAt: true,
       pool: {
         select: {
@@ -156,10 +157,12 @@ export async function inboxFor(userId: string) {
         prisma.message.findFirst({ where: { poolId: m.pool.id }, orderBy: { createdAt: "desc" }, select: messageSelect }),
         prisma.message.count({ where: { poolId: m.pool.id, kind: "USER", senderId: { not: userId }, createdAt: { gt: readSince } } }),
       ]);
-      return { pool: m.pool, last: last ? toChatMessage(last) : null, unread, activity: (last?.createdAt ?? m.joinedAt).getTime() };
+      // Deleted from my list (swipe)? It stays gone until someone sends a new message.
+      const hidden = m.chatHiddenAt !== null && (!last || last.createdAt <= m.chatHiddenAt);
+      return { pool: m.pool, last: last ? toChatMessage(last) : null, unread, hidden, activity: (last?.createdAt ?? m.joinedAt).getTime() };
     }),
   );
-  return rows.sort((a, b) => b.activity - a.activity);
+  return rows.filter((r) => !r.hidden).sort((a, b) => b.activity - a.activity);
 }
 
 /** Unread messages across all my ride chats (the red number on the Messages tab). */

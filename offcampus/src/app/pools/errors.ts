@@ -18,9 +18,6 @@ export const POOL_ERRORS: Record<string, string> = {
   pickup_specific: "For somewhere else, say what to stand in front of AND which street it's on.",
   pickup_note: "Keep the meeting spot short (80 characters) and the note under 200.",
   // The car (older XL rides only)
-  not_car_chooser: "Only the organizer can change the car.",
-  xl_requested: "A rider asked for an UberXL, so this ride stays an UberXL.",
-  car_too_small: "Everyone won't fit in a regular car. Keep the UberXL.",
   // Ride day and after
   checkin_early: "Check-ins open an hour before the ride.",
   noshow_early: "You can report a no-show once the ride's time window has started.",

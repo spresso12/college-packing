@@ -116,7 +116,7 @@ export default async function TripPage({
             <h2 className="text-xl font-bold text-stone-900">Want to ride together?</h2>
             <p className="text-stone-700">
               {offerPool
-                ? `${namesOf(approvedMembers(offerPool).map((m) => m.user.firstName))} ${approvedMembers(offerPool).length === 1 ? "is" : "are"} already going the same way at the same time. You could share their car and split the fare.`
+                ? `${namesOf(approvedMembers(offerPool).map((m) => m.user.firstName))} ${approvedMembers(offerPool).length === 1 ? "is" : "are"} already going the same way at the same time. You could meet up, ride together and split the fare.`
                 : `${offerTrip!.trip.user.firstName ?? "Another student"} is already going the same way at the same time. You could share one car and split the fare.`}
             </p>
           </div>

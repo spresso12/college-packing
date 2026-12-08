@@ -19,7 +19,7 @@ import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/l
 import { airportMeetSpot, MEET_THEN_CALL, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
-import { CARS, fitsInOneCar, MAX_PARTY, type CarSize } from "@/lib/vehicle";
+import { MAX_PARTY } from "@/lib/vehicle";
 import { REQUEST_NOTE_MAX } from "@/components/RequestNoteField";
 
 // Anti-spam: how many join requests one student can have waiting at once.
@@ -495,43 +495,5 @@ export async function setPickup(formData: FormData) {
       url: poolPath,
     }),
   );
-  stay(pool.id);
-}
-
-/**
- * Regular car ↔ UberXL. The organizer or the booker can switch before the
- * ride is booked. An XL fits 6 riders (and more bags) but costs about 1.6×,
- * so seats and price estimates update and the pool chat tells everyone.
- * Going back to a regular car only works if everyone still fits in one.
- */
-export async function setCarSize(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const size: CarSize = formData.get("size") === "XL" ? "XL" : "STANDARD";
-
-  const pool = await prisma.pool.findFirst({
-    where: { id: poolId, schoolId: user.schoolId, status: { in: ["OPEN", "FULL"] } },
-    include: poolInclude,
-  });
-  if (!pool) redirect("/trips");
-  const poolPath = `/pools/${pool.id}`;
-  const isMember = pool.members.some((m) => m.userId === user.id && m.status === "APPROVED");
-  if (!isMember || (pool.creatorId !== user.id && pool.bookerId !== user.id)) fail(poolPath, "not_car_chooser");
-  if (size === pool.carSize) return;
-  if (size === "STANDARD" && approvedTrips(pool).some((t) => t.wantsXl)) fail(poolPath, "xl_requested");
-  if (size === "STANDARD" && !fitsInOneCar(approvedTrips(pool), "STANDARD").ok) fail(poolPath, "car_too_small");
-
-  await prisma.$transaction(async (tx) => {
-    await tx.pool.update({ where: { id: pool.id }, data: { carSize: size } });
-    await syncPool(tx, pool.id); // seats, FULL/OPEN and the price estimate
-    await postSystemMessage(
-      tx,
-      pool.id,
-      user.id,
-      size === "XL"
-        ? `${user.firstName} switched to an UberXL (up to ${CARS.XL.passengers} riders).`
-        : `${user.firstName} switched to a regular car.`,
-    );
-  });
   stay(pool.id);
 }

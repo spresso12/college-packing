@@ -156,9 +156,6 @@ export function meetingSpotMessage(spot: string, note: string | null, who: strin
 // Riders find each other through the group chat: "I'm here" (MeetPanel)
 // posts "{name} is at the meeting spot", and anyone can just message.
 
-/** Longest car description the booker can enter, e.g. "White Toyota Camry · 8ABC123". */
-export const CAR_DESCRIPTION_MAX = 60;
-
 /**
  * The one rule everyone must understand: OffCampus only matches you. Nobody
  * has called a car yet. You meet first, then one of you calls the Uber or Lyft.

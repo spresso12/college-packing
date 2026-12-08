@@ -10,7 +10,7 @@ import { postSystemMessage } from "@/lib/chat";
 import { flagIfRepeated, recordReliability } from "@/lib/reliability";
 import { newShareToken } from "@/lib/rides";
 import { forMembers, queueNotifications } from "@/lib/notify";
-import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
+import { FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
 
 function back(poolId: string, hash = "", code?: string): never {
   redirect(`/pools/${poolId}${code ? `?error=${code}` : ""}${hash}`);
@@ -78,38 +78,6 @@ export async function arriveAtSpot(formData: FormData) {
         body: "Everyone's here. Now one of you calls the Uber or Lyft, and you sort out paying each other.",
         url: `/pools/${poolId}`,
         dedupeKey: `everyone-here:${poolId}`,
-      }),
-    );
-  }
-  stay(poolId);
-}
-
-/**
- * The booker copies the car from the Uber/Lyft app (color, model, plate), so
- * everyone at the meeting spot knows which car is theirs.
- */
-export async function setCarDescription(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const car = String(formData.get("car") ?? "").trim().slice(0, CAR_DESCRIPTION_MAX);
-  const member = await myMembership(user, poolId);
-  const pool = member.pool;
-  if (pool.bookerId !== user.id || pool.status !== "BOOKED") return stay(poolId);
-  if (car === (pool.carDescription ?? "")) return stay(poolId);
-
-  const others = await prisma.$transaction(async (tx) => {
-    await tx.pool.update({ where: { id: poolId }, data: { carDescription: car || null } });
-    if (car) await postSystemMessage(tx, poolId, user.id, `Your car: ${car}`);
-    const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true } });
-    return members.map((m) => m.userId);
-  });
-  if (car) {
-    queueNotifications(
-      forMembers(others, user.id, {
-        type: "POOL_UPDATED",
-        title: "Your car is on the way",
-        body: `Look for: ${car}. Pay or accept Split Fare before you get in.`,
-        url: `/pools/${poolId}#meet`,
       }),
     );
   }

@@ -9,6 +9,7 @@ import { routeLabel } from "@/lib/trips";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { Avatar } from "@/components/Avatar";
 import { HeroIcon } from "@/components/icons";
+import { SwipeToDelete } from "./SwipeToDelete";
 
 export const metadata = { title: "Messages · OffCampus" };
 
@@ -21,7 +22,7 @@ export default async function MessagesPage() {
     <div className="space-y-4 pt-4">
       <div>
         <h1 className="text-2xl font-bold text-stone-900">Messages</h1>
-        <p className="text-stone-600">Group chats for your rides. Each ride has its own.</p>
+        <p className="text-stone-600">Group chats for your rides. Each ride has its own. Swipe left on one to delete it.</p>
       </div>
 
       {chats.length === 0 ? (
@@ -32,7 +33,7 @@ export default async function MessagesPage() {
           <Link href="/board" className="btn-primary">Find a ride</Link>
         </div>
       ) : (
-        <ul className="card divide-y divide-stone-100 p-0">
+        <ul className="card divide-y divide-stone-100 overflow-hidden p-0">
           {chats.map(({ pool, last, unread }) => {
             const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
             const others = pool.members.filter((m) => m.userId !== user.id);
@@ -40,7 +41,8 @@ export default async function MessagesPage() {
             const preview = previewOf(last, user.id);
             return (
               <li key={pool.id}>
-                <Link href={`/messages/${pool.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50">
+                <SwipeToDelete poolId={pool.id}>
+                <Link href={`/messages/${pool.id}`} draggable={false} className="flex items-center gap-3 px-4 py-3.5 hover:bg-stone-50">
                   <div className="flex shrink-0 -space-x-3">
                     {others.slice(0, 2).map((m) => (
                       <Avatar key={m.userId} src={m.user.image} name={m.user.firstName} size={40} ring />
@@ -63,10 +65,14 @@ export default async function MessagesPage() {
                     </span>
                   )}
                 </Link>
+                </SwipeToDelete>
               </li>
             );
           })}
         </ul>
+      )}
+      {chats.length > 0 && (
+        <p className="hint">Deleting a chat only removes it from your list. You stay in the ride, and it comes back if someone sends a new message.</p>
       )}
     </div>
   );
