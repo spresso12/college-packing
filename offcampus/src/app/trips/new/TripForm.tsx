@@ -223,21 +223,27 @@ export function TripForm({
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="space-y-2">
+            {/* One row per place: its name, and under it the exact street
+                address, so it's clear which Trader Joe's / Target / ... it is. */}
             {hotspots.map((h) => (
               <button
                 key={h.id}
                 type="button"
                 onClick={() => setDestination({ kind: "hotspot", hotspot: h })}
-                className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-brand-400"
+                className="flex w-full items-start gap-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-left text-sm hover:border-brand-400"
               >
-                <CategoryIcon category={h.category} className="mr-1" />{h.name}
+                <CategoryIcon category={h.category} className="mt-0.5" />
+                <span>
+                  <span className="block font-medium text-stone-900">{h.name}</span>
+                  {h.address && <span className="block text-stone-600">{h.address}</span>}
+                </span>
               </button>
             ))}
             <button
               type="button"
               onClick={() => setSearching(true)}
-              className="rounded-full border border-dashed border-brand-400 px-3 py-1.5 text-sm font-semibold text-brand-600"
+              className="w-full rounded-xl border border-dashed border-brand-400 px-3 py-2 text-left text-sm font-semibold text-brand-600"
             >
               <Ico as={Search} className="mr-1" />Somewhere else…
             </button>
@@ -399,7 +405,7 @@ export function TripForm({
                     )}
                     <p className="text-sm text-stone-700">
                       <Ico as={Users} className="mr-1" />
-                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => (p.score === null ? `${p.name}, Reliability: New rider` : `${p.name} ${p.score}/100`)).join("; ")})
+                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name}, Reliability score: ${p.score === null ? "New rider" : `${p.score}/100`}`).join("; ")})
                     </p>
                     <p className="text-sm font-semibold text-stone-900">{r.when}</p>
                     <p className="text-sm text-stone-700">
