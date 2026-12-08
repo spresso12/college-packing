@@ -7,7 +7,7 @@ import type { Gender, PayApp } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { checkAdult } from "@/lib/age";
-import { BIO_MAX, PAY_APP_OPTIONS, classYearOptions, isValidPhotoDataUrl } from "@/lib/profile-options";
+import { PAY_APP_OPTIONS, isValidPhotoDataUrl } from "@/lib/profile-options";
 import { syncPool } from "@/lib/pools";
 
 export type ProfileState = { error?: string; saved?: boolean } | undefined;
@@ -15,8 +15,6 @@ export type ProfileState = { error?: string; saved?: boolean } | undefined;
 // zod describes what valid form data looks like, and gives friendly errors.
 const ProfileSchema = z.object({
   firstName: z.string().trim().min(1, "Please enter your first name.").max(40, "First name is too long."),
-  classYear: z.string().refine((v) => classYearOptions().includes(v), "Please choose your class year."),
-  bio: z.string().trim().max(BIO_MAX, `Bio must be ${BIO_MAX} characters or less.`),
   gender: z.enum(["", "WOMAN", "MAN", "NONBINARY"]),
   photo: z.string(), // "" means "keep the current photo"
   birthDate: z.string(),
@@ -28,8 +26,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
 
   const values = {
     firstName: String(formData.get("firstName") ?? ""),
-    classYear: String(formData.get("classYear") ?? ""),
-    bio: String(formData.get("bio") ?? ""),
     gender: String(formData.get("gender") ?? ""),
     photo: String(formData.get("photo") ?? ""),
     birthDate: String(formData.get("birthDate") ?? ""),
@@ -81,8 +77,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
     where: { id: user.id },
     data: {
       firstName: input.firstName,
-      classYear: input.classYear,
-      bio: input.bio || null,
       gender,
       payApps,
       image,

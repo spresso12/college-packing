@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
+import { shownScore } from "@/lib/reliability";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -22,7 +23,7 @@ import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { reportNoShow } from "../ride-actions";
-import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
+import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats } from "@/lib/rides";
 import { cancelType, departureOf } from "@/lib/reliability";
 import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -113,8 +114,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   // "Would ride again" totals for everyone shown on this page.
   const stats = await rideAgainStats(pool.members.map((m) => m.userId));
-  // Track records: rides taken, no-shows and unpaid shares (counts only, no comments).
-  const records = await trackRecords(pool.members.map((m) => m.userId));
   // My own ratings, after a completed ride.
   const myRatings = new Map<string, boolean>();
   if (isMember && isDone) {
@@ -225,8 +224,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <div className="flex-1">
               <p className="font-medium">
                 {m.userId === user.id ? "You" : m.user.firstName}
-                <ReliabilityScore score={m.user.reliabilityScore} />
-                {m.user.classYear && <span className="font-normal text-stone-600"> · {m.user.classYear}</span>}
+                <ReliabilityScore score={shownScore(m.user)} />
                 {m.userId === pool.creatorId && (
                   <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-800">Organizer</span>
                 )}
@@ -281,15 +279,13 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <div>
                     <p className="font-medium">
                       {r.user.firstName}
-                      <ReliabilityScore score={r.user.reliabilityScore} />
-                      {r.user.classYear && <span className="font-normal text-stone-600"> · {r.user.classYear}</span>}
+                      <ReliabilityScore score={shownScore(r.user)} />
                     </p>
                     <p className="text-sm text-stone-600">
                       {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase
                       {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
                       {r.trip!.airportTerminal && ` · ${r.trip!.airportTerminal}`}
                     </p>
-                    <p className="text-sm text-stone-600">{trackRecordLabel(records.get(r.userId))}</p>
                     {rideAgainLabel(stats.get(r.userId)) && <p className="text-sm text-stone-600">{rideAgainLabel(stats.get(r.userId))}</p>}
                     {spotLabel(r.trip!) && (
                       <p className="text-sm text-stone-600">

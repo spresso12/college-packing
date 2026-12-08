@@ -166,7 +166,9 @@ model User {
   // Only shared with a pool if the user opts in for that pool.
   phone                 String?
 
-  reliabilityScore Int @default(100) // 0–100, lowered by late cancels / no-shows
+  reliabilityScore Int @default(100) // 0–100, lowered only by riders who rode with you (no-shows, unpaid shares)
+  // Finished rides. 0 (and nothing reported) shows as "Reliability: New rider".
+  completedRides   Int @default(0)
 
   // Which apps they can pay their share with. UBER means they have the Uber
   // app and will accept Uber's Split Fare invite: the fare is charged inside

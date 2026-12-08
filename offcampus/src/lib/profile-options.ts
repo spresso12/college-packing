@@ -1,20 +1,12 @@
 // Choices shown on the profile form. Shared by the form (browser) and the
 // server action (which re-checks everything: never trust the browser).
 
-/** e.g. in Dec 2026: ["2026", "2027", "2028", "2029", "2030", "Grad", "Other"] */
-export function classYearOptions(now: Date = new Date()): string[] {
-  const y = now.getFullYear();
-  return [y, y + 1, y + 2, y + 3, y + 4].map(String).concat(["Grad", "Other"]);
-}
-
 export const GENDER_OPTIONS = [
   { value: "", label: "Prefer not to say" },
   { value: "WOMAN", label: "Woman" },
   { value: "MAN", label: "Man" },
   { value: "NONBINARY", label: "Non-binary" },
 ] as const;
-
-export const BIO_MAX = 280;
 
 // Photos are resized in the browser to 320×320 JPEG (~20–40 KB) before upload.
 // We store them as data URLs for now. Before launch, move them to file storage
@@ -33,7 +25,7 @@ export function isValidPhotoDataUrl(value: string): boolean {
  */
 export const PAY_APP_OPTIONS = [
   { value: "UBER", label: "Uber app", hint: "I'll accept Uber Split Fare", inApp: true },
-  { value: "LYFT", label: "Lyft app", hint: "No in-app split, so I'll pay the booker back", inApp: false },
+  { value: "LYFT", label: "Lyft app", hint: "No in-app split, so I'll pay the other rider(s) back", inApp: false },
   { value: "VENMO", label: "Venmo", hint: "", inApp: false },
   { value: "CASH_APP", label: "Cash App", hint: "", inApp: false },
   { value: "ZELLE", label: "Zelle", hint: "", inApp: false },

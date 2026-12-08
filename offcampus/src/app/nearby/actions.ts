@@ -6,6 +6,7 @@
 // Starting to look makes a short trip for you ("leaving in the next N
 // minutes" from where you are, back to campus). Asking someone to ride
 // together then uses the normal request / pool / chat / fare split.
+import { shownScore } from "@/lib/reliability";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
@@ -38,8 +39,7 @@ type User = Awaited<ReturnType<typeof requireProfile>>;
 export type LivePerson = {
   tripId: string;
   name: string; // "Maya"
-  year: string | null; // "2027"
-  score: number; // reliability (out of 100), shown next to the name
+  score: number | null; // reliability (out of 100) next to the name; null = new rider
   image: string | null;
   people: number; // how many in their group
   distance: string; // "about 1 mile away" (rough on purpose)
@@ -55,7 +55,7 @@ export type ScheduledRide = {
   key: string;
   href: string;
   when: string; // "9:40 PM" or "9:30 PM – 10:00 PM"
-  riders: { name: string; score: number }[]; // each shown with their reliability score
+  riders: { name: string; score: number | null }[]; // each shown with their reliability score (null = new rider)
   status: string; // "Group · 2 seats open" / "Looking for riders"
   isGroup: boolean;
   distance: string; // where it starts, roughly
@@ -260,7 +260,7 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
       user: { status: { in: ["ACTIVE", "FLAGGED"] } },
       trip: { status: "OPEN" },
     },
-    include: { trip: true, user: { select: { firstName: true, classYear: true, image: true, reliabilityScore: true } } },
+    include: { trip: true, user: { select: { firstName: true, image: true, reliabilityScore: true, completedRides: true } } },
     take: 200,
   });
   const people = others
@@ -271,8 +271,7 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
     .map(({ o, km }) => ({
       tripId: o.tripId,
       name: o.user.firstName ?? "A student",
-      year: o.user.classYear,
-      score: o.user.reliabilityScore,
+      score: shownScore(o.user),
       image: o.user.image,
       people: o.trip.partySize,
       distance: distanceLabel(km),
@@ -320,7 +319,7 @@ async function scheduledNear(
     if (!canJoin(pool, mine.trip).ok) continue; // time (your wait), seats, luggage, paying
     const leaveAt = pool.pickupTime ?? pool.windowStart;
     if (leaveAt > mine.expiresAt) continue; // leaves after you stop waiting
-    const riders = approvedMembers(pool).map((m) => ({ name: m.user.firstName ?? "A student", score: m.user.reliabilityScore }));
+    const riders = approvedMembers(pool).map((m) => ({ name: m.user.firstName ?? "A student", score: shownScore(m.user) }));
     const seats = seatsLeft(approvedTrips(pool), pool.carSize);
     const km = haversineKm(mine, { lat: pool.placeLat, lng: pool.placeLng });
     out.push({
@@ -347,7 +346,7 @@ async function scheduledNear(
       liveLook: null,
       earliestDeparture: { lte: mine.expiresAt }, // can leave before you stop waiting
     },
-    include: { user: { select: { firstName: true, classYear: true, reliabilityScore: true } } },
+    include: { user: { select: { firstName: true, reliabilityScore: true, completedRides: true } } },
     take: 200,
   });
   for (const t of trips) {
@@ -357,7 +356,7 @@ async function scheduledNear(
       key: `trip:${t.id}`,
       href: `/trips/${t.id}`,
       when: formatWindow(t.earliestDeparture, t.latestDeparture, tz),
-      riders: [{ name: t.user.firstName ?? "A student", score: t.user.reliabilityScore }],
+      riders: [{ name: t.user.firstName ?? "A student", score: shownScore(t.user) }],
       status: "Looking for riders",
       isGroup: false,
       distance: distanceLabel(km),

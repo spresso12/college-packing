@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><strong>Your school email address</strong>, to check that you&apos;re a student and to sign you in. Never shown to other users.</li>
-        <li><strong>Profile:</strong> first name, class year, optional photo, optional bio, and optional gender (only used for women-only rides, never shown).</li>
+        <li><strong>Profile:</strong> first name, optional photo, and optional gender (only used for women-only rides, never shown).</li>
         <li><strong>Payment apps you can use</strong> (for example Uber, Venmo). Shown to riders you could match with, so a pool knows how you&apos;ll split. We never see your payment accounts or card details.</li>
         <li><strong>Trips you post:</strong> destination, date, time window, party size, luggage, preferred meeting spot, and optional notes and flight details.</li>
         <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, and whether you marked your share paid.</li>
@@ -49,7 +49,7 @@ export default function PrivacyPage() {
 
       <h2>Who sees what</h2>
       <ul>
-        <li>Students at your school see your first name, photo, class year, bio, payment apps, reliability score and track record, and each trip&apos;s general destination and time window.</li>
+        <li>Students at your school see your first name, photo, payment apps and reliability score, and each trip&apos;s general destination and time window.</li>
         <li>While you look on Near me, other students at your school who are also looking nearby see your first name, photo, class year, how many of you there are, about how far away you are (like &ldquo;about 1 mile away&rdquo;) and how much longer you&apos;ll wait. Never your exact location.</li>
         <li>Only members of a pool see its exact meeting spot, pickup time, chat, check-ins, &ldquo;how to find me&rdquo; notes and car description.</li>
         <li>If you share a &ldquo;follow my trip&rdquo; link, whoever has the link sees your ride&apos;s status until you turn it off or 12 hours after the ride.</li>

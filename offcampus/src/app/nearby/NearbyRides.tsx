@@ -189,7 +189,6 @@ export function NearbyRides({ home }: { home: string }) {
                     <p className="truncate font-semibold text-stone-900">
                       {p.name}
                       <ReliabilityScore score={p.score} />
-                      {p.year && <span className="font-normal text-stone-600"> · {p.year}</span>}
                     </p>
                     <p className="text-sm text-stone-600">
                       {p.people > 1 ? `${p.people} people · ` : ""}

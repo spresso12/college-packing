@@ -4,14 +4,11 @@ import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { saveProfile, type ProfileState } from "./actions";
 import { PhotoPicker } from "./PhotoPicker";
-import { BIO_MAX, GENDER_OPTIONS, PAY_APP_OPTIONS } from "@/lib/profile-options";
+import { GENDER_OPTIONS, PAY_APP_OPTIONS } from "@/lib/profile-options";
 
 type Props = {
-  classYears: string[];
   initial: {
     firstName: string;
-    classYear: string;
-    bio: string;
     gender: string;
     image: string | null;
     payApps: string[];
@@ -20,7 +17,7 @@ type Props = {
   needsTerms: boolean;
 };
 
-export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: Props) {
+export function ProfileForm({ initial, needsAgeCheck, needsTerms }: Props) {
   const [state, formAction, pending] = useActionState<ProfileState, FormData>(saveProfile, undefined);
 
   // We submit the form ourselves instead of using <form action={...}>.
@@ -39,21 +36,6 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
       <div>
         <label className="label" htmlFor="firstName">First name</label>
         <input id="firstName" name="firstName" required maxLength={40} defaultValue={initial.firstName} className="input" />
-      </div>
-
-      <div>
-        <label className="label" htmlFor="classYear">Class year</label>
-        <select id="classYear" name="classYear" required defaultValue={initial.classYear} className="input">
-          <option value="" disabled>Choose…</option>
-          {classYears.map((y) => (
-            <option key={y} value={y}>{y}</option>
-          ))}
-        </select>
-      </div>
-
-      <div>
-        <label className="label" htmlFor="bio">Short bio <span className="font-normal text-stone-600">(optional)</span></label>
-        <textarea id="bio" name="bio" rows={3} maxLength={BIO_MAX} defaultValue={initial.bio} className="input" placeholder="Major, dorm, where you usually travel…" />
       </div>
 
       <div>

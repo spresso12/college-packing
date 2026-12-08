@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelType, clampScore, departureOf, isLateCancel, reliabilityLabel } from "./reliability";
+import { cancelType, clampScore, departureOf, isLateCancel, RELIABILITY_DELTAS, shownScore } from "./reliability";
 
 const HOUR = 3600_000;
 const now = new Date("2026-12-12T12:00:00Z");
@@ -44,10 +44,14 @@ describe("scores", () => {
     expect(clampScore(104)).toBe(100);
     expect(clampScore(77)).toBe(77);
   });
-  it("has a friendly label", () => {
-    expect(reliabilityLabel(100)).toBe("Reliable");
-    expect(reliabilityLabel(80)).toBe("Mostly reliable");
-    expect(reliabilityLabel(60)).toBe("Some late cancels");
-    expect(reliabilityLabel(30)).toBe("Often cancels");
+  it("shows 'New rider' (null) until someone has finished a ride or been reported", () => {
+    expect(shownScore({ reliabilityScore: 100, completedRides: 0 })).toBeNull();
+    expect(shownScore({ reliabilityScore: 80, completedRides: 0 })).toBe(80); // reported by a co-rider
+    expect(shownScore({ reliabilityScore: 100, completedRides: 3 })).toBe(100);
+  });
+  it("only co-rider reports lower the score, not leaving a pool", () => {
+    expect(RELIABILITY_DELTAS.LATE_CANCEL).toBe(0);
+    expect(RELIABILITY_DELTAS.NO_SHOW).toBeLessThan(0);
+    expect(RELIABILITY_DELTAS.UNPAID_SHARE).toBeLessThan(0);
   });
 });

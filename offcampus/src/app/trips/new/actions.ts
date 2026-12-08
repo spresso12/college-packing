@@ -9,6 +9,7 @@ import { alertsForNewTrip } from "@/lib/trip-alerts";
 import { clusterTrip } from "@/lib/destinations";
 import { findMatchesForTrip } from "@/lib/match-queries";
 import { approvedMembers, approvedTrips } from "@/lib/pools";
+import { shownScore } from "@/lib/reliability";
 import { formatDayLabel, formatWindow, formatTime } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
 import { requestToJoin } from "@/app/pools/actions";
@@ -23,7 +24,7 @@ export type RideOption = {
   leavingFrom: string; // the meeting spot if it's set, else where it starts
   terminals: string[]; // airport terminals the riders picked (doesn't stop a match, just good to know)
   sameStop: boolean; // false = their drop-off is a different place a few blocks from yours
-  people: { name: string; score: number }[];
+  people: { name: string; score: number | null }[]; // null = new rider
   riders: number; // how many people are already in it (a group of 2 counts as 2)
   when: string; // "Tomorrow · 10:15 AM – 12:45 PM"
 };
@@ -138,7 +139,7 @@ async function ridesGoingMyWay(
       terminals: [...new Set(trips.map((t) => t.airportTerminal).filter((x): x is string => Boolean(x)))],
       people: approvedMembers(pool).map((m) => ({
         name: m.user.firstName ?? "A rider",
-        score: m.user.reliabilityScore,
+        score: shownScore(m.user),
       })),
       riders: trips.reduce((n, t) => n + t.partySize, 0),
       when: pool.pickupTime
@@ -164,7 +165,7 @@ async function ridesGoingMyWay(
       people: [
         {
           name: t.user.firstName ?? "A student",
-          score: t.user.reliabilityScore,
+          score: shownScore(t.user),
         },
       ],
       riders: t.partySize,

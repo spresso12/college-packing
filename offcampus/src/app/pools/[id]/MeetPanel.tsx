@@ -10,6 +10,7 @@ import { formatTime } from "@/lib/time";
 import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetCode, meetOpensAt, meetProgress } from "@/lib/meetup";
 import { Avatar } from "@/components/Avatar";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
+import { shownScore } from "@/lib/reliability";
 import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions";
 import { MeetCode } from "./MeetCode";
 import { Car, MapPin } from "lucide-react";
@@ -52,7 +53,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
             <div className="min-w-0 flex-1">
               <p className="font-medium">
                 {m.userId === meId ? "You" : m.user.firstName}
-                <ReliabilityScore score={m.user.reliabilityScore} />
+                <ReliabilityScore score={shownScore(m.user)} />
               </p>
               {m.findMeNote && <p className="truncate text-stone-600">&ldquo;{m.findMeNote}&rdquo;</p>}
             </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { isLateNight, routeLabel } from "@/lib/trips";
 import { approvedMembers, approvedTrips, type PoolWithMembers } from "@/lib/pools";
+import { shownScore } from "@/lib/reliability";
 import { seatsLeft } from "@/lib/vehicle";
 import { Avatar } from "@/components/Avatar";
 import { Car, CreditCard, Moon } from "lucide-react";
@@ -30,7 +31,7 @@ export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember
   const { from, to } = routeLabel(pool.direction, pool.placeName, home);
   const seats = seatsLeft(trips, pool.carSize);
   const leaveAt = pool.pickupTime ?? pool.windowStart;
-  const others = members.filter((m) => m.userId !== meId).map((m) => ({ name: m.user.firstName, score: m.user.reliabilityScore }));
+  const others = members.filter((m) => m.userId !== meId).map((m) => ({ name: m.user.firstName, score: shownScore(m.user) }));
   const lateNight = isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, timeZone);
 
   // The status, in plain words.

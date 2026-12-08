@@ -55,9 +55,10 @@ export function peopleLabel(names: (string | null | undefined)[], includesMe: bo
  * "You, Maya 98/100 and Jordan 95/100": names with each person's reliability score
  * right after their name. Long groups end in "and 2 more".
  */
-export function PeopleWithScores({ people, includesMe, max = 3 }: { people: { name: string | null; score: number }[]; includesMe?: boolean; max?: number }) {
-  const list: { name: string; score: number | null }[] = [
-    ...(includesMe ? [{ name: "You", score: null }] : []),
+export function PeopleWithScores({ people, includesMe, max = 3 }: { people: { name: string | null; score: number | null }[]; includesMe?: boolean; max?: number }) {
+  // score null = new rider; "You" shows no score at all.
+  const list: { name: string; score: number | null; me?: boolean }[] = [
+    ...(includesMe ? [{ name: "You", score: null, me: true }] : []),
     ...people.map((p) => ({ name: p.name || "A student", score: p.score })),
   ];
   const shown = list.length > max ? list.slice(0, max - 1) : list;
@@ -68,7 +69,7 @@ export function PeopleWithScores({ people, includesMe, max = 3 }: { people: { na
         <span key={i}>
           {i > 0 && (i === shown.length - 1 && more === 0 ? " and " : ", ")}
           {p.name}
-          {p.score !== null && <ReliabilityScore score={p.score} />}
+          {!p.me && <ReliabilityScore score={p.score} />}
         </span>
       ))}
       {more > 0 && ` and ${more} more`}

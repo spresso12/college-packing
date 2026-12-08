@@ -34,7 +34,8 @@ export async function requireUser(): Promise<CurrentUser> {
 /** A profile is complete once the onboarding form has been filled in. */
 export function isProfileComplete(user: CurrentUser): boolean {
   return Boolean(
-    user.firstName && user.classYear && user.ageVerifiedAt && user.termsAcceptedAt,
+    // (Class year used to be asked too; it was removed.)
+    user.firstName && user.ageVerifiedAt && user.termsAcceptedAt,
   );
 }
 

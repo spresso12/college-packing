@@ -8,7 +8,7 @@ import { localHour } from "@/lib/time";
  * fields: never email, phone, gender, or emergency contact.
  */
 export const tripCardInclude = {
-  user: { select: { id: true, firstName: true, image: true, classYear: true, reliabilityScore: true } },
+  user: { select: { id: true, firstName: true, image: true, reliabilityScore: true, completedRides: true } },
   hotspot: { select: { category: true, servedByShuttle: true, slug: true } },
 } satisfies Prisma.TripInclude;
 

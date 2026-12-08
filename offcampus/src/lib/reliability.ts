@@ -1,11 +1,12 @@
-// Reliability score: 0–100, starts at 100. Other students see it when deciding
-// whether to ride with someone.
+// Reliability score: 0–100, starts at 100. Other students see it next to your
+// name ("Maya 98/100"), or "Reliability: New rider" until you've finished a ride.
 //
-//   Leave a pool 3+ hours before pickup ........ free (logged, no change)
-//   Leave a pool less than 3 hours before ...... −10  (late cancel)
+// Only someone who actually rode with you can lower it:
 //   Reported as a no-show by another rider ..... −20
 //   Booker reports you never paid your share ... −15  (restored if they confirm later)
 //   Finish a ride ............................... +2  (helps you recover)
+//   Leaving a pool, early or late ............... logged only (moderators see
+//                                                 late cancels), no change
 //
 // Pure rules at the top (tested in reliability.test.ts), database helper below.
 import type { Prisma, PrismaClient, ReliabilityEventType } from "@prisma/client";
@@ -16,7 +17,7 @@ export const FREE_CANCEL_HOURS = 3;
 
 export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   ON_TIME_CANCEL: 0,
-  LATE_CANCEL: -10,
+  LATE_CANCEL: 0, // logged for moderators, but not a rating from a co-rider
   NO_SHOW: -20,
   UNPAID_SHARE: -15,
   COMPLETED_RIDE: 2,
@@ -46,18 +47,19 @@ export function clampScore(score: number): number {
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
-/** "Reliable", "Mostly reliable", ... for showing next to the number. */
-export function reliabilityLabel(score: number): string {
-  if (score >= 90) return "Reliable";
-  if (score >= 75) return "Mostly reliable";
-  if (score >= 50) return "Some late cancels";
-  return "Often cancels";
+/**
+ * The score to show next to someone's name, or null for "Reliability: New rider"
+ * (no finished rides yet and nobody has reported them).
+ */
+export function shownScore(user: { reliabilityScore: number; completedRides: number }): number | null {
+  return user.completedRides === 0 && user.reliabilityScore >= 100 ? null : user.reliabilityScore;
 }
 
 /** Logs a reliability event and updates the user's score. */
 export async function recordReliability(db: Db, userId: string, poolId: string | null, type: ReliabilityEventType) {
   const delta = RELIABILITY_DELTAS[type];
   await db.reliabilityEvent.create({ data: { userId, poolId, type, delta } });
+  if (type === "COMPLETED_RIDE") await db.user.update({ where: { id: userId }, data: { completedRides: { increment: 1 } } });
   if (delta !== 0) {
     const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { reliabilityScore: true } });
     await db.user.update({ where: { id: userId }, data: { reliabilityScore: clampScore(user.reliabilityScore + delta) } });

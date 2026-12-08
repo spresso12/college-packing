@@ -32,7 +32,7 @@ export const publicUserSelect = {
   id: true,
   firstName: true,
   image: true,
-  classYear: true,
+  completedRides: true,
   reliabilityScore: true,
   // How they can pay (shown to matches: "Uber, Venmo"). Not sensitive.
   payApps: true,

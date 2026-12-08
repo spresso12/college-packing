@@ -16,8 +16,8 @@ import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
 import { blockUser } from "@/app/safety/actions";
-import { rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
-import { cancelType, departureOf, reliabilityLabel } from "@/lib/reliability";
+import { rideAgainLabel, rideAgainStats } from "@/lib/rides";
+import { cancelType, departureOf, shownScore } from "@/lib/reliability";
 import { Bus, Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
@@ -38,7 +38,7 @@ export default async function TripPage({
     // schoolId keeps students from opening other schools' trips by guessing ids.
     where: { id, schoolId: user.schoolId },
     include: {
-      user: { select: { id: true, firstName: true, image: true, classYear: true, bio: true, reliabilityScore: true } },
+      user: { select: { id: true, firstName: true, image: true, reliabilityScore: true, completedRides: true } },
       hotspot: { select: { category: true, servedByShuttle: true, slug: true } },
       campusSpot: { select: { name: true } },
     },
@@ -47,7 +47,6 @@ export default async function TripPage({
 
   const isMine = trip.userId === user.id;
   const rideAgain = rideAgainLabel((await rideAgainStats([trip.userId])).get(trip.userId));
-  const trackRecord = trackRecordLabel((await trackRecords([trip.userId])).get(trip.userId));
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
   const { from, to } = routeLabel(trip.direction, trip.placeName, user.school.shortName);
@@ -206,14 +205,8 @@ export default async function TripPage({
         <div className="text-sm">
           <p className="font-semibold">
             {isMine ? "You" : trip.user.firstName}
-            <ReliabilityScore score={trip.user.reliabilityScore} />
-            {trip.user.classYear && <span className="font-normal text-stone-600"> · {trip.user.classYear}</span>}
+            <ReliabilityScore score={shownScore(trip.user)} />
           </p>
-          {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}
-          <p className="mt-1 text-sm text-stone-600">
-            Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
-          </p>
-          <p className="text-sm text-stone-600">{trackRecord}</p>
           {rideAgain && <p className="text-sm text-stone-600">{rideAgain}</p>}
         </div>
       </section>

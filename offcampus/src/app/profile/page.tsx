@@ -1,10 +1,9 @@
 import { requireUser } from "@/lib/session";
 import { signOut } from "@/auth";
-import { classYearOptions } from "@/lib/profile-options";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
 import { prisma } from "@/lib/db";
-import { reliabilityLabel } from "@/lib/reliability";
+import { shownScore } from "@/lib/reliability";
 import { unblockUser } from "@/app/safety/actions";
 import type { ReliabilityEventType } from "@prisma/client";
 import Link from "next/link";
@@ -58,11 +57,8 @@ export default async function ProfilePage({
 
       <div className="card">
         <ProfileForm
-          classYears={classYearOptions()}
           initial={{
             firstName: user.firstName ?? "",
-            classYear: user.classYear ?? "",
-            bio: user.bio ?? "",
             gender: user.gender ?? "",
             image: user.image,
             payApps: user.payApps,
@@ -75,11 +71,12 @@ export default async function ProfilePage({
       {!isOnboarding && (
         <div className="card text-sm text-stone-600">
           <p>
-            Reliability: <strong>{user.reliabilityScore}</strong>/100 · {reliabilityLabel(user.reliabilityScore)}
+            Reliability:{" "}
+            {shownScore(user) === null ? <strong>New rider</strong> : <><strong>{user.reliabilityScore}</strong>/100</>}
           </p>
           <p className="hint">
-            Cancelling under 3 hours before a ride (−10), not showing up (−20) or not paying your share (−15) lower it. Each
-            finished ride adds +2. Other students see it.
+            Only students who rode with you can lower it: not showing up (−20) or not paying your share (−15). Each
+            finished ride adds +2. Other students see it next to your name.
           </p>
           {events.length > 0 && (
             <ul className="mt-2 space-y-0.5 text-sm">

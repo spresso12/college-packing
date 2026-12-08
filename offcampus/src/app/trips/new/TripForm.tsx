@@ -324,6 +324,15 @@ export function TripForm({
         </div>
       )}
 
+      {/* No place picked yet: say what happens next, so the form doesn't just
+          seem to stop here. (The meeting spot and Post button come after.) */}
+      {!editing && !destination && (
+        <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-700">
+          <strong>Pick where you&apos;re going above.</strong> We&apos;ll show rides you can join. If there aren&apos;t any,
+          you&apos;ll choose a meeting spot and post yours.
+        </p>
+      )}
+
       {/* ── Rides already going your way (new trips only) ── */}
       {!editing && destination && (
         <section aria-live="polite" className="space-y-3">
@@ -356,7 +365,7 @@ export function TripForm({
                     )}
                     <p className="text-sm text-stone-700">
                       <Ico as={Users} className="mr-1" />
-                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name} ${p.score}/100`).join(", ")})
+                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => (p.score === null ? `${p.name}, Reliability: New rider` : `${p.name} ${p.score}/100`)).join("; ")})
                     </p>
                     <p className="text-sm text-stone-700">Leaving from {r.leavingFrom} · {r.when}</p>
                     {r.terminals.length > 0 && (
@@ -446,7 +455,7 @@ export function TripForm({
           Notes <span className="font-normal text-stone-600">(optional)</span>
         </label>
         <textarea id="notes" name="notes" rows={2} maxLength={300} className="input" placeholder="e.g. Flexible by 30 min, quiet ride preferred" defaultValue={initial?.notes} />
-        <p className="hint">Every student at your school sees this. No phone numbers or addresses.</p>
+        <p className="hint">No phone numbers or addresses.</p>
       </div>
 
       {/* ── Women-only ride (optional, women only) ── */}
