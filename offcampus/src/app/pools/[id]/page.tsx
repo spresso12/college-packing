@@ -315,18 +315,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               </p>
             </div>
           )}
-          {/* Coming back from an airport: flights get delayed. Say what to do. */}
-          {isLive && isAirportBack && (
-            <div className="card space-y-1 text-sm">
-              <p className="font-semibold text-stone-900">Flight delayed?</p>
-              <p className="text-stone-700">
-                Tell your group in the chat right away. If they can&apos;t wait, leave this ride below and pick &ldquo;My flight is
-                delayed&rdquo;. That&apos;s free even at the last minute ({FLIGHT_DELAY_FREE_TIMES} times every {FLIGHT_DELAY_WINDOW_DAYS} days),
-                and your trip stays posted, so you can change the time and match with someone on a later flight. Not showing up without
-                telling anyone counts as a no-show.
-              </p>
-            </div>
-          )}
+          {/* (Delayed flights are explained only in the "Leave this ride" box below.) */}
           {/* ── Meeting spot: members only. Riders meet here in person, then one of them calls the car. ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
