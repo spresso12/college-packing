@@ -90,25 +90,8 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
     }
   }
 
-  // 6. Finished rides: "How was your ride?" (only if they haven't rated yet).
-  const finished = await prisma.pool.findMany({
-    where: { status: "COMPLETED", completedAt: { gte: new Date(now.getTime() - 48 * HOUR) } },
-    include: { members: { where: { status: "APPROVED" }, select: { userId: true } }, ratings: { select: { raterId: true } } },
-  });
-  for (const pool of finished) {
-    const rated = new Set(pool.ratings.map((r) => r.raterId));
-    for (const m of pool.members) {
-      if (rated.has(m.userId)) continue;
-      notifications.push({
-        userId: m.userId,
-        type: "POOL_UPDATED",
-        title: `How was your ride to ${pool.placeName}?`,
-        body: "Tell us if you'd ride with them again. It takes 5 seconds, and only totals are shown.",
-        url: `/pools/${pool.id}#rate`,
-        dedupeKey: `rate:${pool.id}:${m.userId}`,
-      });
-    }
-  }
+  // (No "How was your ride?" nudge: nobody has to rate anyone. Riders only
+  // report a problem, from the ride page, if someone didn't show up or pay.)
 
   const notificationsSent = await notify(notifications);
 

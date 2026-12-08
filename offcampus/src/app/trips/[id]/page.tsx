@@ -16,7 +16,6 @@ import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
 import { blockUser } from "@/app/safety/actions";
-import { rideAgainLabel, rideAgainStats } from "@/lib/rides";
 import { cancelType, departureOf, shownScore } from "@/lib/reliability";
 import { Bus, Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -46,7 +45,6 @@ export default async function TripPage({
   if (!trip) notFound();
 
   const isMine = trip.userId === user.id;
-  const rideAgain = rideAgainLabel((await rideAgainStats([trip.userId])).get(trip.userId));
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
   const { from, to } = routeLabel(trip.direction, trip.placeName, user.school.shortName);
@@ -207,7 +205,6 @@ export default async function TripPage({
             {isMine ? "You" : trip.user.firstName}
             <ReliabilityScore score={shownScore(trip.user)} />
           </p>
-          {rideAgain && <p className="text-sm text-stone-600">{rideAgain}</p>}
         </div>
       </section>
 

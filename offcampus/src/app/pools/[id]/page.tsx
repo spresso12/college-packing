@@ -18,12 +18,12 @@ import { leavePool, respondToRequest, setCarSize, setPickup } from "../actions";
 import { chatSummary, previewOf } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
 import { POOL_ERRORS } from "../errors";
-import { RatePanel } from "./RatePanel";
+import { RideDonePanel } from "./RideDonePanel";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { reportNoShow } from "../ride-actions";
-import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats } from "@/lib/rides";
+import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
 import { cancelType, departureOf } from "@/lib/reliability";
 import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -112,15 +112,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         })
       : null;
 
-  // "Would ride again" totals for everyone shown on this page.
-  const stats = await rideAgainStats(pool.members.map((m) => m.userId));
-  // My own ratings, after a completed ride.
-  const myRatings = new Map<string, boolean>();
-  if (isMember && isDone) {
-    const rows = await prisma.rating.findMany({ where: { poolId: pool.id, raterId: user.id } });
-    for (const r of rows) myRatings.set(r.rateeId, r.wouldRideAgain);
-  }
-  const ratingOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
+  // After the ride, problems can be reported for RATING_DAYS days.
+  const reportOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
 
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
@@ -286,7 +279,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                       {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
                       {r.trip!.airportTerminal && ` · ${r.trip!.airportTerminal}`}
                     </p>
-                    {rideAgainLabel(stats.get(r.userId)) && <p className="text-sm text-stone-600">{rideAgainLabel(stats.get(r.userId))}</p>}
                     {spotLabel(r.trip!) && (
                       <p className="text-sm text-stone-600">
                         {pool.direction === "FROM_CAMPUS" ? "Pickup" : "Drop-off"} preference: {spotLabel(r.trip!)}
@@ -408,7 +400,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
 
-          {isDone && <RatePanel pool={pool} meId={user.id} myRatings={myRatings} open={ratingOpen} />}
+          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} isBooker={pool.bookerId === user.id} />}
 
           <MoneyPanel
             pool={pool}

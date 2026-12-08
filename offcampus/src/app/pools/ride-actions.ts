@@ -1,14 +1,14 @@
 "use server";
 // Day-of-ride and after-ride actions: meeting-spot check-ins ("I'm here"),
-// safe-ride check-ins, the share-status link, no-show reports and
-// "would ride again" ratings.
+// safe-ride check-ins, the share-status link and no-show reports.
+// (There are no after-ride ratings: riders only report problems.)
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
 import { postSystemMessage } from "@/lib/chat";
 import { flagIfRepeated, recordReliability } from "@/lib/reliability";
-import { newShareToken, RATING_DAYS } from "@/lib/rides";
+import { newShareToken } from "@/lib/rides";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
 
@@ -208,23 +208,3 @@ export async function reportNoShow(formData: FormData) {
   stay(poolId);
 }
 
-/** After a completed ride: would I ride with this person again? */
-export async function rateRider(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const rateeId = String(formData.get("rateeId") ?? "");
-  const wouldRideAgain = formData.get("value") === "yes";
-  const me = await myMembership(user, poolId);
-  if (me.pool.status !== "COMPLETED" || !me.pool.completedAt) return stay(poolId);
-  if (Date.now() - me.pool.completedAt.getTime() > RATING_DAYS * 86_400_000) back(poolId, "#rate", "rating_closed");
-
-  const ratee = await prisma.poolMember.findFirst({ where: { poolId, userId: rateeId, status: "APPROVED" } });
-  if (!ratee || rateeId === user.id) return stay(poolId);
-
-  await prisma.rating.upsert({
-    where: { poolId_raterId_rateeId: { poolId, raterId: user.id, rateeId } },
-    update: { wouldRideAgain },
-    create: { poolId, raterId: user.id, rateeId, wouldRideAgain },
-  });
-  stay(poolId);
-}

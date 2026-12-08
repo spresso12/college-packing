@@ -3,9 +3,7 @@ import { signOut } from "@/auth";
 import { ProfileForm } from "./ProfileForm";
 import { DeleteAccount } from "./DeleteAccount";
 import { prisma } from "@/lib/db";
-import { shownScore } from "@/lib/reliability";
 import { unblockUser } from "@/app/safety/actions";
-import type { ReliabilityEventType } from "@prisma/client";
 import Link from "next/link";
 import { pushEnabled } from "@/lib/push";
 import { apnsEnabled } from "@/lib/apns";
@@ -13,14 +11,6 @@ import { PushToggle } from "@/app/notifications/PushToggle";
 import { sendTestNotification, setEmailNotifications } from "@/app/notifications/actions";
 import { UserPlus } from "lucide-react";
 import { Ico } from "@/components/icons";
-
-const EVENT_LABELS: Record<ReliabilityEventType, string> = {
-  COMPLETED_RIDE: "finished a ride",
-  ON_TIME_CANCEL: "cancelled in time (free)",
-  LATE_CANCEL: "late cancel",
-  NO_SHOW: "reported as a no-show",
-  UNPAID_SHARE: "share reported unpaid",
-};
 
 export default async function ProfilePage({
   searchParams,
@@ -30,13 +20,7 @@ export default async function ProfilePage({
   const user = await requireUser();
   const { welcome, unblocked } = await searchParams;
   const isOnboarding = !user.profileCompletedAt || welcome === "1";
-  const [events, blocks] = await Promise.all([
-    prisma.reliabilityEvent.findMany({
-      where: { userId: user.id },
-      include: { pool: { select: { placeName: true } } },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-    }),
+  const [blocks] = await Promise.all([
     prisma.block.findMany({
       where: { blockerId: user.id },
       include: { blocked: { select: { id: true, firstName: true } } },
@@ -67,29 +51,6 @@ export default async function ProfilePage({
           needsTerms={!user.termsAcceptedAt}
         />
       </div>
-
-      {!isOnboarding && (
-        <div className="card text-sm text-stone-600">
-          <p>
-            Reliability:{" "}
-            {shownScore(user) === null ? <strong>New rider</strong> : <><strong>{user.reliabilityScore}</strong>/100</>}
-          </p>
-          <p className="hint">
-            Only students who rode with you can lower it: not showing up (−20) or not paying your share (−15). Each
-            finished ride adds +2. Other students see it next to your name.
-          </p>
-          {events.length > 0 && (
-            <ul className="mt-2 space-y-0.5 text-sm">
-              {events.map((e) => (
-                <li key={e.id}>
-                  {e.delta > 0 ? `+${e.delta}` : e.delta} · {EVENT_LABELS[e.type]}
-                  {e.pool && ` (${e.pool.placeName})`}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
 
       {!isOnboarding && (
         <section id="notifications" className="card scroll-mt-20 space-y-3 text-sm">

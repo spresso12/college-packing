@@ -6,8 +6,8 @@ import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
 import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
 import { formatDayLabel, formatTime } from "@/lib/time";
-import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
-import { Car, ChevronRight, Star, UserPlus } from "lucide-react";
+import { completeFinishedPools } from "@/lib/rides";
+import { Car, ChevronRight, UserPlus } from "lucide-react";
 import { CategoryIcon, HeroIcon, Ico } from "@/components/icons";
 import { StatusChip } from "@/components/RideBits";
 import type { HotspotCategory, TripDirection } from "@prisma/client";
@@ -23,7 +23,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   // Close rides that have finished (gives +2 reliability, opens ratings).
   await completeFinishedPools(user.schoolId);
 
-  const [upcoming, past, myPools, sentRequests, toRate] = await Promise.all([
+  const [upcoming, past, myPools, sentRequests] = await Promise.all([
     prisma.trip.findMany({
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: now } },
       include: tripCardInclude,
@@ -51,17 +51,6 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
       include: {
         pool: { select: { id: true, placeName: true, direction: true, windowStart: true, pickupTime: true, hotspot: { select: { category: true } } } },
       },
-    }),
-    // Recently finished rides I haven't rated anyone in yet.
-    prisma.pool.findMany({
-      where: {
-        status: "COMPLETED",
-        completedAt: { gte: new Date(now.getTime() - RATING_DAYS * 86_400_000) },
-        members: { some: { userId: user.id, status: "APPROVED" } },
-        ratings: { none: { raterId: user.id } },
-      },
-      select: { id: true, placeName: true },
-      take: 3,
     }),
   ]);
 
@@ -99,7 +88,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
       {cancelled && <div className="rounded-2xl bg-stone-100 p-3 text-sm text-stone-700">Trip cancelled.</div>}
 
       {/* ── Things that need you, first ── */}
-      {(toRate.length > 0 || needsAnswer.length > 0) && (
+      {needsAnswer.length > 0 && (
         <section className="space-y-2">
           <h2 className="section-title">Needs you</h2>
           {needsAnswer.map((p) => {
@@ -113,11 +102,6 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
               </ActionRow>
             );
           })}
-          {toRate.map((p) => (
-            <ActionRow key={p.id} href={`/pools/${p.id}#rate`} icon={<Ico as={Star} />}>
-              <strong>Rate your riders</strong> from your ride to {p.placeName}
-            </ActionRow>
-          ))}
         </section>
       )}
 

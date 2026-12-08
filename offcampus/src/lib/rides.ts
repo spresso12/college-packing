@@ -45,29 +45,6 @@ export async function completeFinishedPools(schoolId: string) {
   }
 }
 
-/** "Would ride again" counts for a list of users: userId -> { yes, total }. */
-export async function rideAgainStats(userIds: string[]) {
-  const rows = await prisma.rating.groupBy({
-    by: ["rateeId", "wouldRideAgain"],
-    where: { rateeId: { in: userIds } },
-    _count: { _all: true },
-  });
-  const stats = new Map<string, { yes: number; total: number }>();
-  for (const r of rows) {
-    const s = stats.get(r.rateeId) ?? { yes: 0, total: 0 };
-    s.total += r._count._all;
-    if (r.wouldRideAgain) s.yes += r._count._all;
-    stats.set(r.rateeId, s);
-  }
-  return stats;
-}
-
-/** "4 of 5 would ride again", or null if nobody has rated them yet. */
-export function rideAgainLabel(stat: { yes: number; total: number } | undefined): string | null {
-  if (!stat || stat.total === 0) return null;
-  return `${stat.yes} of ${stat.total} would ride again`;
-}
-
 /** A long random token for share links (impossible to guess). */
 export function newShareToken(): string {
   return randomBytes(18).toString("base64url");
