@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { haversineKm } from "./geo";
 import { distanceLabel, isClose, isOnCampus, isValidLocation, milesText, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation, waitText } from "./nearby";
 
 const campus = { lat: 37.4275, lng: -122.1697 };
@@ -51,6 +52,20 @@ describe("near me (live)", () => {
     expect(waitText(30)).toBe("30 min");
     expect(waitText(60)).toBe("1 hour");
     expect(waitText(75)).toBe("1 hr 15 min");
+  });
+
+  it("measures distance correctly, right at the edge of your radius", () => {
+    const me = { lat: 37.6155, lng: -122.39 };
+    // 0.01° of latitude is 1.112 km (0.69 mi) anywhere on Earth.
+    expect(haversineKm(me, { lat: 37.6255, lng: -122.39 })).toBeCloseTo(1.112, 2);
+    const point9 = { lat: me.lat + (0.9 * 1.609344) / 111.195, lng: me.lng }; // 0.9 mi north
+    expect(isClose(me, point9, parseRadiusKm(1), parseRadiusKm(1))).toBe(true);
+    expect(isClose(me, point9, parseRadiusKm(0.75), parseRadiusKm(1))).toBe(false);
+  });
+
+  it("rounding a spot (for privacy) moves it less than 80 meters", () => {
+    const worst = { lat: 37.6155, lng: -122.3895 }; // exactly halfway between steps
+    expect(haversineKm(worst, roundLocation(worst))).toBeLessThan(0.08);
   });
 
   it("never keeps an exact spot", () => {

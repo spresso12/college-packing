@@ -25,6 +25,8 @@ const LOCATE_ERRORS = {
   denied: "Location is off for OffCampus. Turn it on in Settings (on iPhone: Settings → OffCampus → Location), then try again.",
   off: "Location Services are off on this device. Turn them on in Settings, then try again.",
   failed: "We couldn't find your location. Step outside or near a window and try again.",
+  rough:
+    "Your phone is only sharing a rough location, so we can't tell who's really near you. On iPhone: Settings → OffCampus → Location → turn on Precise Location. Then try again.",
 };
 
 export function NearbyRides({ home }: { home: string }) {

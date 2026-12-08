@@ -507,6 +507,8 @@ model PoolMember {
   shareConfirmedAt DateTime?
   // Per-pool opt-in to share phone number with this pool only.
   sharePhone       Boolean   @default(false)
+  // When this rider last had the pool chat open (for unread counts in Messages).
+  chatReadAt       DateTime?
   // In an Uber Split Fare ride: this rider pays the booker back with Venmo,
   // Cash App or Zelle instead, so the booker doesn't add them to Split Fare.
   payDirect        Boolean   @default(false)

@@ -34,7 +34,7 @@ export default async function NearbyPage() {
             Drag to pick how long you&apos;ll wait (10 minutes to an hour and a half) and how far you&apos;ll go to meet someone (a quarter mile to 5 miles), then tap Start looking. Your phone asks to share your location.
           </Step>
           <Step n={2} title="See who's here">
-            You see students within your distance who are also looking right now, and they see you. Everyone sees a first name and about how far away, never an exact spot. You also see rides already planned that leave from near you while you wait.
+            You see students within your distance who are also looking right now, and they see you. Distance is measured from each phone&apos;s GPS in a straight line, and anyone whose phone only shares a rough location is asked to turn on Precise Location first. Everyone sees a first name and about how far away, never an exact spot. You also see rides already planned that leave from near you while you wait.
           </Step>
           <Step n={3} title="Ride together">
             Tap Ride together. Once they say yes, you have a shared ride with a chat to meet up and split the fare.

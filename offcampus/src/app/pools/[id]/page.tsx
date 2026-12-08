@@ -15,7 +15,7 @@ import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
 import { campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
 import { leavePool, respondToRequest, setCarSize, setPickup } from "../actions";
-import { listMessages, MAX_MESSAGE_LENGTH } from "@/lib/chat";
+import { listMessages, markChatRead, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
 import { PoolChat } from "./PoolChat";
 import { POOL_ERRORS } from "../errors";
@@ -94,6 +94,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   // Members only: chat history, and (for the booker) the phone numbers riders
   // chose to share for Uber Split Fare.
   const messages = isMember ? await listMessages(pool.id) : [];
+  // Opening the ride shows the chat: count it as read (Messages tab).
+  if (isMember) await markChatRead(pool.id, user.id);
   const phones = new Map<string, string>();
   if (isMember && pool.bookerId === user.id) {
     const sharing = await prisma.user.findMany({

@@ -5,7 +5,7 @@
 // works on Vercel without a websocket server. Only approved pool members get in.
 import { NextResponse } from "next/server";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
-import { chatNotifications, isPoolMember, listMessages, sendMessage } from "@/lib/chat";
+import { chatNotifications, isPoolMember, listMessages, markChatRead, sendMessage } from "@/lib/chat";
 import { queueNotifications } from "@/lib/notify";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -31,6 +31,8 @@ export async function GET(request: Request, { params }: Ctx) {
   const after = afterParam ? new Date(afterParam) : undefined;
   if (after && Number.isNaN(after.getTime())) return NextResponse.json({ error: "Bad time." }, { status: 400 });
 
+  // The chat is open on their screen: it's all read now (for the Messages tab).
+  await markChatRead(id, check.user.id);
   return NextResponse.json({ messages: await listMessages(id, after) });
 }
 

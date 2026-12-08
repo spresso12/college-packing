@@ -3,17 +3,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Car, Luggage, Plus, Radar, User } from "lucide-react";
+import { Car, Luggage, MessageCircle, Plus, Radar } from "lucide-react";
 
 const TABS = [
   { href: "/board", label: "Rides", icon: Car },
   { href: "/nearby", label: "Near me", icon: Radar },
   { href: "/trips/new", label: "Post", icon: Plus },
   { href: "/trips", label: "My trips", icon: Luggage },
-  { href: "/profile", label: "Profile", icon: User },
+  // Your profile is the photo in the top bar.
+  { href: "/messages", label: "Messages", icon: MessageCircle },
 ];
 
-export function BottomNav() {
+/** `unread`: unread ride-chat messages (a red number on Messages). */
+export function BottomNav({ unread = 0 }: { unread?: number }) {
   const pathname = usePathname();
 
   // The tab whose link is the longest match for the current URL is "active".
@@ -36,7 +38,15 @@ export function BottomNav() {
             >
               {/* A short bar in the school color marks the current tab. */}
               {active === tab.href && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brand-600" />}
-              <tab.icon aria-hidden strokeWidth={active === tab.href ? 2.25 : 1.75} className="size-5" />
+              <span className="relative">
+                <tab.icon aria-hidden strokeWidth={active === tab.href ? 2.25 : 1.75} className="size-5" />
+                {tab.href === "/messages" && unread > 0 && (
+                  <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white">
+                    {unread > 9 ? "9+" : unread}
+                    <span className="sr-only"> unread messages</span>
+                  </span>
+                )}
+              </span>
               {tab.label}
             </Link>
           </li>

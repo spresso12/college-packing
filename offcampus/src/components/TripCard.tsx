@@ -52,37 +52,37 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
   const lowReliability = trip.user.reliabilityScore < 80 && !isMine;
 
   return (
-    <Link href={`/trips/${trip.id}`} className="card block transition hover:border-brand-300">
+    <Link href={`/trips/${trip.id}`} className="card block py-3 transition hover:border-brand-300">
       <div className="flex items-start justify-between gap-3">
         {/* The window they can leave in. */}
-        <p className="text-xl font-bold text-stone-900">
-          {showDay && `${formatDayLabel(trip.earliestDeparture, timeZone)} · `}
+        <p className="text-xl font-bold leading-tight tabular-nums text-stone-900">
+          {showDay && <span className="font-semibold text-stone-600">{formatDayLabel(trip.earliestDeparture, timeZone)} · </span>}
           {formatWindow(trip.earliestDeparture, trip.latestDeparture, timeZone)}
         </p>
         {isMine && myStatus(trip)}
       </div>
 
-      <p className="mt-1 text-stone-900">
+      <p className="mt-0.5 font-semibold leading-snug text-stone-800">
         <CategoryIcon category={trip.hotspot?.category} className="mr-1.5 text-stone-600" />
         {from} → {to}
-        {trip.airportTerminal && <span className="text-stone-600"> · {trip.airportTerminal}</span>}
+        {trip.airportTerminal && <span className="font-normal text-stone-600"> · {trip.airportTerminal}</span>}
       </p>
 
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+      <div className="mt-2 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          <Avatar src={trip.user.image} name={trip.user.firstName} size={26} />
+          <Avatar src={trip.user.image} name={trip.user.firstName} size={22} />
           <p className="truncate text-stone-600">{who.join(" · ")}</p>
         </div>
         {share && (
           <p className="shrink-0 text-right text-stone-900">
-            <span className="font-semibold">~{share}</span> each
-            <span className="block text-sm text-stone-600">if you join</span>
+            {/* One line: what you'd pay if you join. */}
+            <span className="font-semibold">~{share}</span> <span className="text-stone-600">if you join</span>
           </p>
         )}
       </div>
 
       {(note || lowReliability || trip.sameGenderOnly || trip.wantsXl || trip.appSplitOnly || lateNight) && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {note && <StatusChip tone="good">{note}</StatusChip>}
           {lowReliability && (
             <Chip>

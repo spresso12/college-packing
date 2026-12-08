@@ -1,15 +1,16 @@
 // Small shared pieces for ride cards (PoolCard, TripCard), so every ride in
 // the app reads the same way, top to bottom:
 //
-//   Today · 12:45 AM                        [Matched]   <- when (big) + status
-//   Campus → San Francisco International Airport        <- where
+//   Today · 12:45 AM                        [Matched]   <- when + status
+//   Stanford → San Francisco International Airport      <- where (bold, black)
 //   ───────────────────────────────────────────
 //   (T)(S) You and Sia · 2 seats left    ~$23–34 each   <- who + price
 //   [Women only] [UberXL]                               <- only tags that matter
 //
-// Readable on purpose: three text sizes (big for when, normal for the rest,
-// small only for tags), two text colors (dark for what matters, grey for
-// details). Color is used only for status (green = all set, amber = waiting).
+// Readable on purpose, and compact (the board lists many): three text sizes
+// (the time biggest and bold, where it's going in dark semibold, small only
+// for tags), two
+// text colors (dark for what matters, grey for details). Color is used only for status (green = all set, amber = waiting).
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Ico } from "@/components/icons";

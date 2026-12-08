@@ -23,8 +23,8 @@ type Props = {
 
 /**
  * A pool (a group riding together), on the board, "My trips" and trip pages.
- * Layout: day + status, the leave time big, where, then who's riding and the
- * price. Same order as TripCard (see RideBits.tsx).
+ * Layout (compact, since the board lists many): the leave time biggest, then
+ * where it's going, then who's riding and the price. Same order as TripCard (see RideBits.tsx).
  */
 export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, isMember = false, meId }: Props) {
   const members = approvedMembers(pool);
@@ -50,26 +50,26 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
     );
 
   return (
-    <Link href={`/pools/${pool.id}`} className="card block transition hover:border-brand-300">
+    <Link href={`/pools/${pool.id}`} className="card block py-3 transition hover:border-brand-300">
       <div className="flex items-start justify-between gap-3">
         {/* One leave time for the whole pool (see autoPickupTime in lib/pickup.ts). */}
-        <p className="text-xl font-bold text-stone-900">
-          {showDay && `${formatDayLabel(leaveAt, timeZone)} · `}
+        <p className="text-xl font-bold leading-tight tabular-nums text-stone-900">
+          {showDay && <span className="font-semibold text-stone-600">{formatDayLabel(leaveAt, timeZone)} · </span>}
           {formatTime(leaveAt, timeZone)}
         </p>
         {status}
       </div>
 
-      <p className="mt-1 text-stone-900">
+      <p className="mt-0.5 font-semibold leading-snug text-stone-800">
         <CategoryIcon category={pool.hotspot?.category} className="mr-1.5 text-stone-600" />
         {from} → {to}
       </p>
 
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-stone-100 pt-3">
+      <div className="mt-2 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <div className="flex shrink-0 -space-x-2">
             {members.slice(0, 4).map((m) => (
-              <Avatar key={m.id} src={m.user.image} name={m.user.firstName} size={26} ring />
+              <Avatar key={m.id} src={m.user.image} name={m.user.firstName} size={22} ring />
             ))}
           </div>
           <p className="truncate text-stone-600">
@@ -78,13 +78,14 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
           </p>
         </div>
         <p className="shrink-0 text-right text-stone-900">
-          <span className="font-semibold">~{formatRange(share)}</span> each
-          {!isMember && <span className="block text-sm text-stone-600">if you join</span>}
+          {/* One line: "~$15–23 each" (yours) or "~$15–23 if you join" (your cost). */}
+          <span className="font-semibold">~{formatRange(share)}</span>{" "}
+          {isMember ? "each" : <span className="text-stone-600">if you join</span>}
         </p>
       </div>
 
       {(note || pool.carSize === "XL" || pool.appSplitOnly || pool.sameGenderOnly || lateNight) && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {note && <StatusChip tone="good">{note}</StatusChip>}
           {pool.sameGenderOnly && <Chip>Women only</Chip>}
           {pool.carSize === "XL" && <Chip icon={Car}>UberXL</Chip>}

@@ -206,18 +206,18 @@ function RequestCard({
   const { from, to } = routeLabel(pool.direction, pool.placeName, home);
   const at = pool.pickupTime ?? pool.windowStart;
   return (
-    <Link href={`/pools/${pool.id}`} className="card block transition hover:border-brand-300">
+    <Link href={`/pools/${pool.id}`} className="card block py-3 transition hover:border-brand-300">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-xl font-bold text-stone-900">
-          {formatDayLabel(at, tz)} · {formatTime(at, tz)}
+        <p className="text-xl font-bold leading-tight tabular-nums text-stone-900">
+          <span className="font-semibold text-stone-600">{formatDayLabel(at, tz)} · </span>{formatTime(at, tz)}
         </p>
         <StatusChip tone="waiting">Waiting for approval</StatusChip>
       </div>
-      <p className="mt-1 text-stone-900">
+      <p className="mt-0.5 font-semibold leading-snug text-stone-800">
         <CategoryIcon category={pool.hotspot?.category} className="mr-1.5 text-stone-600" />
         {from} → {to}
       </p>
-      <p className="mt-3 border-t border-stone-100 pt-3 text-stone-600">You asked to join. The organizer will let you know.</p>
+      <p className="mt-2 text-stone-600">You asked to join. The organizer will let you know.</p>
     </Link>
   );
 }

@@ -110,3 +110,59 @@ export async function chatNotifications(poolId: string, senderId: string, body: 
 export async function postSystemMessage(db: Db, poolId: string, actorId: string, body: string) {
   await db.message.create({ data: { poolId, senderId: actorId, body, kind: "SYSTEM" } });
 }
+
+// ─────────────────────────── Messages tab (inbox) ───────────────────────────
+
+/** Rides whose chat still matters: upcoming ones, and ones finished in the last week (paying back). */
+const INBOX_DAYS = 7;
+
+/** The rider had the chat open: everything up to now counts as read. */
+export async function markChatRead(poolId: string, userId: string) {
+  await prisma.poolMember.updateMany({ where: { poolId, userId, status: "APPROVED" }, data: { chatReadAt: new Date() } });
+}
+
+/** My ride chats, newest activity first, with the last message and how many I haven't read. */
+export async function inboxFor(userId: string) {
+  const since = new Date(Date.now() - INBOX_DAYS * 24 * 3600_000);
+  const memberships = await prisma.poolMember.findMany({
+    where: {
+      userId,
+      status: "APPROVED",
+      pool: { OR: [{ status: { in: ["OPEN", "FULL", "BOOKED"] } }, { status: "COMPLETED", completedAt: { gte: since } }] },
+    },
+    select: {
+      chatReadAt: true,
+      joinedAt: true,
+      pool: {
+        select: {
+          id: true,
+          status: true,
+          direction: true,
+          placeName: true,
+          windowStart: true,
+          pickupTime: true,
+          hotspot: { select: { category: true } },
+          members: { where: { status: "APPROVED" }, select: { userId: true, user: { select: { firstName: true, image: true } } } },
+        },
+      },
+    },
+    take: 50,
+  });
+
+  const rows = await Promise.all(
+    memberships.map(async (m) => {
+      const readSince = m.chatReadAt ?? m.joinedAt;
+      const [last, unread] = await Promise.all([
+        prisma.message.findFirst({ where: { poolId: m.pool.id }, orderBy: { createdAt: "desc" }, select: messageSelect }),
+        prisma.message.count({ where: { poolId: m.pool.id, kind: "USER", senderId: { not: userId }, createdAt: { gt: readSince } } }),
+      ]);
+      return { pool: m.pool, last: last ? toChatMessage(last) : null, unread, activity: (last?.createdAt ?? m.joinedAt).getTime() };
+    }),
+  );
+  return rows.sort((a, b) => b.activity - a.activity);
+}
+
+/** Unread messages across all my ride chats (the red number on the Messages tab). */
+export async function unreadChatCount(userId: string): Promise<number> {
+  return (await inboxFor(userId)).reduce((sum, r) => sum + r.unread, 0);
+}

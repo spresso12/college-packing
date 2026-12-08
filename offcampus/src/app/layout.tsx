@@ -6,6 +6,7 @@ import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { AutoUpdate } from "@/components/AutoUpdate";
 import { BottomNav } from "@/components/BottomNav";
+import { unreadChatCount } from "@/lib/chat";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
 import { kickScheduledJobs } from "@/lib/jobs";
 import { DEFAULT_BRAND, brandColorOf } from "@/lib/brand";
@@ -56,7 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href="/guidelines">Guidelines</Link>
           </p>
         </footer>
-        {showNav && <BottomNav />}
+        {showNav && <BottomNav unread={await unreadChatCount(user!.id)} />}
         <RegisterServiceWorker />
         <AutoUpdate />
       </body>
