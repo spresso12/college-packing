@@ -24,4 +24,9 @@ This list is updated after each milestone. None of it is legal advice. Items mar
 - [ ] **Airport terminals:** confirm the terminal list for each airport (SFO, SJC) is current. Edit in `prisma/schools.ts` and re-seed.
 - [ ] **Two people requesting the same unpooled trip at the same moment** could create two pools around it. Rare at MVP scale; fix with a unique constraint or a database lock before heavy use.
 - [ ] **Private fields and React dev mode:** in `npm run dev`, React embeds server component props in the page for debugging, so private trip fields appear in the page source during development. Production builds don't do this (checked for Milestone 3). Never pass private fields (`placeAddress`, `flightNumber`, `campusSpot*`) to a `"use client"` component.
+- [ ] **Deep links on real phones:** test the Uber, Lyft, Venmo and Cash App links on iPhone and Android, with the apps installed and without. The formats can change without notice; the code is in `src/lib/payments.ts`. Uber/Lyft may ask for a registered client ID for attribution.
+- [ ] **Split Fare availability:** Uber's Split Fare isn't offered for every ride type or region and can change. If riders book Lyft or Split Fare isn't available, use "pay me back".
+- [ ] **⚖️ Money disputes.** The app only records what riders say ("I paid", "Didn't pay"). Decide how admins handle disputes, and say in the Terms that OffCampus isn't responsible for payments between students.
+- [ ] **Phone numbers and payment handles** are stored (phone on the user, handles on the pool). Mention them in the privacy policy, and delete pool payment handles some time after the ride.
+- [ ] **Chat** polls every 4 seconds. Fine for an MVP; switch to a realtime service (e.g. Pusher, Ably, Supabase Realtime) if the database load gets high.
 - [ ] Back up the production database (Neon/Supabase have point-in-time restore on paid plans).

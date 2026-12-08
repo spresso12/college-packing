@@ -1,0 +1,45 @@
+// GET  /api/pools/<id>/messages?after=<ISO time>  ->  { messages: [...] }
+// POST /api/pools/<id>/messages  { "body": "hi!" } ->  { message: {...} }
+//
+// The chat box polls GET every few seconds for new messages. Simple, and it
+// works on Vercel without a websocket server. Only approved pool members get in.
+import { NextResponse } from "next/server";
+import { getCurrentUser, isProfileComplete } from "@/lib/session";
+import { isPoolMember, listMessages, sendMessage } from "@/lib/chat";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+async function memberOrError(poolId: string) {
+  const user = await getCurrentUser();
+  if (!user || !isProfileComplete(user)) return { error: NextResponse.json({ error: "Sign in first." }, { status: 401 }) };
+  if (user.status === "SUSPENDED" || user.status === "BANNED") {
+    return { error: NextResponse.json({ error: "Your account can't use chat." }, { status: 403 }) };
+  }
+  if (!(await isPoolMember(poolId, user.id, user.schoolId))) {
+    return { error: NextResponse.json({ error: "Only riders in this pool can see the chat." }, { status: 403 }) };
+  }
+  return { user };
+}
+
+export async function GET(request: Request, { params }: Ctx) {
+  const { id } = await params;
+  const check = await memberOrError(id);
+  if (check.error) return check.error;
+
+  const afterParam = new URL(request.url).searchParams.get("after");
+  const after = afterParam ? new Date(afterParam) : undefined;
+  if (after && Number.isNaN(after.getTime())) return NextResponse.json({ error: "Bad time." }, { status: 400 });
+
+  return NextResponse.json({ messages: await listMessages(id, after) });
+}
+
+export async function POST(request: Request, { params }: Ctx) {
+  const { id } = await params;
+  const check = await memberOrError(id);
+  if (check.error) return check.error;
+
+  const body = (await request.json().catch(() => ({}))) as { body?: unknown };
+  const result = await sendMessage(id, check.user.id, typeof body.body === "string" ? body.body : "");
+  if ("error" in result) return NextResponse.json(result, { status: 400 });
+  return NextResponse.json({ message: result });
+}

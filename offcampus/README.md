@@ -75,6 +75,7 @@ running `npm run dev`. Copy it into your browser.
 | 1. Auth + schools | `/signin`, `/profile`, `/admin/hotspots`, `/terms`, `/privacy`, `/guidelines` |
 | 2. Trips + ride board | `/board` (filters, break mode), `/trips/new` (hotspots + place search), `/trips`, `/trips/[id]`, `/admin` |
 | 3. Matching + pools | Suggested matches on `/trips/[id]`, "Open pools" + "Fits your trip" on `/board`, `/pools/[id]` (request, approve, leave, pickup plan), "My pools" on `/trips` |
+| 4. Chat + deep links | On `/pools/[id]`: group chat, booker, confirm your share, Uber/Lyft "Book it" links, Uber Split Fare or Venmo/Cash App/Zelle payback, paid / didn't-pay tracking |
 
 Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ UTC), `geo.ts`
 (distances), `vehicle.ts` (who and what fits in one car), `trip-rules.ts` (valid departure windows),
@@ -84,20 +85,29 @@ Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ U
 **Privacy:** the airport terminal is public. The campus pickup/drop-off spot and the pool's pickup plan
 are only shown to the trip owner and approved members of the same pool.
 
-## Coming in Milestone 4: "Book it" + Split Fare
-OffCampus never handles money. One rider (the booker) books the Uber and uses Uber's own
-**Split Fare**, which charges everyone's card equally. Uber has no public API for this, so
-OffCampus can't start the split or see who accepted it. Instead it makes skipping out hard:
-1. **Commit before booking.** Each rider taps "I'll accept the split ($X–$Y)". "Book it" unlocks
-   only when every rider has committed.
-2. **Book with a deep link.** The booker opens Uber with the pickup and destination filled in,
-   then sends Split Fare invites. Riders share their phone number with this pool only (opt-in),
-   so the booker can find them in Uber.
-3. **Confirm the split.** Each rider taps "I accepted in Uber". The booker sees who hasn't.
-4. **Consequences.** If someone never accepts, the booker can flag it after the ride. That lowers
-   the rider's reliability score (Milestone 5) and shows up for admins.
+## Booking and paying (Milestone 4)
+OffCampus never handles money. On the pool page, members see a **Booking & paying** section:
+1. **Who books.** The organizer books by default and can hand it to another rider.
+2. **How we split.** The booker picks one:
+   - **Uber Split Fare** (default). The booker adds everyone in Uber and Uber charges each rider's
+     card. Riders type their phone number and tick "share with the booker" (this pool only; other
+     riders never see it). Uber has no public API for Split Fare, so the booker adds people by hand.
+   - **Pay me back.** The booker pays and riders pay them back. The booker adds a Venmo username,
+     Cash App $cashtag and/or Zelle email or phone. Only the pool sees these.
+3. **Everyone confirms their share** before booking. If riders join or leave, or the split method
+   changes, everyone confirms again.
+4. **Book it** unlocks for the booker once everyone has confirmed. It opens Uber (or Lyft) with
+   pickup and drop-off filled in. Then the booker taps "I booked it" and enters the fare.
+5. **Paying.** Riders tap "I accepted the Split Fare" or "I paid my share" (Venmo and Cash App
+   buttons open with the exact amount). The booker taps "Got it", or "Didn't pay" once the ride has
+   started. "Didn't pay" lowers the rider's reliability score by 15. It comes back if the booker
+   later taps "Got it".
 
+The **group chat** (members only) checks for new messages every 4 seconds and posts automatic
+notes like "Priya joined the pool". The logic is in `src/lib/payments.ts` (fare split, phone and
+handle checks, deep links) and `src/lib/chat.ts`.
 
+## Useful commands
 | Command | What it does |
 |---|---|
 | `npm run dev` | Run the app locally with live reload |

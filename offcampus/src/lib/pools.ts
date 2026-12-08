@@ -86,7 +86,8 @@ export async function findPoolForTrip(tripId: string, db: Db = prisma) {
  *   - shared window = overlap of approved members' windows
  *   - status FULL when no seats are left, otherwise OPEN
  *   - trips are POOLED while 2+ people are approved, otherwise back to OPEN
- *   - the organizer moves to the next member if they left
+ *   - the organizer moves to the next member if they left (same for the booker)
+ *   - before booking, everyone re-confirms their share
  *   - a pool with nobody left is cancelled (pending requests declined)
  */
 export async function syncPool(db: Db, poolId: string) {
@@ -103,13 +104,21 @@ export async function syncPool(db: Db, poolId: string) {
   const window = intersectWindows(trips.map(windowOf)) ?? windowOf(trips[0]);
   const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng });
   const organizerStillIn = approved.some((m) => m.userId === pool.creatorId);
+  const creatorId = organizerStillIn ? pool.creatorId : approved[0].userId;
+  // If the booker left, the organizer books instead. Their payment handles
+  // belonged to the old booker, so they're cleared.
+  const bookerStillIn = approved.some((m) => m.userId === pool.bookerId);
+  const bookerChange = bookerStillIn
+    ? {}
+    : { bookerId: creatorId, payVenmo: null, payCashtag: null, payZelle: null, splitMethod: "UBER_SPLIT_FARE" as const };
 
   await db.pool.update({
     where: { id: poolId },
     data: {
       windowStart: window.start,
       windowEnd: window.end,
-      creatorId: organizerStillIn ? pool.creatorId : approved[0].userId,
+      creatorId,
+      ...bookerChange,
       estFareLowCents: fare.lowCents,
       estFareHighCents: fare.highCents,
       // If the shared window moved, a pickup time outside it no longer works.
@@ -118,6 +127,12 @@ export async function syncPool(db: Db, poolId: string) {
       status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips) === 0 ? "FULL" : "OPEN",
     },
   });
+
+  // Before booking, a change in riders changes everyone's share, so everyone
+  // confirms their share again.
+  if (pool.status !== "BOOKED") {
+    await db.poolMember.updateMany({ where: { poolId, status: "APPROVED" }, data: { shareConfirmedAt: null } });
+  }
 
   await db.trip.updateMany({
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },

@@ -44,13 +44,13 @@ model School {
   hotspots    Hotspot[]
   campusSpots CampusSpot[]
   users       User[]
-  trips    Trip[]
-  pools    Pool[]
-  reports  Report[]
-  waitlist WaitlistRequest[]
-  clusters DestinationCluster[]
-  invites  Invite[]
-  events   AnalyticsEvent[]
+  trips       Trip[]
+  pools       Pool[]
+  reports     Report[]
+  waitlist    WaitlistRequest[]
+  clusters    DestinationCluster[]
+  invites     Invite[]
+  events      AnalyticsEvent[]
 }
 
 // A hotspot is a popular destination shown as a one-tap shortcut.
@@ -375,6 +375,16 @@ model Pool {
   // Secret token for the "share my trip status" link sent to friends.
   shareToken String @unique @default(cuid())
 
+  // How riders pay the booker back (chosen by the booker before booking).
+  // OffCampus never touches the money: Uber's Split Fare charges each rider's
+  // card directly, or riders pay the booker with Venmo / Cash App / Zelle.
+  splitMethod     SplitMethod @default(UBER_SPLIT_FARE)
+  actualFareCents Int? // the real fare, typed in by the booker after booking
+  // The booker's payment handles, shown to this pool's members only.
+  payVenmo        String?
+  payCashtag      String?
+  payZelle        String? // email or phone the booker uses for Zelle
+
   status      PoolStatus @default(OPEN)
   bookedAt    DateTime?
   completedAt DateTime?
@@ -391,6 +401,11 @@ model Pool {
   @@index([schoolId, status, windowStart])
 }
 
+enum SplitMethod {
+  UBER_SPLIT_FARE // booker adds everyone to Uber's Split Fare
+  PAY_BOOKER // booker pays, riders pay them back (Venmo / Cash App / Zelle)
+}
+
 enum PoolStatus {
   OPEN // accepting join requests
   FULL // car is full
@@ -400,13 +415,13 @@ enum PoolStatus {
 }
 
 model PoolMember {
-  id     String @id @default(cuid())
+  id     String  @id @default(cuid())
   poolId String
-  pool   Pool   @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  pool   Pool    @relation(fields: [poolId], references: [id], onDelete: Cascade)
   userId String
-  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   tripId String?
-  trip   Trip?  @relation(fields: [tripId], references: [id])
+  trip   Trip?   @relation(fields: [tripId], references: [id])
 
   status      PoolMemberStatus @default(REQUESTED)
   requestNote String?
@@ -415,6 +430,11 @@ model PoolMember {
   shareConfirmedAt DateTime?
   // Per-pool opt-in to share phone number with this pool only.
   sharePhone       Boolean   @default(false)
+
+  // Paying your share (after booking):
+  paidAt             DateTime? // the rider says they accepted the Split Fare / paid the booker
+  paymentConfirmedAt DateTime? // the booker confirms they got it
+  paymentFlaggedAt   DateTime? // the booker says this rider never paid
 
   // Safe-ride check-ins.
   pickupConfirmedAt DateTime?
@@ -436,14 +456,21 @@ enum PoolMemberStatus {
   WITHDRAWN // request pulled back (by the student, or because they joined another pool)
 }
 
+enum MessageKind {
+  USER
+  SYSTEM
+}
+
 model Message {
-  id        String   @id @default(cuid())
+  id        String      @id @default(cuid())
   poolId    String
-  pool      Pool     @relation(fields: [poolId], references: [id], onDelete: Cascade)
+  pool      Pool        @relation(fields: [poolId], references: [id], onDelete: Cascade)
   senderId  String
-  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
   body      String
-  createdAt DateTime @default(now())
+  // SYSTEM messages are automatic ("Priya joined"). senderId is who caused it.
+  kind      MessageKind @default(USER)
+  createdAt DateTime    @default(now())
 
   reports Report[]
 
@@ -522,6 +549,7 @@ enum ReliabilityEventType {
   ON_TIME_CANCEL // free cancel (3+ hours before) — delta 0, logged for stats
   LATE_CANCEL
   NO_SHOW
+  UNPAID_SHARE // the booker flagged that this rider never paid their share
 }
 
 // Post-trip "would ride again?" rating.
@@ -543,21 +571,21 @@ model Rating {
 
 // "Tell me when someone posts a ride to SFO on Dec 12."
 model WaitlistRequest {
-  id        String        @id @default(cuid())
-  userId    String
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  schoolId  String
-  school    School        @relation(fields: [schoolId], references: [id])
-  direction TripDirection
-  hotspotId String?
-  hotspot   Hotspot?      @relation(fields: [hotspotId], references: [id])
-  placeName String
-  placeLat  Float
-  placeLng  Float
-  date      DateTime // the day they want to travel (midnight, school timezone)
-  isActive  Boolean       @default(true)
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schoolId   String
+  school     School        @relation(fields: [schoolId], references: [id])
+  direction  TripDirection
+  hotspotId  String?
+  hotspot    Hotspot?      @relation(fields: [hotspotId], references: [id])
+  placeName  String
+  placeLat   Float
+  placeLng   Float
+  date       DateTime // the day they want to travel (midnight, school timezone)
+  isActive   Boolean       @default(true)
   notifiedAt DateTime?
-  createdAt DateTime      @default(now())
+  createdAt  DateTime      @default(now())
 
   @@index([schoolId, isActive, date])
 }

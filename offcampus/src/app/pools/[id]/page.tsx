@@ -14,9 +14,12 @@ import { Avatar } from "@/components/Avatar";
 import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
 import { leavePool, respondToRequest, setPickup } from "../actions";
+import { listMessages, MAX_MESSAGE_LENGTH } from "@/lib/chat";
+import { MoneyPanel } from "./MoneyPanel";
+import { PoolChat } from "./PoolChat";
 import { POOL_ERRORS } from "../errors";
 
-type Search = { error?: string; requested?: string; approved?: string; pickup?: string };
+type Search = { error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
 export default async function PoolPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const user = await requireProfile();
@@ -70,6 +73,18 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     (pool.pickupSpot === pool.placeName ? "place" : pool.pickupSpot ? "other" : "");
   const organizerName = pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "The organizer";
 
+  // Members only: chat history, and (for the booker) the phone numbers riders
+  // chose to share for Uber Split Fare.
+  const messages = isMember ? await listMessages(pool.id) : [];
+  const phones = new Map<string, string>();
+  if (isMember && pool.bookerId === user.id) {
+    const sharing = await prisma.user.findMany({
+      where: { memberships: { some: { poolId: pool.id, status: "APPROVED", sharePhone: true } }, phone: { not: null } },
+      select: { id: true, phone: true },
+    });
+    for (const u of sharing) phones.set(u.id, u.phone!);
+  }
+
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
     ? compatibleTrips(await myOpenTrips(user.id), trips)
@@ -87,6 +102,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
       {search.pickup && isMember && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Pickup plan saved. Everyone in the pool can see it.</div>
+      )}
+      {search.booked && isMember && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Marked as booked. The pool has been told in the chat.</div>
       )}
       {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Approved and added to the pool.</div>}
 
@@ -295,13 +313,34 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 </form>
               </details>
             )}
-            <p className="text-xs text-slate-400">Group chat and &ldquo;Book it&rdquo; arrive in Milestone 4.</p>
           </section>
+
+          <MoneyPanel
+            pool={pool}
+            meId={user.id}
+            myPhone={user.phone}
+            phones={phones}
+            campus={{ ...campus, label: user.school.campusLabel }}
+          />
+
+          <PoolChat
+            poolId={pool.id}
+            meId={user.id}
+            initialMessages={messages}
+            timeZone={tz}
+            canSend={isLive}
+            maxLength={MAX_MESSAGE_LENGTH}
+          />
           <details className="card">
             <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
               <p className="text-sm text-slate-600">
+                {pool.status === "BOOKED" && (
+                  <strong className="block text-red-700">
+                    The ride is already booked. Tell the pool in the chat first: the booker may still be charged for your seat.
+                  </strong>
+                )}
                 Your trip goes back on the ride board.{" "}
                 {members.length > 1 ? "The others stay in the pool." : "The pool will close."}
               </p>

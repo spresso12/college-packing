@@ -34,7 +34,9 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
         <p className="font-semibold">
           {icon} {from} → {to}
         </p>
-        <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">Pool</span>
+        <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">
+          {pool.status === "BOOKED" ? "Booked ✓" : "Pool"}
+        </span>
       </div>
       <p className="text-sm text-slate-700">
         {showDay && `${formatDayLabel(pool.windowStart, timeZone)} · `}

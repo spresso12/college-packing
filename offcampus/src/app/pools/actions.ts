@@ -12,6 +12,8 @@ import { blockedUserIds } from "@/lib/trips";
 import { canJoin, findPoolForTrip, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup } from "@/lib/matching";
 import { pickupTimeInWindow } from "@/lib/pickup";
+import { postSystemMessage } from "@/lib/chat";
+import { formatTime } from "@/lib/time";
 
 // Anti-spam: how many join requests one student can have waiting at once.
 const MAX_PENDING_REQUESTS = 5;
@@ -138,6 +140,8 @@ export async function respondToRequest(formData: FormData) {
     // Their trip leaves any other pool or pending request.
     await removeTripFromPools(tx, trip.id, pool.id);
     await syncPool(tx, pool.id);
+    const name = pool.members.find((m) => m.id === member.id)?.user.firstName ?? "Someone";
+    await postSystemMessage(tx, pool.id, member.userId, `${name} joined the pool`);
   });
 
   redirect(`${poolPath}?approved=1`);
@@ -157,6 +161,7 @@ export async function leavePool(formData: FormData) {
       return;
     }
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
+    await postSystemMessage(tx, poolId, user.id, `${user.firstName ?? "Someone"} left the pool`);
     // My trip goes back on the board so I can find another ride.
     if (member.tripId) {
       await tx.trip.updateMany({
@@ -221,9 +226,13 @@ export async function setPickup(formData: FormData) {
     if (!pickupTime) fail(poolPath, "pickup_time");
   }
 
-  await prisma.pool.update({
-    where: { id: pool.id },
-    data: { ...pickup, pickupTime, pickupNote: note || null },
+  await prisma.$transaction(async (tx) => {
+    await tx.pool.update({
+      where: { id: pool.id },
+      data: { ...pickup, pickupTime, pickupNote: note || null },
+    });
+    const when = pickupTime ? ` at ${formatTime(pickupTime, user.school.timezone)}` : "";
+    await postSystemMessage(tx, pool.id, user.id, `${user.firstName ?? "The organizer"} set the pickup: ${pickup.pickupSpot}${when}`);
   });
   redirect(`${poolPath}?pickup=1`);
 }
