@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow, localTimeString } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, poolInclude, ridersIn } from "@/lib/pools";
+import { approvedMembers, approvedTrips, LEAVE_REASONS, poolInclude, ridersIn } from "@/lib/pools";
 import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { checkGroup } from "@/lib/matching";
 import { seatsLeft } from "@/lib/vehicle";
@@ -53,6 +53,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const isRequested = me?.status === "REQUESTED";
   const isLive = pool.status === "OPEN" || pool.status === "FULL" || pool.status === "BOOKED";
   const isDone = pool.status === "COMPLETED";
+  // A ride back to campus from an airport (flight delays matter here).
+  const isAirportBack = pool.direction === "TO_CAMPUS" && pool.hotspot?.category === "AIRPORT";
   const started = pool.windowStart <= new Date();
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
@@ -314,6 +316,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               </p>
             </div>
           )}
+          {/* Coming back from an airport: flights get delayed. Say what to do. */}
+          {isLive && isAirportBack && (
+            <div className="card space-y-1 text-sm">
+              <p className="font-semibold text-stone-900">Flight delayed?</p>
+              <p className="text-stone-700">
+                Tell your group in the chat right away. If they can&apos;t wait, leave this ride below and pick &ldquo;My flight is
+                delayed&rdquo;. It&apos;s free, and your trip stays posted, so you can change the time and match with someone on a later
+                flight. You only lose points if you don&apos;t show up without telling anyone.
+              </p>
+            </div>
+          )}
           {/* ── Meeting spot: members only. Riders meet here in person, then one of them calls the car. ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
@@ -414,16 +427,24 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <Ico as={ChevronRight} className="text-stone-500" />
           </Link>
           {isLive && <details className="card">
-            <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this ride</summary>
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
+              <label className="label" htmlFor="reason">Why are you leaving?</label>
+              <select id="reason" name="reason" defaultValue={isAirportBack ? "flight_delayed" : "time_changed"} className="input">
+                {Object.entries(LEAVE_REASONS).map(([value, r]) => (
+                  <option key={value} value={value}>{r.label}</option>
+                ))}
+              </select>
+              <p className="text-sm text-stone-600">Your group sees this in the chat.</p>
+              {/* Leaving is never penalized: the app can't tell whose fault a delay is. */}
+              <p className="text-sm text-emerald-700">
+                Leaving is free: you don&apos;t lose any reliability points. Your trip stays posted, so you can change the time and find a new ride.
+              </p>
               {leaveCost === "LATE_CANCEL" && (
-                <p className="rounded-xl bg-red-50 p-2 text-sm text-red-800">
-                  <strong>Less than 3 hours to go.</strong> The others may not find another ride in time, so tell them in the chat.
+                <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
+                  Less than 3 hours to go, so the others are counting on you. Leave as soon as you know.
                 </p>
-              )}
-              {leaveCost === "ON_TIME_CANCEL" && (
-                <p className="text-sm text-emerald-700">Free to leave.</p>
               )}
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>
             </form>

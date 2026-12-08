@@ -11,7 +11,7 @@ import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { approvedTrips, canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
+import { approvedTrips, canJoin, findPoolForTrip, LEAVE_REASONS, leaveReason, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
@@ -283,6 +283,9 @@ export async function respondToRequest(formData: FormData) {
 export async function leavePool(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
+  // Why they're leaving (their group sees it). Never changes their score.
+  const reason = LEAVE_REASONS[leaveReason(formData.get("reason"))];
+  const name = user.firstName ?? "Someone";
 
   const member = await prisma.poolMember.findUnique({ where: { poolId_userId: { poolId, userId: user.id } }, include: { trip: true } });
   if (!member || (member.status !== "APPROVED" && member.status !== "REQUESTED")) redirect(`/pools/${poolId}`);
@@ -298,10 +301,11 @@ export async function leavePool(formData: FormData) {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
     }
-    // Free 3+ hours before departure; a late cancel lowers reliability.
+    // Logged for moderators (late = under 3 hours to go), but leaving never
+    // lowers reliability: delays and changed plans happen.
     late = (await recordLeaving(tx, poolId, user.id)) === "LATE_CANCEL";
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
-    await postSystemMessage(tx, poolId, user.id, `${user.firstName ?? "Someone"} left the pool`);
+    await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
     if (member.tripId && !unlisted) {
       await tx.trip.updateMany({
@@ -321,8 +325,10 @@ export async function leavePool(formData: FormData) {
       queueNotifications(
         forMembers(pool.members.map((m) => m.userId), user.id, {
           type: "POOL_UPDATED",
-          title: `${user.firstName ?? "A rider"} left your ride to ${pool.placeName}`,
-          body: "Seats and the cost per person have updated. Check the pool.",
+          title: `${name} left your ride to ${pool.placeName}`,
+          body: `${name} left because ${reason.says}. ${
+            pool.members.length >= 2 ? "You can still meet and go together, or wait for someone new to join." : "Your ride is open again, so someone new can join."
+          }`,
           url: `/pools/${poolId}`,
         }),
       );

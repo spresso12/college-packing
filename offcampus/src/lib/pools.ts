@@ -258,3 +258,20 @@ export function canJoin(pool: PoolWithMembers, trip: MatchableTrip, now: Date = 
   }
   return checkGroup([...approvedTrips(pool), trip], pool.carSize);
 }
+
+/**
+ * Why someone leaves a ride. Their group sees it in the chat and the email.
+ * Leaving NEVER costs reliability points, whatever the reason: the app can't
+ * tell whose fault a delay is. Only not showing up without leaving can be
+ * reported (a no-show).
+ */
+export const LEAVE_REASONS = {
+  flight_delayed: { label: "My flight is delayed", says: "their flight is delayed" },
+  time_changed: { label: "I can't leave at this time any more", says: "they can't leave at this time any more" },
+  plans_changed: { label: "My plans changed", says: "their plans changed" },
+  other: { label: "Something else came up", says: "something came up" },
+} as const;
+export type LeaveReason = keyof typeof LEAVE_REASONS;
+export function leaveReason(value: unknown): LeaveReason {
+  return typeof value === "string" && value in LEAVE_REASONS ? (value as LeaveReason) : "other";
+}

@@ -16,7 +16,7 @@ export default function GuidelinesPage() {
       <h2>Be reliable</h2>
       <ul>
         <li>Only post trips you&apos;re actually planning.</li>
-        <li>Cancel as early as you can, so the others can find another ride.</li>
+        <li>Cancel as early as you can, so the others can find another ride. Leaving a ride never costs points, whatever the reason (a delayed flight, changed plans): just leave it in the app and pick why, so your group knows. Only not showing up without telling anyone counts as a no-show.</li>
         <li>Show up at the meeting spot and tap &ldquo;I&apos;m at the meeting spot&rdquo;. OffCampus doesn&apos;t call a car for you: once everyone is there, one of you calls an Uber or Lyft. Don&apos;t call it before you&apos;ve all met up. Be on time: riders can report you as late (−20 reliability) or as a no-show (−50). Moderators can undo reports that turn out to be wrong.</li>
         <li>Pay your share. OffCampus doesn&apos;t handle money: you pay each other back with Uber Split Fare, Venmo, Cash App or Zelle (you only match with people you can pay). If a rider reports that you didn&apos;t pay, you lose 100 points.</li>
         <li>Everyone starts at 100/100 (shown as &ldquo;New rider&rdquo; until your first ride). Only riders you rode with can lower it, and only by reporting a problem. Rude or unsafe behavior goes to moderators, who can suspend the account. Two no-shows or unpaid shares in 90 days sends your account to a moderator.</li>

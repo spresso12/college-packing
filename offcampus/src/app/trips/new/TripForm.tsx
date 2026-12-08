@@ -348,7 +348,13 @@ export function TripForm({
               : `When do you want to head back to ${campusLabel}?`}
         </legend>
         {direction === "TO_CAMPUS" && isAirport && (
-          <p className="hint -mt-1">The day you land, and the time range you&apos;ll be off the plane with your bags.</p>
+          <>
+            <p className="hint -mt-1">The day you land, and the time range you&apos;ll be off the plane with your bags.</p>
+            <p className="hint">
+              Flight delayed? Tell your group in the chat, then change your time or leave the ride. That&apos;s free. You only
+              lose points if you don&apos;t show up without telling anyone.
+            </p>
+          </>
         )}
         <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label={direction === "TO_CAMPUS" && isAirport ? "Day you land" : "Date"} />
         <div className="grid grid-cols-2 gap-3">

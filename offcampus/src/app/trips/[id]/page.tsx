@@ -83,9 +83,9 @@ export default async function TripPage({
     <div className="space-y-4 pt-4">
       {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
       {left && (
-        <div className={`rounded-2xl p-3 text-sm ${left === "late" ? "bg-amber-50 text-amber-900" : "bg-stone-100"}`}>
-          You left the pool. Your trip is back in Rides.
-          {left === "late" && " It was less than 3 hours before the ride, so let the others know in the chat."}
+        <div className="rounded-2xl bg-stone-100 p-3 text-sm">
+          You left the ride. No reliability points lost. Your trip is still posted: if your time changed,{" "}
+          <Link href={`/trips/${trip.id}/edit`} className="font-semibold text-brand-600 underline">change it</Link> and we&apos;ll look for a new match.
         </div>
       )}
       {withdrawn && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Request withdrawn.</div>}
