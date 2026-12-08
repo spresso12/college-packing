@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { haversineKm } from "./geo";
-import { distanceLabel, isClose, isOnCampus, isValidLocation, milesText, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation, waitText } from "./nearby";
+import { countdown, distanceLabel, isClose, isOnCampus, isValidLocation, milesText, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation, waitText } from "./nearby";
 
 const campus = { lat: 37.4275, lng: -122.1697 };
 const sfo = { lat: 37.6213, lng: -122.379, name: "San Francisco International Airport" };
@@ -90,5 +90,20 @@ describe("near me (live)", () => {
     expect(isValidLocation({ lat: 91, lng: 0 })).toBe(false);
     expect(isValidLocation({ lat: "37", lng: -122 })).toBe(false);
     expect(isValidLocation({ lat: 37.6, lng: -122.4 })).toBe(true);
+  });
+});
+
+describe("countdown", () => {
+  it("shows minutes and seconds", () => {
+    expect(countdown(29 * 60_000 + 41_000)).toBe("29:41");
+    expect(countdown(5_000)).toBe("0:05");
+    expect(countdown(59_999)).toBe("0:59");
+  });
+  it("adds hours past an hour", () => {
+    expect(countdown(65 * 60_000 + 9_000)).toBe("1:05:09");
+    expect(countdown(90 * 60_000)).toBe("1:30:00");
+  });
+  it("stops at zero", () => {
+    expect(countdown(-3000)).toBe("0:00");
   });
 });

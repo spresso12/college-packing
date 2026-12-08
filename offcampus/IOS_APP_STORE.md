@@ -8,7 +8,7 @@
 | iPhone project in `ios/`, icon, privacy manifest, location texts | Done |
 | Review sign-in (`APP_REVIEW_EMAIL`, `APP_REVIEW_CODE` in Vercel) | Done |
 | Xcode installed | Done. **Accept its license** (Part 2, step 3) |
-| A real support email on the site (`SUPPORT_EMAIL` in Vercel) | **To do**: Apple needs a way to reach you |
+| Support email: support@offcampusrides.com (forwards to your inbox through Forward Email, set in Vercel DNS) | Done |
 | Try it in the Simulator | Next (Part 3) |
 | Apple Developer Program ($99/year) | **You**: Part 4 |
 | Ride notifications in the app (code done) | **You**: make the push key, Part 5b |

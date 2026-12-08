@@ -115,6 +115,15 @@ export function distanceLabel(km: number): string {
   return `about ${Math.round(miles)} miles away`;
 }
 
+/** A countdown clock: "29:41", or "1:05:09" for over an hour. Never below 0:00. */
+export function countdown(msLeft: number): string {
+  const total = Math.max(0, Math.floor(msLeft / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
 /** "28 min left" (never below 1 while it's still on). */
 export function minutesLeft(expiresAt: Date, now: Date): number {
   return Math.max(1, Math.ceil((expiresAt.getTime() - now.getTime()) / 60_000));

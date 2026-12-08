@@ -1,8 +1,10 @@
 import { LegalPage } from "@/components/LegalPage";
+import { supportEmail } from "@/lib/site";
 
 export const metadata = { title: "Community Guidelines · OffCampus" };
 
 export default function GuidelinesPage() {
+  const email = supportEmail();
   return (
     <LegalPage title="Community Guidelines">
       <p>OffCampus works because students trust each other. Please:</p>
@@ -31,6 +33,11 @@ export default function GuidelinesPage() {
       </ul>
       <h2>Enforcement</h2>
       <p>Moderators review reports. Breaking these rules can lead to a warning, suspension, or a permanent ban.</p>
+      {/* This page is the App Store "Support URL", so it must show how to reach us. */}
+      <h2>Help and contact</h2>
+      <p>
+        Questions, problems or feedback? Email <a href={`mailto:${email}`}>{email}</a>. We usually reply within a day.
+      </p>
     </LegalPage>
   );
 }

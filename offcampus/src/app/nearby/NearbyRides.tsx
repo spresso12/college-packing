@@ -6,7 +6,7 @@
 // list refreshes on its own. Rules and privacy: lib/nearby.ts.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleCheck, LocateFixed, UserPlus } from "lucide-react";
+import { BellRing, CircleCheck, LocateFixed, UserPlus } from "lucide-react";
 import { checkLooking, setRadius, startLooking, stopLooking, type LiveState } from "./actions";
 import { requestToJoin } from "@/app/pools/actions";
 import { getLocation, LocateError, locationAllowed } from "@/lib/locate";
@@ -14,7 +14,7 @@ import { Avatar } from "@/components/Avatar";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
 import { PeopleWithScores } from "@/components/RideBits";
 import { Ico } from "@/components/icons";
-import { milesText, RADIUS_MILES, WAIT_MINUTES, waitText } from "@/lib/nearby";
+import { countdown, milesText, RADIUS_MILES, WAIT_MINUTES, waitText } from "@/lib/nearby";
 
 type Looking = Extract<LiveState, { looking: true }>;
 
@@ -38,7 +38,7 @@ export function NearbyRides({ home }: { home: string }) {
   const [live, setLive] = useState<Looking | null>(null);
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [, tick] = useState(0); // re-render every few seconds for the countdown
+  const [, tick] = useState(0); // re-render every second for the countdown
   const wasLooking = useRef(false);
 
   const apply = useCallback((s: LiveState) => {
@@ -69,7 +69,7 @@ export function NearbyRides({ home }: { home: string }) {
       const here = (await locationAllowed()) ? await getLocation().catch(() => null) : null;
       apply(await checkLooking(here?.lat, here?.lng).catch(() => ({ ok: false as const, error: "Couldn't refresh. Check your connection." })));
     }, REFRESH_MS);
-    const clock = setInterval(() => tick((n) => n + 1), 5_000);
+    const clock = setInterval(() => tick((n) => n + 1), 1_000);
     return () => {
       clearInterval(refresh);
       clearInterval(clock);
@@ -104,7 +104,7 @@ export function NearbyRides({ home }: { home: string }) {
   }
 
   const searching = starting || Boolean(live && !live.rideHref);
-  const left = live ? Math.max(1, Math.ceil((live.expiresAt - Date.now()) / 60_000)) : 0;
+  const left = live ? countdown(live.expiresAt - Date.now()) : "";
 
   return (
     <section className="card space-y-4">
@@ -119,8 +119,12 @@ export function NearbyRides({ home }: { home: string }) {
             <>
               <p className="font-semibold text-stone-900">Looking for students near you…</p>
               <p className="text-stone-600">
-                Near {live.place} · within {milesText(live.radiusMiles)} · <strong className="text-stone-900">{left} min left</strong>
+                Near {live.place} · within {milesText(live.radiusMiles)}
               </p>
+              <p className="mt-2 text-3xl font-bold tabular-nums text-stone-900" aria-label={`${left} left`}>
+                {left}
+              </p>
+              <p className="text-sm text-stone-600">left to wait</p>
             </>
           ) : (
             <p className="font-semibold text-stone-900">Heading back to {home}?</p>
@@ -174,7 +178,7 @@ export function NearbyRides({ home }: { home: string }) {
             <p className="text-center text-stone-700">
               {live.scheduled.length > 0
                 ? "No one else is looking live right now, but there are rides already planned below."
-                : "No one else nearby is looking yet. Keep this open: we check again every few seconds."}
+                : "No one else nearby is looking yet."}
             </p>
           ) : (
             <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
@@ -205,6 +209,15 @@ export function NearbyRides({ home }: { home: string }) {
               ))}
             </ul>
           )}
+
+          {/* You don't have to stare at this page: your spot stays on until the timer ends. */}
+          <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2.5 text-sm text-brand-900">
+            <Ico as={BellRing} className="mt-0.5 shrink-0" />
+            <span>
+              <strong>You can close the app.</strong> We&apos;ll notify you when someone nearby starts looking or
+              wants to ride with you.
+            </span>
+          </p>
 
           {live.scheduled.length > 0 && (
             <div className="space-y-2 pt-2">

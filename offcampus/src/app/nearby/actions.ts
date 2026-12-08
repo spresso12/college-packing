@@ -18,6 +18,7 @@ import { checkGroup, MIN_OVERLAP_MINUTES } from "@/lib/matching";
 import { listHotspots } from "@/lib/hotspots";
 import { haversineKm } from "@/lib/geo";
 import { isRateLimited } from "@/lib/rate-limit";
+import { queueNotifications } from "@/lib/notify";
 import {
   distanceLabel,
   isClose,
@@ -132,7 +133,7 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
   const active = await prisma.trip.count({ where: { userId: user.id, status: { in: [...ACTIVE] }, latestDeparture: { gte: now } } });
   if (active >= 10) return { ok: false, error: "You already have 10 upcoming trips. Cancel one first." };
 
-  await prisma.$transaction(async (tx) => {
+  const look = await prisma.$transaction(async (tx) => {
     const trip = await tx.trip.create({
       data: {
         userId: user.id,
@@ -147,9 +148,50 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
         payApps: user.payApps,
       },
     });
-    await tx.liveLook.create({ data: { userId: user.id, schoolId: user.schoolId, tripId: trip.id, ...spot, radiusKm, expiresAt: until } });
+    return tx.liveLook.create({
+      data: { userId: user.id, schoolId: user.schoolId, tripId: trip.id, ...spot, radiusKm, expiresAt: until },
+      include: { trip: true },
+    });
   });
+  // Students already waiting near you don't have to keep the app open:
+  // they get a notification that you just started looking.
+  queueNotifications(() => tellOthersWaitingNearby(user, look));
   return liveState(user, null);
+}
+
+/**
+ * "Maya is looking nearby": sent to everyone already waiting close enough to
+ * ride with the student who just started (same distance and ride rules as the
+ * list on the page). Each pair hears about each other once.
+ */
+async function tellOthersWaitingNearby(
+  user: User,
+  look: { id: string; lat: number; lng: number; radiusKm: number; trip: Parameters<typeof checkGroup>[0][number] },
+) {
+  const now = new Date();
+  const blocked = await blockedUserIds(user.id);
+  const others = await prisma.liveLook.findMany({
+    where: {
+      schoolId: user.schoolId,
+      expiresAt: { gt: now },
+      userId: { notIn: [user.id, ...blocked] },
+      user: { status: { in: ["ACTIVE", "FLAGGED"] } },
+      trip: { status: "OPEN" },
+    },
+    include: { trip: true },
+    take: 200,
+  });
+  const name = user.firstName ?? "A student";
+  return others
+    .filter((o) => isClose(look, o, look.radiusKm, o.radiusKm) && checkGroup([look.trip, o.trip]).ok)
+    .map((o) => ({
+      userId: o.userId,
+      type: "MATCH_FOUND" as const,
+      title: `${name} is looking nearby`,
+      body: `${name} is ${distanceLabel(haversineKm(look, o))}, heading back to ${user.school.shortName} too. Open Near me to ride together.`,
+      url: "/nearby",
+      dedupeKey: `nearby:${o.id}:${look.id}`,
+    }));
 }
 
 /** Refresh (every few seconds while looking). Sends your newest location if we have it. */

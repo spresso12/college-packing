@@ -48,8 +48,7 @@ rideshare,carpool,airport,college,student,university,split,fare,sfo,campus,ride,
 
 **URLs**
 - Privacy Policy: `https://offcampusrides.com/privacy`
-- Support URL: `https://offcampusrides.com/guidelines`. That page has to show a real contact email,
-  so set `SUPPORT_EMAIL` in Vercel first. Right now the site shows a placeholder address.
+- Support URL: `https://offcampusrides.com/guidelines` (shows support@offcampusrides.com)
 
 **What's new in this version:** First release.
 
