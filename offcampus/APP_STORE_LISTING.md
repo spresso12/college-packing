@@ -53,12 +53,16 @@ rideshare,carpool,airport,college,student,university,split,fare,sfo,campus,ride,
 
 **What's new in this version:** First release.
 
-**Screenshots:** 6.9" iPhone (iPhone 16 Pro Max simulator), 3–5 of them:
-1. Rides (the board)
-2. Near me, while looking
-3. A ride with its meeting spot
-4. Post a trip
-5. Messages
+**Screenshots:** ready in `app-store/screenshots/` at the 6.9" iPhone size
+(1320 × 2868, which App Store Connect also shrinks for smaller iPhones).
+Upload them in this order:
+1. `1-rides.png`: Rides (the board)
+2. `2-ride.png`: a ride with its meeting spot
+3. `3-chat.png`: the ride's group chat
+4. `4-near-me.png`: Near me, while looking
+5. `5-post.png`: Post a trip
+
+They show made-up sample students (Maya, Jordan, Priya, Sam), not real people.
 
 ---
 
