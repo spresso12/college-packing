@@ -238,10 +238,11 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
 
           {/* ── Booker: where riders who pay directly send their share ── */}
           {isBooker && (
-            <details open={needHandles} className={`rounded-xl border p-3 ${needHandles ? "border-brand-300 bg-brand-50/40" : "border-stone-200"}`}>
-              <summary className="cursor-pointer font-semibold text-brand-700">
+            // Always open (not a fold-out), so it's easy to find.
+            <div className={`rounded-xl border p-3 ${needHandles ? "border-brand-300 bg-brand-50/40" : "border-stone-200"}`}>
+              <p className="font-semibold text-stone-900">
                 {needHandles ? "Add your Venmo, Cash App or Zelle" : "Your Venmo, Cash App, Zelle"}
-              </summary>
+              </p>
               <p className="mt-2 text-xs text-stone-600">
                 {!uberSplit
                   ? "Riders pay you back with these. Add at least one."
@@ -260,13 +261,13 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                 <p className="hint">Only riders in this pool see these.</p>
                 <SaveButton className="btn-secondary w-full py-2" />
               </form>
-            </details>
+            </div>
           )}
 
-          {/* ── Booker: how to split ── */}
+          {/* ── Booker: how to split (always open, like the box above) ── */}
           {isBooker && (
-            <details className="rounded-xl border border-stone-200 p-3">
-              <summary className="cursor-pointer font-semibold text-brand-700">Change how we split</summary>
+            <div className="rounded-xl border border-stone-200 p-3">
+              <p className="font-semibold text-stone-900">How we split</p>
               <form action={setSplitMethod} className="mt-3 space-y-2">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <label className="flex items-start gap-2">
@@ -289,7 +290,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                 </label>
                 <SaveButton className="btn-secondary w-full py-2" />
               </form>
-            </details>
+            </div>
           )}
 
           {/* ── Step 2: the booker books ── */}
