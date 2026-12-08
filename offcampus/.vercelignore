@@ -1,0 +1,8 @@
+# Files the Vercel CLI must never upload.
+.env
+.env*.local
+node_modules
+.next
+ios
+mobile
+*.tsbuildinfo
