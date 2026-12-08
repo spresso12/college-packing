@@ -106,6 +106,16 @@ describe("deep links", () => {
     expect(url.searchParams.get("pickup[longitude]")).toBe("-122.1701");
   });
 
+  it("uses the phone's current location as the pickup", () => {
+    const uber = new URL(uberLink("current", sfo));
+    expect(uber.searchParams.get("pickup")).toBe("my_location");
+    expect(uber.searchParams.get("pickup[latitude]")).toBeNull();
+    expect(uber.searchParams.get("dropoff[nickname]")).toBe("SFO");
+    const lyft = new URL(lyftLink("current", sfo));
+    expect(lyft.searchParams.get("pickup[latitude]")).toBeNull();
+    expect(lyft.searchParams.get("destination[longitude]")).toBe("-122.379");
+  });
+
   it("builds payment links with the amount filled in", () => {
     const v = new URL(venmoLink("Maya-Lee", 1667, "OffCampus ride to SFO"));
     expect(v.searchParams.get("recipients")).toBe("Maya-Lee");

@@ -52,12 +52,17 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
       : null;
   const owed = (userId: string) => exact?.get(userId);
 
-  // Where the car starts and ends, for the Uber/Lyft links.
-  const place = { lat: pool.placeLat, lng: pool.placeLng, name: pool.placeName };
+  // Where the car goes, for the Uber/Lyft links. The pickup is the booker's
+  // current location: they book once everyone is at the meeting spot.
+  // Airports: name the drop-off terminal most riders picked, e.g. "SFO, Terminal 2".
+  const terminals = trips.map((t) => t.airportTerminal).filter((t): t is string => Boolean(t));
+  const topTerminal = terminals.sort((a, b) => terminals.filter((t) => t === b).length - terminals.filter((t) => t === a).length)[0];
+  const place = {
+    lat: pool.placeLat,
+    lng: pool.placeLng,
+    name: pool.direction === "FROM_CAMPUS" && topTerminal ? `${pool.placeName}, ${topTerminal}` : pool.placeName,
+  };
   const campusPoint = { lat: campus.lat, lng: campus.lng, name: campus.label };
-  const start = pool.pickupLat != null && pool.pickupLng != null
-    ? { lat: pool.pickupLat, lng: pool.pickupLng, name: pool.pickupSpot ?? "Pickup" }
-    : pool.direction === "FROM_CAMPUS" ? campusPoint : place;
   const end = pool.direction === "FROM_CAMPUS" ? place : campusPoint;
 
   // Who can split in Uber? Split Fare only works if everyone can.
@@ -131,12 +136,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
 
       {!booked ? (
         <>
-          {/* ── Your share (an estimate until the booker enters the real fare) ── */}
           <div className="space-y-2">
-            <p className="font-medium">
-              Your share: about {formatRange(myEstimate)}
-              {me.trip!.partySize > 1 && ` (${me.trip!.partySize} seats)`}
-            </p>
             {/* Split Fare: the booker adds riders by phone number in Uber. */}
             {uberSplit && !isBooker && !me.sharePhone && (
               <form action={sharePhoneWithBooker} className="space-y-2 rounded-xl bg-stone-50 p-3">
@@ -204,15 +204,16 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                     : `Meet first, then book: ${atSpot.length} of ${members.length} at the meeting spot.`}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <a href={uberLink(start, end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
+                  <a href={uberLink("current", end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
                     Open Uber
                   </a>
-                  <a href={lyftLink(start, end)} target="_blank" rel="noreferrer" className={`btn-secondary py-2 ${uberSplit ? "pointer-events-none opacity-40" : ""}`} aria-disabled={uberSplit}>
+                  <a href={lyftLink("current", end)} target="_blank" rel="noreferrer" className={`btn-secondary py-2 ${uberSplit ? "pointer-events-none opacity-40" : ""}`} aria-disabled={uberSplit}>
                     Open Lyft
                   </a>
                 </div>
                 <p className="hint">
-                  Opens with {start.name} → {end.name} filled in.
+                  Opens with your current location → {end.name} filled in.
+                  {pool.pickupSpot && ` Check the pickup pin is at ${pool.pickupSpot}.`}
                   {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " Lots of suitcases: consider UberXL."}
                   {uberSplit && " Split Fare only works in Uber."}
                 </p>

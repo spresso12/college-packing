@@ -81,29 +81,39 @@ export function normalizeZelle(input: string): string | null {
 
 type Point = { lat: number; lng: number; name: string };
 
-/** Opens the Uber app (or m.uber.com) with pickup and drop-off filled in. */
-export function uberLink(pickup: Point, dropoff: Point): string {
-  const q = new URLSearchParams({
-    action: "setPickup",
-    "pickup[latitude]": String(pickup.lat),
-    "pickup[longitude]": String(pickup.lng),
-    "pickup[nickname]": pickup.name,
-    "dropoff[latitude]": String(dropoff.lat),
-    "dropoff[longitude]": String(dropoff.lng),
-    "dropoff[nickname]": dropoff.name,
-  });
+/** "current" = the phone's own location (GPS), filled in by the Uber/Lyft app. */
+type Pickup = Point | "current";
+
+/**
+ * Opens the Uber app (or m.uber.com) with pickup and drop-off filled in.
+ * Pickup "current" uses the booker's current location: they book once
+ * everyone is at the meeting spot, so that's where the car should come.
+ */
+export function uberLink(pickup: Pickup, dropoff: Point): string {
+  const q = new URLSearchParams({ action: "setPickup" });
+  if (pickup === "current") {
+    q.set("pickup", "my_location");
+  } else {
+    q.set("pickup[latitude]", String(pickup.lat));
+    q.set("pickup[longitude]", String(pickup.lng));
+    q.set("pickup[nickname]", pickup.name);
+  }
+  q.set("dropoff[latitude]", String(dropoff.lat));
+  q.set("dropoff[longitude]", String(dropoff.lng));
+  q.set("dropoff[nickname]", dropoff.name);
+  q.set("dropoff[formatted_address]", dropoff.name);
   return `https://m.uber.com/ul/?${q.toString()}`;
 }
 
-/** Opens the Lyft app (or lyft.com) with pickup and destination filled in. */
-export function lyftLink(pickup: Point, dropoff: Point): string {
-  const q = new URLSearchParams({
-    id: "lyft",
-    "pickup[latitude]": String(pickup.lat),
-    "pickup[longitude]": String(pickup.lng),
-    "destination[latitude]": String(dropoff.lat),
-    "destination[longitude]": String(dropoff.lng),
-  });
+/** Opens the Lyft app (or lyft.com) with the destination filled in. Without a pickup, Lyft uses your current location. */
+export function lyftLink(pickup: Pickup, dropoff: Point): string {
+  const q = new URLSearchParams({ id: "lyft" });
+  if (pickup !== "current") {
+    q.set("pickup[latitude]", String(pickup.lat));
+    q.set("pickup[longitude]", String(pickup.lng));
+  }
+  q.set("destination[latitude]", String(dropoff.lat));
+  q.set("destination[longitude]", String(dropoff.lng));
   return `https://lyft.com/ride?${q.toString()}`;
 }
 
