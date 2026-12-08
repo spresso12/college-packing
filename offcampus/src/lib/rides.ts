@@ -103,7 +103,7 @@ export async function trackRecords(userIds: string[]): Promise<Map<string, Track
 
 /** "3 rides · 0 no-shows · 1 unpaid", or "New rider" for someone with no history. */
 export function trackRecordLabel(rec: TrackRecord | undefined): string {
-  if (!rec || (rec.rides === 0 && rec.noShows === 0 && rec.unpaid === 0)) return "🆕 New rider";
+  if (!rec || (rec.rides === 0 && rec.noShows === 0 && rec.unpaid === 0)) return "New rider";
   const parts = [`${rec.rides} ride${rec.rides === 1 ? "" : "s"}`];
   parts.push(rec.noShows ? `${rec.noShows} no-show${rec.noShows === 1 ? "" : "s"}` : "0 no-shows");
   parts.push(rec.unpaid ? `${rec.unpaid} unpaid` : "0 unpaid");

@@ -71,6 +71,13 @@ export default async function TripPage({
       })
     : [];
 
+  // Just posted and someone is already going the same way at the same time?
+  // Ask straight away if they want to ride together (a group first, since it
+  // already has people; otherwise the best-fitting single trip).
+  const offerPool = posted && matches ? matches.pools[0]?.pool : undefined;
+  const offerTrip = posted && matches && !offerPool ? matches.trips[0] : undefined;
+  const otherMatches = matches ? matches.pools.length + matches.trips.length - (offerPool || offerTrip ? 1 : 0) : 0;
+
   // Someone else's trip that isn't in a full pool: can one of my trips join it?
   const joinTrips = pool ? approvedTrips(pool) : [trip];
   const myFitting = !isMine && isActive && !poolHasOthers ? compatibleTrips(await myOpenTrips(user.id), joinTrips) : [];
@@ -90,10 +97,44 @@ export default async function TripPage({
           <Ico as={CircleCheck} className="mr-1" /><strong>Changes saved.</strong>{poolHasOthers ? " Your pool has been told." : ""}
         </div>
       )}
-      {posted && (
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>
+      {posted && !offerPool && !offerTrip && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-800">
+          <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong> We&apos;ll tell you when someone matches.
         </div>
+      )}
+      {(offerPool || offerTrip) && (
+        <section className="card space-y-3 border-brand-300 bg-brand-50/60">
+          <p className="text-emerald-800">
+            <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>
+          </p>
+          <div>
+            <h2 className="text-xl font-bold text-stone-900">Want to ride together?</h2>
+            <p className="text-stone-700">
+              {offerPool
+                ? `${namesOf(approvedMembers(offerPool).map((m) => m.user.firstName))} ${approvedMembers(offerPool).length === 1 ? "is" : "are"} already going the same way at the same time. You could share their car and split the fare.`
+                : `${offerTrip!.trip.user.firstName ?? "Another student"} is already going the same way at the same time. You could share one car and split the fare.`}
+            </p>
+          </div>
+          {offerPool ? (
+            <PoolCard pool={offerPool} timeZone={tz} campus={campus} showDay />
+          ) : (
+            <TripCard trip={offerTrip!.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+          )}
+          <form action={requestToJoin} className="grid grid-cols-2 gap-2">
+            <input type="hidden" name="myTripId" value={trip.id} />
+            {offerPool ? (
+              <input type="hidden" name="poolId" value={offerPool.id} />
+            ) : (
+              <input type="hidden" name="targetTripId" value={offerTrip!.trip.id} />
+            )}
+            <button type="submit" className="btn-primary">Yes, ask to join</button>
+            <Link href={`/trips/${trip.id}`} scroll={false} className="btn-secondary">No thanks</Link>
+          </form>
+          <p className="text-sm text-stone-600">
+            {offerPool ? "They" : offerTrip!.trip.user.firstName ?? "They"} will see your request and can say yes. If you say no thanks, your trip stays posted and others can still find you.
+            {otherMatches > 0 && ` ${otherMatches} more ride${otherMatches === 1 ? "" : "s"} that fit${otherMatches === 1 ? "s" : ""} are below.`}
+          </p>
+        </section>
       )}
 
       <div>
@@ -180,16 +221,16 @@ export default async function TripPage({
       {matches && (
         <section className="space-y-2">
           <h2 className="font-semibold">Suggested matches</h2>
-          {matches.pools.length === 0 && matches.trips.length === 0 ? (
+          {otherMatches === 0 ? (
             <div className="card text-sm text-stone-600">
-              No matches yet. A wider time window helps.
+              {offerPool || offerTrip ? "No other matches right now." : "No matches yet. A wider time window helps."}
             </div>
           ) : (
             <>
-              {matches.pools.map(({ pool: p }) => (
+              {matches.pools.filter(({ pool: p }) => p !== offerPool).map(({ pool: p }) => (
                 <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} note="Fits your trip" />
               ))}
-              {matches.trips.map((m) => {
+              {matches.trips.filter((m) => m !== offerTrip).map((m) => {
                 const share = shareFor([trip, m.trip], campus).perPerson;
                 return (
                   <div key={m.trip.id} className="space-y-2">
@@ -275,4 +316,11 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <span className="text-stone-900">{children}</span>
     </div>
   );
+}
+
+/** "Maya", "Maya and Jordan", "Maya, Jordan and 2 more". */
+function namesOf(names: (string | null)[]) {
+  const n = names.map((x) => x ?? "A student");
+  if (n.length <= 2) return n.join(" and ");
+  return `${n.slice(0, 2).join(", ")} and ${n.length - 2} more`;
 }
