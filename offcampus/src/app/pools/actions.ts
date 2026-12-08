@@ -295,6 +295,12 @@ export async function leavePool(formData: FormData) {
 
   // Was I the organizer? (Then the next rider takes over.)
   const wasOrganizer = (await prisma.pool.findUnique({ where: { id: poolId }, select: { creatorId: true } }))?.creatorId === user.id;
+  // People still waiting on a request to join. They're told too (below), and
+  // if everyone leaves, their requests close, so look them up before that.
+  const waiting =
+    member.status === "APPROVED"
+      ? (await prisma.poolMember.findMany({ where: { poolId, status: "REQUESTED" }, select: { userId: true } })).map((m) => m.userId)
+      : [];
 
   let late = false;
   await prisma.$transaction(async (tx) => {
@@ -325,6 +331,17 @@ export async function leavePool(formData: FormData) {
       where: { id: poolId },
       select: { placeName: true, status: true, creatorId: true, members: { where: { status: "APPROVED" }, select: { userId: true } } },
     });
+    // Everyone left, so the ride is over: tell the people who asked to join.
+    if (pool && pool.status === "CANCELLED") {
+      queueNotifications(
+        forMembers(waiting, user.id, {
+          type: "POOL_UPDATED",
+          title: `The ride to ${pool.placeName} you asked to join isn't happening`,
+          body: "Everyone left it, so your request was closed. Your trip is still posted, so you can find another ride.",
+          url: "/trips",
+        }),
+      );
+    }
     if (pool && pool.status !== "CANCELLED") {
       // I was the organizer: tell whoever took over.
       const newOrganizer =
@@ -349,6 +366,13 @@ export async function leavePool(formData: FormData) {
           body: `${name} left because ${reason.says}. ${
             pool.members.length >= 2 ? "You can still meet and go together, or wait for someone new to join." : "Your ride is open again, so someone new can join."
           }`,
+          url: `/pools/${poolId}`,
+        }),
+        // People waiting on a request: the ride changed, so they know before they're accepted.
+        ...forMembers(waiting, user.id, {
+          type: "POOL_UPDATED",
+          title: `${name} left the ride to ${pool.placeName} you asked to join`,
+          body: `It now has ${pool.members.length} ${pool.members.length === 1 ? "rider" : "riders"}. Your request is still waiting for the organizer.`,
           url: `/pools/${poolId}`,
         }),
       ]);
