@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { GraduationCap, Handshake, Plane } from "lucide-react";
+import { ArrowRight, GraduationCap, Handshake, Plane, Smile } from "lucide-react";
 
 // Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
@@ -33,15 +33,22 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             <br />
             <em className="font-normal text-sandstone-light">Make a connection.</em>
           </h1>
+          {/* Sharing one car instead of driving alone: fewer cars on the road. */}
+          <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
+            <Smile aria-hidden strokeWidth={2} className="size-4" />
+            Environmentally friendly
+          </p>
           <p className="text-base text-white/85">
             Post your trip and get matched with verified students leaving at the same time so you can share an Uber
             or Lyft.
           </p>
           <Link
             href="/signin"
-            className="inline-flex w-full items-center justify-center rounded-xl bg-white px-4 py-3 text-base font-semibold text-brand-700 shadow-sm transition hover:bg-sandstone-light"
+            // Bright gold with an arrow so it clearly reads as "tap here" on the red card.
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 py-3.5 text-base font-bold text-stone-900 shadow-md ring-1 ring-amber-400/60 transition hover:bg-amber-200 active:scale-[0.98]"
           >
             Get started with your school email
+            <ArrowRight aria-hidden strokeWidth={2.25} className="size-5" />
           </Link>
         </div>
       </section>
