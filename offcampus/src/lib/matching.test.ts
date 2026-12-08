@@ -222,3 +222,23 @@ describe("riders who can't pay each other", () => {
     expect(checkGroup([trip({ payApps: ["UBER"] }), trip()]).ok).toBe(true);
   });
 });
+
+describe("airport terminals", () => {
+  it("coming back: different terminals don't match (you meet at your terminal)", () => {
+    const a = trip({ direction: "TO_CAMPUS", airportTerminal: "Terminal 1" });
+    const b = trip({ direction: "TO_CAMPUS", airportTerminal: "Terminal 2" });
+    expect(checkGroup([a, b])).toEqual({ ok: false, reason: "different_terminal" });
+  });
+
+  it("coming back: the same terminal matches", () => {
+    const a = trip({ direction: "TO_CAMPUS", airportTerminal: "Terminal 2" });
+    const b = trip({ direction: "TO_CAMPUS", airportTerminal: "Terminal 2" });
+    expect(checkGroup([a, b]).ok).toBe(true);
+  });
+
+  it("leaving campus: different drop-off terminals can still share a car", () => {
+    const a = trip({ airportTerminal: "Terminal 1" });
+    const b = trip({ airportTerminal: "International" });
+    expect(checkGroup([a, b]).ok).toBe(true);
+  });
+});

@@ -1,6 +1,7 @@
 // "Where are you going?": the form for a new ride, with everything it needs
 // loaded. Shown at the top of the Rides tab. While you fill it in, it shows
 // rides you could join; if there's none, you post yours (see TripForm).
+import { spotNote } from "@/lib/meetup";
 import { payAppsLabel } from "@/lib/profile-options";
 import { shuttleOf } from "@/lib/shuttle";
 import { listHotspots } from "@/lib/hotspots";
@@ -33,6 +34,7 @@ export async function NewRideForm({ user, params }: { user: Awaited<ReturnType<t
     category: h.category,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
+    pickupSpot: h.meetingSpots[0] ? { name: h.meetingSpots[0].name, note: spotNote(h.meetingSpots[0]) } : null,
     lat: h.lat,
     lng: h.lng,
   }));

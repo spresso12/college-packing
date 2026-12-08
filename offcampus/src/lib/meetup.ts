@@ -30,6 +30,37 @@ export const NEARBY_SPOT_KM = 1;
 export const AIRPORT_MEET_NOTE =
   "Meet at baggage claim, then walk together to the rideshare pickup zone (follow the \"Rideshare\" signs). Book once you're all there.";
 
+/**
+ * Exactly where riders coming back meet at each airport terminal: baggage
+ * claim first, then the terminal's rideshare pickup. Keyed by hotspot slug,
+ * then terminal name (these must match the terminals in prisma/schools.ts).
+ * Zones come from SFO's and SJC's rideshare pages (checked Dec 2026); the
+ * Uber/Lyft app always shows the exact zone on the day.
+ */
+const AIRPORT_PICKUPS: Record<string, Record<string, string>> = {
+  sfo: {
+    "Terminal 1":
+      "Meet at Terminal 1 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone A or B). Book once you're all there.",
+    "Terminal 2":
+      "Meet at Terminal 2 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone C or D). Book once you're all there.",
+    "Terminal 3":
+      "Meet at Terminal 3 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone E or F). Book once you're all there.",
+    International:
+      "Meet at International Terminal baggage claim. Then go up to the Departures level and cross to the center island (Zones 14 to 17). Book once you're all there.",
+  },
+  sjc: {
+    "Terminal A":
+      "Meet at Terminal A baggage claim. Then walk out to the arrivals curb, Stop 1 on the Ground Transportation Island. Book once you're all there.",
+    "Terminal B":
+      "Meet at Terminal B baggage claim. Then walk out to the arrivals curb just past baggage claim (Uber: Stop 8, Lyft: Stop 10). Book once you're all there.",
+  },
+};
+
+/** The meeting note for one airport terminal, or the general one if we don't have it. */
+export function airportMeetNote(airportSlug: string | null | undefined, terminal: string): string {
+  return (airportSlug && AIRPORT_PICKUPS[airportSlug]?.[terminal]) || AIRPORT_MEET_NOTE;
+}
+
 type SpotLite = { id: string; sortOrder: number; name: string };
 
 export type AutoPick = { kind: "spot"; spotId: string } | { kind: "terminal"; terminal: string } | null;

@@ -63,6 +63,10 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
       if (!hotspot.terminals.includes(input.airportTerminal)) return { error: "Pick a terminal from the list." };
       airportTerminal = input.airportTerminal;
     }
+    // Coming back from an airport, the terminal is where you all meet: it's required.
+    if (input.direction === "TO_CAMPUS" && hotspot.terminals.length > 0 && !airportTerminal) {
+      return { error: "Pick the terminal you're arriving at. That's where you'll meet." };
+    }
   } else {
     const lat = Number(input.placeLat);
     const lng = Number(input.placeLng);

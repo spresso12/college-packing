@@ -16,7 +16,7 @@ import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
-import { AIRPORT_MEET_NOTE, meetingSpotMessage, spotNote } from "@/lib/meetup";
+import { airportMeetNote, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { hasUnsettledShare } from "@/lib/rides";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
@@ -353,7 +353,7 @@ export async function setPickup(formData: FormData) {
 
   const pool = await prisma.pool.findFirst({
     where: { id: poolId, schoolId: user.schoolId, status: { in: ["OPEN", "FULL", "BOOKED"] } },
-    include: { hotspot: { select: { name: true, terminals: true, lat: true, lng: true } } },
+    include: { hotspot: { select: { name: true, slug: true, terminals: true, lat: true, lng: true } } },
   });
   if (!pool) redirect("/trips");
   const poolPath = `/pools/${pool.id}`;
@@ -385,7 +385,7 @@ export async function setPickup(formData: FormData) {
     const terminal = spot.slice("terminal:".length);
     if (!pool.hotspot?.terminals.includes(terminal)) fail(poolPath, "pickup_spot");
     pickup = { pickupSpot: `${pool.hotspot.name}, ${terminal} arrivals`, pickupLat: pool.hotspot.lat, pickupLng: pool.hotspot.lng };
-    defaultNote = AIRPORT_MEET_NOTE;
+    defaultNote = airportMeetNote(pool.hotspot.slug, terminal);
   } else if (spot === "other") {
     // Somewhere specific: both a landmark ("In front of Blue Bottle Coffee")
     // and the street the car stops on, so nobody has to guess.

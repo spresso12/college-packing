@@ -7,13 +7,13 @@
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
 import { formatTime } from "@/lib/time";
-import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetCode, meetOpensAt, meetProgress } from "@/lib/meetup";
+import { FIND_ME_MAX, meetCode, meetOpensAt, meetProgress } from "@/lib/meetup";
 import { Avatar } from "@/components/Avatar";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
 import { shownScore } from "@/lib/reliability";
-import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions";
+import { arriveAtSpot, setFindMeNote } from "../ride-actions";
 import { MeetCode } from "./MeetCode";
-import { Car, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Ico } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 
@@ -26,7 +26,6 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
   const open = now >= opensAt;
   const { here, total, everyoneHere } = meetProgress(members);
   const booked = pool.status === "BOOKED";
-  const isBooker = pool.bookerId === meId;
   const code = meetCode(pool.id);
   const names = members.map((m) => m.user.firstName).join(" · ");
 
@@ -74,31 +73,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
         </p>
       )}
 
-      {/* Which car: the booker copies it from the Uber/Lyft app */}
-      {booked && pool.carDescription && (
-        <p className="rounded-xl bg-brand-50 p-3 text-brand-900">
-          <Ico as={Car} className="mr-1" />Look for: <strong>{pool.carDescription}</strong>
-          <span className="block text-sm">Check the plate.</span>
-        </p>
-      )}
-      {booked && isBooker && (
-        <form action={setCarDescription} className="space-y-1">
-          <input type="hidden" name="poolId" value={pool.id} />
-          <label htmlFor="car" className="text-sm font-medium text-stone-600">Your car</label>
-          <div className="flex gap-2">
-            <input
-              id="car"
-              name="car"
-              maxLength={CAR_DESCRIPTION_MAX}
-              defaultValue={pool.carDescription ?? ""}
-              placeholder="e.g. White Toyota Camry · 8ABC123"
-              className="input flex-1"
-            />
-            <button type="submit" className="btn-secondary px-3 py-2">Share</button>
-          </div>
-        </form>
-      )}
-
+      {/* (The "Your car" box was removed: riders see the car in the chat or Uber app.) */}
       {/* My own check-in */}
       {!open ? (
         <p className="text-sm text-stone-600">

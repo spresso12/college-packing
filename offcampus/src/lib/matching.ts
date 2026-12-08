@@ -43,6 +43,8 @@ export type MatchableTrip = RiderGroup & {
   payApps?: readonly string[];
   // "We want an UberXL" (6 seats). One trip asking is enough to make the group an XL.
   wantsXl?: boolean;
+  // Airports: the terminal. Coming back, riders meet at their terminal, so it must match.
+  airportTerminal?: string | null;
 };
 
 export type TimeWindow = { start: Date; end: Date };
@@ -87,6 +89,7 @@ export type MatchFailure =
   | "different_school"
   | "different_direction"
   | "different_destination"
+  | "different_terminal"
   | "no_time_overlap"
   | "too_many_people"
   | "too_much_luggage"
@@ -112,6 +115,13 @@ export function checkGroup(trips: MatchableTrip[], size: CarSize = "STANDARD"): 
     for (let j = i + 1; j < trips.length; j++) {
       if (!sameDestination(trips[i], trips[j])) return { ok: false, reason: "different_destination" };
     }
+  }
+
+  // Coming back from an airport: everyone meets at one terminal, so it must
+  // be the same one. (Leaving campus, the terminal is only the drop-off, so
+  // Terminal 1 and Terminal 2 riders can still share a car.)
+  if (first.direction === "TO_CAMPUS" && new Set(trips.map((t) => t.airportTerminal).filter(Boolean)).size > 1) {
+    return { ok: false, reason: "different_terminal" };
   }
 
   const window = intersectWindows(trips.map(windowOf));
@@ -158,6 +168,7 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   different_school: "That trip is at a different school.",
   different_direction: "You're going in opposite directions.",
   different_destination: "Your destinations are too far apart to share a ride.",
+  different_terminal: "You're arriving at different terminals, so you can't meet up.",
   no_time_overlap: `Your departure windows don't overlap by at least ${MIN_OVERLAP_MINUTES} minutes.`,
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",

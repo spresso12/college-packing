@@ -26,6 +26,7 @@ export type RideOption = {
   sameStop: boolean; // false = their drop-off is a different place a few blocks from yours
   people: { name: string; score: number | null }[]; // null = new rider
   riders: number; // how many people are already in it (a group of 2 counts as 2)
+  notes: { name: string; text: string }[]; // their public trip notes, e.g. "Diego: I have a big suitcase"
   when: string; // "Leaves at 3:05 PM, Tomorrow" (a group's set time) or "Can leave 1:00 – 3:00 PM, Tomorrow"
 };
 
@@ -103,7 +104,7 @@ export async function createTrip(
   redirect(`/trips/${trip.id}?posted=1`);
 }
 
-/** Up to 3 rides you could join right now: groups first (they already have people). */
+/** Every ride you could join right now (up to 10): groups first (they already have people). */
 async function ridesGoingMyWay(
   data: TripData,
   user: Awaited<ReturnType<typeof requireProfile>>,
@@ -144,6 +145,9 @@ async function ridesGoingMyWay(
         score: shownScore(m.user),
       })),
       riders: trips.reduce((n, t) => n + t.partySize, 0),
+      notes: approvedMembers(pool)
+        .filter((m) => m.trip?.notes)
+        .map((m) => ({ name: m.user.firstName ?? "A rider", text: m.trip!.notes! })),
       when: pool.pickupTime
         ? `Leaves at ${formatTime(pool.pickupTime, tz)}, ${formatDayLabel(pool.pickupTime, tz)}`
         : when(pool.windowStart, pool.windowEnd),
@@ -151,11 +155,12 @@ async function ridesGoingMyWay(
   });
   const singles: RideOption[] = matches.trips.map(({ trip: t }) => {
     const { from, to } = routeLabel(t.direction, t.placeName, home);
-    // A student's own campus spot is private until you ride together, so just say "Stanford".
+    // Where they want to meet: their campus spot (a public landmark), or the
+    // terminal they arrive at. A spot they typed in themselves stays private.
     const leavingFrom =
-      t.direction === "TO_CAMPUS" && t.airportTerminal
-        ? `${from}, ${t.airportTerminal}`
-        : from;
+      t.direction === "TO_CAMPUS"
+        ? t.airportTerminal ? `${from}, ${t.airportTerminal}` : from
+        : t.campusSpot?.name ?? (t.campusSpotNote ? `${from} (a spot they'll tell you)` : `${from} (no spot picked yet)`);
     return {
       kind: "trip" as const,
       id: t.id,
@@ -171,8 +176,9 @@ async function ridesGoingMyWay(
         },
       ],
       riders: t.partySize,
+      notes: t.notes ? [{ name: t.user.firstName ?? "A student", text: t.notes }] : [],
       when: when(t.earliestDeparture, t.latestDeparture),
     };
   });
-  return [...pools, ...singles].slice(0, 3);
+  return [...pools, ...singles].slice(0, 10);
 }

@@ -16,6 +16,15 @@ export async function listHotspots(schoolId: string) {
   const hotspots = await prisma.hotspot.findMany({
     where: { schoolId, isActive: true },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    // The place's pickup spot for rides back to campus (the first one).
+    include: {
+      meetingSpots: {
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        take: 1,
+        select: { name: true, meetNote: true, street: true },
+      },
+    },
   });
   // Stable sort keeps sortOrder within each group.
   return hotspots.sort((a, b) => Number(b.category === "AIRPORT") - Number(a.category === "AIRPORT"));

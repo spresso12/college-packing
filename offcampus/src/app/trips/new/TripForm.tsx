@@ -18,6 +18,8 @@ export type HotspotOption = {
   category: HotspotCategory;
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
+  // Coming back: the exact spot riders meet at this place, e.g. "Trader Joe's front door".
+  pickupSpot: { name: string; note: string | null } | null;
   lat: number;
   lng: number;
 };
@@ -257,6 +259,15 @@ export function TripForm({
             )}
           </p>
         )}
+        {/* Coming back: the one exact spot everyone meets at this place. */}
+        {direction === "TO_CAMPUS" && destination?.kind === "hotspot" && destination.hotspot.pickupSpot && (
+          <div className="mt-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm">
+            <p className="font-semibold text-stone-900">
+              <Ico as={MapPin} className="mr-1" />Meet at: {destination.hotspot.pickupSpot.name}
+            </p>
+            {destination.hotspot.pickupSpot.note && <p className="mt-0.5 text-stone-700">{destination.hotspot.pickupSpot.note}</p>}
+          </div>
+        )}
         {destination?.kind === "place" && (
           <p className="hint">Others see &ldquo;{destination.place.publicName}&rdquo;. Only you see the full address.</p>
         )}
@@ -268,6 +279,36 @@ export function TripForm({
         <input type="hidden" name="placeLat" value={destination?.kind === "place" ? destination.place.lat : ""} />
         <input type="hidden" name="placeLng" value={destination?.kind === "place" ? destination.place.lng : ""} />
       </fieldset>
+
+      {/* ── Terminal (airports with terminals only) ──
+          Right under the airport. Leaving campus it's optional (just your
+          drop-off). Coming back it's required: it's where you all meet, so
+          you only match riders at the same terminal. */}
+      {isAirport && terminals.length > 0 && (
+        <div>
+          <label className="label" htmlFor="airportTerminal">
+            {direction === "FROM_CAMPUS" ? (
+              <>Drop-off terminal <span className="font-normal text-stone-600">(optional)</span></>
+            ) : (
+              "Which terminal are you arriving at?"
+            )}
+          </label>
+          <select
+            id="airportTerminal"
+            name="airportTerminal"
+            value={terminal}
+            onChange={(e) => setTerminal(e.target.value)}
+            required={direction === "TO_CAMPUS"}
+            className="input"
+          >
+            <option value="">{direction === "FROM_CAMPUS" ? "Not sure yet" : "Choose a terminal"}</option>
+            {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+          {direction === "TO_CAMPUS" && (
+            <p className="hint">You&apos;ll meet the others at this terminal, so you only see riders arriving there too.</p>
+          )}
+        </div>
+      )}
 
       {/* ── When ── */}
       <fieldset className="space-y-3">
@@ -312,21 +353,6 @@ export function TripForm({
         <p className="hint col-span-3">&ldquo;People&rdquo; includes you.</p>
       </fieldset>
 
-      {/* ── Terminal (airports with terminals only) ──
-          Asked up front, but it never stops a match: riders at other terminals
-          still show up, labeled with their terminal. */}
-      {isAirport && terminals.length > 0 && (
-        <div>
-          <label className="label" htmlFor="airportTerminal">
-            {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}{" "}
-            <span className="font-normal text-stone-600">(optional)</span>
-          </label>
-          <select id="airportTerminal" name="airportTerminal" value={terminal} onChange={(e) => setTerminal(e.target.value)} className="input">
-            <option value="">Not sure yet</option>
-            {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
-      )}
 
       {/* No place picked yet: say what happens next, so the form doesn't just
           seem to stop here. (The meeting spot and Post button come after.) */}
@@ -371,7 +397,16 @@ export function TripForm({
                       {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => (p.score === null ? `${p.name}, Reliability: New rider` : `${p.name} ${p.score}/100`)).join("; ")})
                     </p>
                     <p className="text-sm font-semibold text-stone-900">{r.when}</p>
-                    <p className="text-sm text-stone-700">From {r.leavingFrom}</p>
+                    <p className="text-sm text-stone-700">
+                      <Ico as={MapPin} className="mr-1" />
+                      {direction === "FROM_CAMPUS" ? "Meeting at" : "From"} {r.leavingFrom}
+                    </p>
+                    {/* Their own words, e.g. "I can only leave at 3:30". */}
+                    {r.notes.map((n) => (
+                      <p key={n.name + n.text} className="mt-1 rounded-lg bg-stone-50 px-2 py-1 text-sm text-stone-800">
+                        <span className="font-semibold">{n.name}:</span> &ldquo;{n.text}&rdquo;
+                      </p>
+                    ))}
                     {r.terminals.length > 0 && (
                       <p className="text-sm text-stone-700">
                         {r.terminals.join(" & ")}

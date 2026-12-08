@@ -10,6 +10,9 @@ import { localHour } from "@/lib/time";
 export const tripCardInclude = {
   user: { select: { id: true, firstName: true, image: true, reliabilityScore: true, completedRides: true } },
   hotspot: { select: { category: true, servedByShuttle: true, slug: true } },
+  // The campus meeting spot they picked: a public landmark like "Cro Mem
+  // turnaround", shown so you can see where a match wants to meet.
+  campusSpot: { select: { name: true } },
 } satisfies Prisma.TripInclude;
 
 export type TripWithPeople = Prisma.TripGetPayload<{ include: typeof tripCardInclude }>;

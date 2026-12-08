@@ -85,32 +85,64 @@ export const SCHOOLS: SchoolConfig[] = [
       // students who match are really going to the same door. (San Francisco and
       // Santa Cruz were removed for that reason; add exact spots there later.)
       // Places the free Marguerite shuttle serves are still listed, but flagged.
-      { slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", address: "95 University Ave, Palo Alto, CA 94301", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20 },
+      // Coming back, riders meet at the place's ONE exact pickup spot (airports
+      // use the terminal instead). Each note has the street address.
+      {
+        slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", address: "95 University Ave, Palo Alto, CA 94301", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20,
+        meetingSpots: [{
+          slug: "pa-alma-st", name: "Palo Alto Caltrain, Alma St pick-up area", street: "Alma St",
+          meetNote: "In the pick-up/drop-off area on Alma St, on the east side of the Palo Alto Caltrain station, 95 University Ave, Palo Alto.",
+          lat: 37.4431, lng: -122.1641, sortOrder: 1,
+        }],
+      },
       {
         slug: "downtown-palo-alto", name: "Stanford Theatre (downtown Palo Alto)", address: "221 University Ave, Palo Alto, CA 94301", category: "CITY", lat: 37.448, lng: -122.1598, servedByShuttle: true, sortOrder: 21,
-        meetingSpots: [
-          {
-            slug: "pa-transit-center", name: "Palo Alto Transit Center (Caltrain)", street: "University Ave",
-            meetNote: "At the rideshare pickup by the Palo Alto Caltrain station, 95 University Ave, at the foot of University Ave. About a 5 min walk from downtown.",
-            lat: 37.4434, lng: -122.1648, sortOrder: 1,
-          },
-          {
-            slug: "pa-alma-st", name: "Caltrain station, Alma St side", street: "Alma St",
-            meetNote: "In the pick-up/drop-off area on Alma St, on the east side of the Palo Alto Caltrain station.",
-            lat: 37.4431, lng: -122.1641, sortOrder: 2,
-          },
-          {
-            slug: "pa-city-hall", name: "Palo Alto City Hall (King Plaza)", street: "Hamilton Ave",
-            meetNote: "On Hamilton Ave in front of City Hall, 250 Hamilton Ave, between Bryant St and Ramona St.",
-            lat: 37.4443, lng: -122.1611, sortOrder: 3,
-          },
-        ],
+        meetingSpots: [{
+          slug: "stanford-theatre-front", name: "In front of the Stanford Theatre", street: "University Ave",
+          meetNote: "On the sidewalk in front of the Stanford Theatre, under the sign, 221 University Ave, Palo Alto.",
+          lat: 37.4482, lng: -122.1598, sortOrder: 1,
+        }],
       },
-      { slug: "stanford-shopping-center", name: "Stanford Shopping Center", address: "180 El Camino Real, Palo Alto, CA 94304", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22 },
-      { slug: "california-ave", name: "California Ave Caltrain station", address: "101 California Ave, Palo Alto, CA 94306", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23 },
-      { slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", address: "855 El Camino Real, Palo Alto, CA 94301", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24 },
-      { slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", address: "555 Showers Dr, Mountain View, CA 94040", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25 },
-      { slug: "costco-mountain-view", name: "Costco (Mountain View)", address: "1000 N Rengstorff Ave, Mountain View, CA 94043", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26 },
+      {
+        slug: "stanford-shopping-center", name: "Stanford Shopping Center", address: "180 El Camino Real, Palo Alto, CA 94304", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22,
+        meetingSpots: [{
+          slug: "ssc-nordstrom", name: "Stanford Shopping Center rideshare zone, by Nordstrom",
+          meetNote: "At the mall's rideshare pick-up zone in front of Nordstrom, 550 Stanford Shopping Center, Palo Alto.",
+          lat: 37.4433, lng: -122.1728, sortOrder: 1,
+        }],
+      },
+      {
+        slug: "california-ave", name: "California Ave Caltrain station", address: "101 California Ave, Palo Alto, CA 94306", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23,
+        meetingSpots: [{
+          slug: "cal-ave-station", name: "California Ave Caltrain, station entrance", street: "California Ave",
+          meetNote: "At the end of California Ave by the Caltrain station entrance, 101 California Ave, Palo Alto.",
+          lat: 37.4293, lng: -122.1421, sortOrder: 1,
+        }],
+      },
+      {
+        slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", address: "855 El Camino Real, Palo Alto, CA 94301", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24,
+        meetingSpots: [{
+          slug: "tj-front-door", name: "Trader Joe's front door",
+          meetNote: "At the front door of Trader Joe's, 855 El Camino Real, Palo Alto (Town & Country Village). The car stops in the parking lot in front.",
+          lat: 37.4383, lng: -122.159, sortOrder: 1,
+        }],
+      },
+      {
+        slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", address: "555 Showers Dr, Mountain View, CA 94040", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25,
+        meetingSpots: [{
+          slug: "target-front-door", name: "Target front door",
+          meetNote: "At the front door of Target, 555 Showers Dr, Mountain View. The car stops in the parking lot in front.",
+          lat: 37.4032, lng: -122.108, sortOrder: 1,
+        }],
+      },
+      {
+        slug: "costco-mountain-view", name: "Costco (Mountain View)", address: "1000 N Rengstorff Ave, Mountain View, CA 94043", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26,
+        meetingSpots: [{
+          slug: "costco-front-door", name: "Costco front door",
+          meetNote: "At the front door of Costco, 1000 N Rengstorff Ave, Mountain View. The car stops in the parking lot in front.",
+          lat: 37.4206, lng: -122.0959, sortOrder: 1,
+        }],
+      },
     ],
     // Campus meeting spots. Riders meet here in person BEFORE one of them
     // books the car, so each one is on a real road where Uber/Lyft can stop.
@@ -161,6 +193,6 @@ export const SCHOOLS: SchoolConfig[] = [
     ],
     // No road in front (Tresidder faces White Plaza; Arrillaga Dining is on
     // Arguello Mall), or covered by a shuttle stop next door.
-    retiredSpots: ["tresidder", "arrillaga", "stern", "roble", "lagunita", "escondido-village", "florence-moore"],
+    retiredSpots: ["pa-transit-center", "pa-city-hall", "tresidder", "arrillaga", "stern", "roble", "lagunita", "escondido-village", "florence-moore"],
   },
 ];
