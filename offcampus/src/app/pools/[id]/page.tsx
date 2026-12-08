@@ -29,7 +29,7 @@ import { cancelType, departureOf, FREE_CANCEL_HOURS } from "@/lib/reliability";
 import { Car, CircleCheck, Clock, Flag, Hourglass, Lock, MapPin, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
-type Search = { car?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
+type Search = { car?: string; handles?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
 export default async function PoolPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const user = await requireProfile();
@@ -64,7 +64,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     isMember &&
     (pool.status === "OPEN" || pool.status === "FULL") &&
     (isOrganizer || pool.bookerId === user.id) &&
-    (pool.carSize === "STANDARD" || fitsInOneCar(trips, "STANDARD").ok);
+    (pool.carSize === "STANDARD" || (fitsInOneCar(trips, "STANDARD").ok && !trips.some((t) => t.wantsXl)));
   const { perPerson, fare } = shareFor(trips, campus, pool.carSize);
   const { from, to } = routeLabel(pool.direction, pool.placeName);
 
@@ -100,6 +100,16 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     });
     for (const u of sharing) phones.set(u.id, u.phone!);
   }
+  // The booker's Venmo / Cash App / Zelle from their last ride, to prefill
+  // the boxes here (they still tap Save; nothing is shared until then).
+  const savedHandles =
+    isMember && pool.bookerId === user.id && !pool.payVenmo && !pool.payCashtag && !pool.payZelle
+      ? await prisma.pool.findFirst({
+          where: { bookerId: user.id, id: { not: pool.id }, OR: [{ payVenmo: { not: null } }, { payCashtag: { not: null } }, { payZelle: { not: null } }] },
+          orderBy: { updatedAt: "desc" },
+          select: { payVenmo: true, payCashtag: true, payZelle: true },
+        })
+      : null;
 
   // "Would ride again" totals for everyone shown on this page.
   const stats = await rideAgainStats(pool.members.map((m) => m.userId));
@@ -164,6 +174,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
       {search.booked && isMember && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Marked as booked. Your pool was told.</div>
+      )}
+      {search.handles && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          <Ico as={CircleCheck} className="mr-1" />Saved. Riders paying you directly will see these.
+        </div>
       )}
       {search.car && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -452,6 +467,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             meId={user.id}
             myPhone={user.phone}
             phones={phones}
+            savedHandles={savedHandles}
             campus={{ ...campus, label: user.school.campusLabel }}
           />
 

@@ -73,6 +73,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     notes: trip.notes ?? undefined,
     sameGenderOnly: trip.sameGenderOnly,
     appSplitOnly: trip.appSplitOnly,
+    wantsXl: trip.wantsXl,
   };
   const today = localDateString(new Date(), tz);
 

@@ -35,9 +35,16 @@ export type MatchableTrip = RiderGroup & {
   // Paying: will this rider accept Uber Split Fare? Does this rider insist everyone does?
   canUberSplit?: boolean;
   appSplitOnly?: boolean;
+  // "We want an UberXL" (6 seats). One trip asking is enough to make the group an XL.
+  wantsXl?: boolean;
 };
 
 export type TimeWindow = { start: Date; end: Date };
+
+/** The car a group rides in: an XL if the pool is one, or if any rider asked for one. */
+export function groupCarSize(trips: Pick<MatchableTrip, "wantsXl">[], size: CarSize = "STANDARD"): CarSize {
+  return size === "XL" || trips.some((t) => t.wantsXl) ? "XL" : "STANDARD";
+}
 
 export function windowOf(trip: Pick<MatchableTrip, "earliestDeparture" | "latestDeparture">): TimeWindow {
   return { start: trip.earliestDeparture, end: trip.latestDeparture };
@@ -103,7 +110,7 @@ export function checkGroup(trips: MatchableTrip[], size: CarSize = "STANDARD"): 
   const window = intersectWindows(trips.map(windowOf));
   if (!window) return { ok: false, reason: "no_time_overlap" };
 
-  const fit = fitsInOneCar(trips, size);
+  const fit = fitsInOneCar(trips, groupCarSize(trips, size));
   if (!fit.ok) return { ok: false, reason: fit.reason };
 
   if (!sameGenderOk(trips)) return { ok: false, reason: "gender_mismatch" };

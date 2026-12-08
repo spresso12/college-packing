@@ -42,6 +42,8 @@ export const PAY_APP_OPTIONS = [
 export type PayAppValue = (typeof PAY_APP_OPTIONS)[number]["value"];
 
 /** "Uber, Venmo" */
+/** "Lyft, Venmo, Cash App or Zelle": the apps someone CAN pay with (any one of them). */
 export function payAppsLabel(apps: string[]): string {
-  return PAY_APP_OPTIONS.filter((o) => apps.includes(o.value)).map((o) => o.label.replace(" app", "")).join(", ");
+  const names = PAY_APP_OPTIONS.filter((o) => apps.includes(o.value)).map((o) => o.label.replace(" app", ""));
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 }

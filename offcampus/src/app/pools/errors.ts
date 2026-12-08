@@ -23,6 +23,7 @@ export const POOL_ERRORS: Record<string, string> = {
   not_booked: "The ride hasn't been booked yet.",
   not_booker: "Only the booker can do that.",
   not_car_chooser: "Only the organizer or the booker can change the car.",
+  xl_requested: "A rider asked for an UberXL, so this ride stays an UberXL.",
   car_too_small: "Everyone won't fit in a regular car. Keep the UberXL.",
   phone: "Enter a phone number so the booker can add you to Split Fare.",
   share_phone: "Tick the box to share your number with the booker, or ask them to switch to \"pay me back\".",

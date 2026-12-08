@@ -6,9 +6,9 @@ import { createTrip, type TripFormState } from "./actions";
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
-import { estimateFareFromDistance, formatRange, perPersonRange } from "@/lib/cost";
+import { estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange, XL_PRICE_FACTOR } from "@/lib/cost";
 import { haversineKm, type LatLng } from "@/lib/geo";
-import { MAX_PASSENGERS } from "@/lib/vehicle";
+import { CARS } from "@/lib/vehicle";
 import { Bus, Lock, MapPin, Search } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
@@ -66,6 +66,7 @@ export type TripFormValues = {
   notes?: string;
   sameGenderOnly?: boolean;
   appSplitOnly?: boolean;
+  wantsXl?: boolean;
 };
 
 export function TripForm({
@@ -80,13 +81,18 @@ export function TripForm({
     return initial?.place ? { kind: "place", place: initial.place } : null;
   });
   const [searching, setSearching] = useState(false);
+  // "We want an UberXL": more seats (up to 6) and room for more bags.
+  const [wantsXl, setWantsXl] = useState(initial?.wantsXl ?? false);
+  const car = CARS[wantsXl ? "XL" : "STANDARD"];
   // "" = decide later, "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
 
   // Rough fare for the whole car, from the distance to the destination.
   const destinationPoint =
     destination?.kind === "hotspot" ? destination.hotspot : destination?.kind === "place" ? destination.place : null;
-  const fare = destinationPoint ? estimateFareFromDistance(haversineKm(campus, destinationPoint)) : null;
+  const fare = destinationPoint
+    ? fareForCarSize(estimateFareFromDistance(haversineKm(campus, destinationPoint)), wantsXl ? "XL" : "STANDARD")
+    : null;
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
   const terminals = destination?.kind === "hotspot" ? destination.hotspot.terminals : [];
@@ -230,7 +236,7 @@ export function TripForm({
         <div>
           <label className="text-xs font-medium text-stone-600" htmlFor="partySize">People</label>
           <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input">
-            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
+            {Array.from({ length: car.passengers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
@@ -246,6 +252,22 @@ export function TripForm({
           </select>
         </div>
         <p className="hint col-span-3">&ldquo;People&rdquo; includes you.</p>
+        <label className="col-span-3 flex items-start gap-2 rounded-xl bg-stone-50 p-3 text-sm">
+          <input
+            type="checkbox"
+            name="wantsXl"
+            checked={wantsXl}
+            onChange={(e) => setWantsXl(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            <strong>We want an UberXL</strong>
+            <span className="block text-xs text-stone-500">
+              Room for up to {CARS.XL.passengers} riders and more suitcases. It costs about {XL_PRICE_FACTOR}× more, but is
+              split more ways.
+            </span>
+          </span>
+        </label>
       </fieldset>
 
       {/* ── Terminal (airports with terminals only) ── */}
@@ -312,7 +334,8 @@ export function TripForm({
           <p className="label mb-0">Estimated price</p>
           <p className="text-sm text-stone-700">
             <strong>{formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })}</strong> for the car ·{" "}
-            <strong>{formatRange(perPersonRange(fare, MAX_PASSENGERS))}</strong> each with {MAX_PASSENGERS} riders
+            <strong>{formatRange(perPersonRange(fare, car.passengers))}</strong> each with {car.passengers} riders
+            {wantsXl && " (UberXL)"}
           </p>
           <p className="hint">Estimate · check Uber/Lyft for the real price.</p>
         </div>
@@ -348,7 +371,7 @@ export function TripForm({
           </p>
         ) : (
           <p className="text-stone-700">
-            Paying with: <strong>{payAppsText}</strong>{" "}
+            Apps you can pay with: <strong>{payAppsText}</strong>{" "}
             <a href="/profile#pay" className="text-xs text-brand-600 underline">change</a>
           </p>
         )}

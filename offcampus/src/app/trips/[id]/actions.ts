@@ -105,7 +105,7 @@ export async function updateTrip(_prev: TripFormState, formData: FormData): Prom
     (updated.largeBags !== trip.largeBags || updated.smallBags !== trip.smallBags) && "luggage",
     (updated.campusSpotId !== trip.campusSpotId || updated.campusSpotNote !== trip.campusSpotNote) && "meeting spot pick",
     updated.airportTerminal !== trip.airportTerminal && "terminal",
-    (updated.sameGenderOnly !== trip.sameGenderOnly || updated.appSplitOnly !== trip.appSplitOnly) && "ride preferences",
+    (updated.sameGenderOnly !== trip.sameGenderOnly || updated.appSplitOnly !== trip.appSplitOnly || updated.wantsXl !== trip.wantsXl) && "ride preferences",
   ].filter((c): c is string => Boolean(c));
   const placeChanged = updated.hotspotId !== trip.hotspotId || updated.placeLat !== trip.placeLat || updated.placeLng !== trip.placeLng;
 

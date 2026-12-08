@@ -57,6 +57,64 @@ export async function sharePhoneWithBooker(formData: FormData) {
   redirect(`/pools/${poolId}#money`);
 }
 
+/**
+ * The booker's Venmo / Cash App / Zelle from a form. Blank boxes are fine;
+ * a box with something that doesn't look right fails with "handle".
+ */
+function readHandles(formData: FormData, poolId: string) {
+  const venmo = String(formData.get("venmo") ?? "").trim();
+  const cashtag = String(formData.get("cashtag") ?? "").trim();
+  const zelle = String(formData.get("zelle") ?? "").trim();
+  const handles = {
+    payVenmo: venmo ? normalizeVenmo(venmo) : null,
+    payCashtag: cashtag ? normalizeCashtag(cashtag) : null,
+    payZelle: zelle ? normalizeZelle(zelle) : null,
+  };
+  if ((venmo && !handles.payVenmo) || (cashtag && !handles.payCashtag) || (zelle && !handles.payZelle)) fail(poolId, "handle");
+  return handles;
+}
+
+/**
+ * In an Uber Split Fare ride, a rider can pay the booker back with Venmo,
+ * Cash App or Zelle instead (direct=1), or go back to Split Fare (direct=0).
+ * The pool chat tells the booker, so they know who to add in Uber.
+ */
+export async function setPayDirect(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const { pool, me } = await loadMemberPool(user, poolId);
+  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
+  if (pool.bookerId === user.id) fail(poolId, "not_member");
+  const direct = formData.get("direct") === "1";
+  if (direct === me.payDirect) redirect(`/pools/${poolId}#money`);
+
+  const booker = pool.members.find((m) => m.userId === pool.bookerId)?.user.firstName ?? "the booker";
+  await prisma.$transaction(async (tx) => {
+    await tx.poolMember.update({ where: { id: me.id }, data: { payDirect: direct } });
+    await postSystemMessage(
+      tx,
+      poolId,
+      user.id,
+      direct
+        ? `${user.firstName} will pay ${booker} back with Venmo, Cash App or Zelle instead of Uber Split Fare.`
+        : `${user.firstName} will use Uber Split Fare after all.`,
+    );
+  });
+  redirect(`/pools/${poolId}#money`);
+}
+
+/** The booker saves how riders can pay them back (any split method). */
+export async function savePayHandles(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const { pool } = await loadMemberPool(user, poolId);
+  if (pool.bookerId !== user.id) fail(poolId, "not_booker");
+  const handles = readHandles(formData, poolId);
+  if (!handles.payVenmo && !handles.payCashtag && !handles.payZelle) fail(poolId, "no_handle");
+  await prisma.pool.update({ where: { id: poolId }, data: handles });
+  redirect(`/pools/${poolId}?handles=1#money`);
+}
+
 /** The booker picks Uber Split Fare or "pay me back", plus their payment handles. */
 export async function setSplitMethod(formData: FormData) {
   const user = await requireProfile();
@@ -70,21 +128,12 @@ export async function setSplitMethod(formData: FormData) {
   // mind. The chat message below tells everyone.
   // Split Fare needs everyone (booker included) to have Uber.
   if (method === "UBER_SPLIT_FARE" && approvedMembers(pool).some((m) => !m.user.payApps.includes("UBER"))) fail(poolId, "no_uber");
-  const handles = { payVenmo: null as string | null, payCashtag: null as string | null, payZelle: null as string | null };
-  if (method === "PAY_BOOKER") {
-    const venmo = String(formData.get("venmo") ?? "").trim();
-    const cashtag = String(formData.get("cashtag") ?? "").trim();
-    const zelle = String(formData.get("zelle") ?? "").trim();
-    handles.payVenmo = venmo ? normalizeVenmo(venmo) : null;
-    handles.payCashtag = cashtag ? normalizeCashtag(cashtag) : null;
-    handles.payZelle = zelle ? normalizeZelle(zelle) : null;
-    if ((venmo && !handles.payVenmo) || (cashtag && !handles.payCashtag) || (zelle && !handles.payZelle)) fail(poolId, "handle");
-    if (!handles.payVenmo && !handles.payCashtag && !handles.payZelle) fail(poolId, "no_handle");
-  }
+  // Venmo / Cash App / Zelle are saved on their own (savePayHandles), so they
+  // stay the same whichever way the fare is split.
 
   const changed = method !== pool.splitMethod;
   await prisma.$transaction(async (tx) => {
-    await tx.pool.update({ where: { id: poolId }, data: { splitMethod: method, ...handles } });
+    await tx.pool.update({ where: { id: poolId }, data: { splitMethod: method } });
     if (changed) {
       const how = method === "UBER_SPLIT_FARE" ? "Uber Split Fare" : `paying ${user.firstName} back`;
       await postSystemMessage(tx, poolId, user.id, `${user.firstName} changed how we split the fare: ${how}.`);
@@ -108,16 +157,24 @@ export async function markBooked(formData: FormData) {
   const fareInput = String(formData.get("fare") ?? "").trim();
   const fare = fareInput ? parseDollars(fareInput) : null;
   if (fareInput && fare === null) fail(poolId, "fare");
-  if (pool.splitMethod === "PAY_BOOKER" && fare === null) fail(poolId, "fare_needed");
+  // Needed whenever someone pays the booker back: everyone in "pay me back",
+  // or the riders who chose Venmo/Cash App/Zelle in a Split Fare ride.
+  // Split Fare only if everyone has Uber (older pools may not have switched yet).
+  const method: SplitMethod =
+    pool.splitMethod === "UBER_SPLIT_FARE" && members.every((m) => m.user.payApps.includes("UBER")) ? "UBER_SPLIT_FARE" : "PAY_BOOKER";
+  const directPayers = method === "UBER_SPLIT_FARE" ? members.filter((m) => m.userId !== user.id && m.payDirect) : [];
+  const paysBack = method === "PAY_BOOKER" || directPayers.length > 0;
+  if (paysBack && fare === null) fail(poolId, "fare_needed");
+  if (paysBack && !pool.payVenmo && !pool.payCashtag && !pool.payZelle) fail(poolId, "no_handle");
 
   await prisma.$transaction(async (tx) => {
-    await tx.pool.update({ where: { id: poolId }, data: { status: "BOOKED", bookedAt: new Date(), actualFareCents: fare } });
+    await tx.pool.update({ where: { id: poolId }, data: { status: "BOOKED", bookedAt: new Date(), actualFareCents: fare, splitMethod: method } });
     // The booker paid the fare, so their own share is settled.
     await tx.poolMember.updateMany({ where: { poolId, userId: user.id }, data: { paidAt: new Date(), paymentConfirmedAt: new Date() } });
     const total = fare !== null ? ` (${formatDollars(fare)} total)` : "";
     const next =
-      pool.splitMethod === "UBER_SPLIT_FARE"
-        ? "Watch for the Split Fare invite in your Uber app and accept it before the ride ends."
+      method === "UBER_SPLIT_FARE"
+        ? `Watch for the Split Fare invite in your Uber app and accept it before the ride ends.${directPayers.length ? " Paying directly? Use the buttons on this page." : ""}`
         : "Pay your share using the buttons on this page.";
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} booked the ride${total}. ${next}`);
   });
@@ -125,7 +182,7 @@ export async function markBooked(formData: FormData) {
     forMembers(members.map((m) => m.userId), user.id, {
       type: "POOL_UPDATED",
       title: `Your ride to ${pool.placeName} is booked`,
-      body: `${user.firstName} booked it. ${pool.splitMethod === "UBER_SPLIT_FARE" ? "Accept the Split Fare invite in your Uber app." : "Open the pool to pay your share."}`,
+      body: `${user.firstName} booked it. ${method === "UBER_SPLIT_FARE" ? "Accept the Split Fare invite in your Uber app." : "Open the pool to pay your share."}`,
       url: `/pools/${poolId}#money`,
     }),
   );

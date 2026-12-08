@@ -329,6 +329,8 @@ model Trip {
   // Copy of "will accept Uber Split Fare" from the poster's profile (shown as a badge).
   canUberSplit   Boolean   @default(false)
   // Only match with riders who'll split the fare in the Uber app (no Venmo pay-backs).
+  // "We want an UberXL": room for up to 6 riders. A pool with this trip is an XL.
+  wantsXl        Boolean   @default(false)
   appSplitOnly   Boolean   @default(false)
 
   // Optional fare guess the student types in (total for the car, in cents).
@@ -500,6 +502,9 @@ model PoolMember {
   shareConfirmedAt DateTime?
   // Per-pool opt-in to share phone number with this pool only.
   sharePhone       Boolean   @default(false)
+  // In an Uber Split Fare ride: this rider pays the booker back with Venmo,
+  // Cash App or Zelle instead, so the booker doesn't add them to Split Fare.
+  payDirect        Boolean   @default(false)
 
   // Paying your share (after booking):
   paidAt             DateTime? // the rider says they accepted the Split Fare / paid the booker

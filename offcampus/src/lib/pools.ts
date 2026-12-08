@@ -10,8 +10,9 @@
 // (approve, leave, cancel), so the rules live in one spot.
 import type { Prisma, PrismaClient, Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { checkGroup, intersectWindows, windowOf, type MatchableTrip } from "@/lib/matching";
+import { checkGroup, intersectWindows, windowOf, type MatchableTrip, groupCarSize } from "@/lib/matching";
 import { seatsLeft, type CarSize } from "@/lib/vehicle";
+import { postSystemMessage } from "@/lib/chat";
 import { estimateFare, perPersonRange, fareForCarSize } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
 import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
@@ -110,7 +111,9 @@ export async function syncPool(db: Db, poolId: string) {
 
   const trips = approved.map((m) => m.trip!);
   const window = intersectWindows(trips.map(windowOf)) ?? windowOf(trips[0]);
-  const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng }, pool.carSize);
+  // A rider who asked for an UberXL makes the whole pool an XL (until booked).
+  const carSize = pool.status === "BOOKED" ? pool.carSize : groupCarSize(trips, pool.carSize);
+  const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng }, carSize);
   const organizerStillIn = approved.some((m) => m.userId === pool.creatorId);
   const creatorId = organizerStillIn ? pool.creatorId : approved[0].userId;
   // The app picks who books (see chooseBooker). Once booked, it never changes.
@@ -119,10 +122,21 @@ export async function syncPool(db: Db, poolId: string) {
     pool.status === "BOOKED"
       ? pool.bookerId
       : chooseBooker(approved.map((m) => ({ userId: m.userId, ...m.user })), pool.bookerId, creatorId);
+  // Uber Split Fare needs everyone to have Uber. If someone doesn't, the app
+  // switches to "pay me back" by itself, so the booker doesn't have to.
+  const everyoneUber = approved.every((m) => m.user.payApps.includes("UBER"));
   const bookerChange =
     bookerId === pool.bookerId
       ? {}
-      : { bookerId, payVenmo: null, payCashtag: null, payZelle: null, splitMethod: "UBER_SPLIT_FARE" as const };
+      : {
+          bookerId,
+          payVenmo: null,
+          payCashtag: null,
+          payZelle: null,
+          splitMethod: everyoneUber ? ("UBER_SPLIT_FARE" as const) : ("PAY_BOOKER" as const),
+        };
+  const switchToPayBack =
+    pool.status !== "BOOKED" && pool.splitMethod === "UBER_SPLIT_FARE" && !everyoneUber;
 
   await db.pool.update({
     where: { id: poolId },
@@ -130,6 +144,8 @@ export async function syncPool(db: Db, poolId: string) {
       windowStart: window.start,
       windowEnd: window.end,
       creatorId,
+      ...(switchToPayBack ? { splitMethod: "PAY_BOOKER" as const } : {}),
+      carSize,
       ...bookerChange,
       estFareLowCents: fare.lowCents,
       estFareHighCents: fare.highCents,
@@ -150,9 +166,23 @@ export async function syncPool(db: Db, poolId: string) {
           ? { pickupTime: autoPickupTime(window), pickupTimeAuto: true }
           : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
-      status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips, pool.carSize) === 0 ? "FULL" : "OPEN",
+      status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips, carSize) === 0 ? "FULL" : "OPEN",
     },
   });
+
+  if (carSize === "XL" && pool.carSize !== "XL" && approved.length >= 2) {
+    const asker = approved.find((m) => m.trip?.wantsXl)?.user.firstName ?? "A rider";
+    await postSystemMessage(db, poolId, creatorId, `${asker} asked for an UberXL, so this ride is an UberXL (up to 6 riders).`);
+  }
+  if (switchToPayBack && approved.length >= 2) {
+    const name = approved.find((m) => m.userId === bookerId)?.user.firstName ?? "The booker";
+    await postSystemMessage(
+      db,
+      poolId,
+      bookerId ?? creatorId,
+      `Not everyone has Uber, so ${name} pays the fare and everyone pays ${name} back with Venmo, Cash App or Zelle.`,
+    );
+  }
 
   await db.trip.updateMany({
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },

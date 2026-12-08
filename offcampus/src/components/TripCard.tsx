@@ -4,7 +4,7 @@ import { formatDayLabel, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
 import { formatRange } from "@/lib/cost";
 import { shareFor } from "@/lib/pools";
-import { CreditCard, Luggage, Moon } from "lucide-react";
+import { Car, CreditCard, Luggage, Moon } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
 type Props = {
@@ -20,7 +20,7 @@ type Props = {
 /** One trip on the ride board or in "My trips". */
 export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus }: Props) {
   // Estimated fare for the car, split between their group and you (1 person).
-  const share = campus && !isMine ? formatRange(shareFor([trip, { ...trip, partySize: 1 }], campus).perPerson) : null;
+  const share = campus && !isMine ? formatRange(shareFor([trip, { ...trip, partySize: 1 }], campus, trip.wantsXl ? "XL" : "STANDARD").perPerson) : null;
   const { from, to } = routeLabel(trip.direction, trip.placeName);
   const bags = [
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
@@ -56,6 +56,9 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800"><Ico as={CreditCard} className="mr-1" />Uber Split Fare riders only</span>
             ) : (
               trip.canUberSplit && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800"><Ico as={CreditCard} className="mr-1" />Splits in Uber</span>
+            )}
+            {trip.wantsXl && (
+              <span className="rounded-full bg-stone-800 px-2 py-0.5 text-sandstone-light"><Ico as={Car} className="mr-1" />Wants UberXL</span>
             )}
             {trip.sameGenderOnly && (
               <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender ride</span>

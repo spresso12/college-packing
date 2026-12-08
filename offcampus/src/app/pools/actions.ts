@@ -139,6 +139,7 @@ export async function requestToJoin(formData: FormData) {
         schoolId: target.schoolId,
         creatorId: target.userId,
         bookerId: target.userId, // the organizer books by default; changeable in Milestone 4
+        carSize: target.wantsXl || myTrip.wantsXl ? "XL" : "STANDARD",
         direction: target.direction,
         hotspotId: target.hotspotId,
         placeName: target.placeName,
@@ -437,6 +438,7 @@ export async function setCarSize(formData: FormData) {
   const isMember = pool.members.some((m) => m.userId === user.id && m.status === "APPROVED");
   if (!isMember || (pool.creatorId !== user.id && pool.bookerId !== user.id)) fail(poolPath, "not_car_chooser");
   if (size === pool.carSize) redirect(poolPath);
+  if (size === "STANDARD" && approvedTrips(pool).some((t) => t.wantsXl)) fail(poolPath, "xl_requested");
   if (size === "STANDARD" && !fitsInOneCar(approvedTrips(pool), "STANDARD").ok) fail(poolPath, "car_too_small");
 
   await prisma.$transaction(async (tx) => {

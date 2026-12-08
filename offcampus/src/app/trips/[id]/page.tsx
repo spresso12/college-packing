@@ -214,6 +214,7 @@ export default async function TripPage({
       {!isMine && isActive && !poolHasOthers && (
         <JoinPanel
           groupTrips={joinTrips}
+          carSize={pool?.carSize ?? (trip.wantsXl ? "XL" : "STANDARD")}
           myTrips={myFitting}
           target={{ targetTripId: trip.id }}
           postMatchingHref={matchingTripLink(

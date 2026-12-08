@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appSplitOk, checkGroup, findMatches, intersectWindows, sameDestination, sameGenderOk, type MatchableTrip } from "./matching";
+import { appSplitOk, checkGroup, findMatches, groupCarSize, intersectWindows, sameDestination, sameGenderOk, type MatchableTrip } from "./matching";
 
 // Times are written in UTC to keep the tests simple.
 const t = (hhmm: string) => new Date(`2026-12-12T${hhmm}:00Z`);
@@ -179,5 +179,22 @@ describe("Uber Split Fare only rides", () => {
 
   it("doesn't matter when nobody asked for it", () => {
     expect(appSplitOk([{ canUberSplit: false }, { canUberSplit: false }])).toBe(true);
+  });
+});
+
+describe("We want an UberXL", () => {
+  it("lets 6 people ride together when one trip asked for an XL", () => {
+    expect(checkGroup([trip({ partySize: 3 }), trip({ partySize: 3 })])).toEqual({ ok: false, reason: "too_many_people" });
+    expect(checkGroup([trip({ partySize: 3, wantsXl: true }), trip({ partySize: 3 })]).ok).toBe(true);
+  });
+
+  it("still stops at 6", () => {
+    expect(checkGroup([trip({ partySize: 4, wantsXl: true }), trip({ partySize: 3 })])).toEqual({ ok: false, reason: "too_many_people" });
+  });
+
+  it("picks the car for a group", () => {
+    expect(groupCarSize([trip(), trip()])).toBe("STANDARD");
+    expect(groupCarSize([trip(), trip({ wantsXl: true })])).toBe("XL");
+    expect(groupCarSize([trip()], "XL")).toBe("XL");
   });
 });

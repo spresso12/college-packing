@@ -2,8 +2,7 @@
 // automatic pick (see autoMeetingSpot in meetup.ts for the rules).
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { haversineKm } from "./geo";
-import { postSystemMessage } from "./chat";
-import { AIRPORT_MEET_NOTE, autoMeetingSpot, meetingSpotMessage, NEARBY_SPOT_KM, spotNote } from "./meetup";
+import { AIRPORT_MEET_NOTE, autoMeetingSpot, NEARBY_SPOT_KM, spotNote } from "./meetup";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -77,6 +76,6 @@ export async function applyAutoMeetingSpot(db: Db, poolId: string) {
   }
   if (next.pickupSpot === pool.pickupSpot) return; // nothing changed
 
+  // No chat message: the meeting spot is pinned at the top of the chat.
   await db.pool.update({ where: { id: poolId }, data: { ...next, pickupAuto: true } });
-  await postSystemMessage(db, poolId, pool.creatorId, meetingSpotMessage(next.pickupSpot, next.pickupNote, null, null));
 }

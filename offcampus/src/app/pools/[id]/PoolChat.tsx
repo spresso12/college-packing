@@ -109,6 +109,12 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
   const time = (iso: string) =>
     new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
+  // The meeting spot is pinned above, so older "Meeting spot: …" notes are
+  // hidden. (Notes like "Maya set the meeting spot … at 6:30" still show.)
+  const shown = messages.filter((m) => !(m.kind === "SYSTEM" && /^\W*Meeting spot:/.test(m.body)));
+  // Older app notes had emoji in them; show them as plain text.
+  const plain = (s: string) => s.replace(/\p{Extended_Pictographic}\uFE0F?/gu, "").replace(/\s{2,}/g, " ").trim();
+
   return (
     <section id="chat" className="card scroll-mt-20 space-y-3">
       <div className="flex items-center justify-between">
@@ -118,13 +124,13 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
       {pinned && <p className="rounded-xl bg-brand-50 p-2 text-xs text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
 
       <div ref={listRef} className="max-h-80 space-y-2 overflow-y-auto pr-1" aria-live="polite">
-        {messages.length === 0 && (
+        {shown.length === 0 && (
           <p className="py-4 text-center text-sm text-stone-500">Say hi</p>
         )}
-        {messages.map((m) =>
+        {shown.map((m) =>
           m.kind === "SYSTEM" ? (
             <p key={m.id} className="text-center text-xs text-stone-500">
-              {m.body} · {time(m.createdAt)}
+              {plain(m.body)} · {time(m.createdAt)}
             </p>
           ) : (
             <div key={m.id} className={`flex ${m.senderId === meId ? "justify-end" : "justify-start"}`}>

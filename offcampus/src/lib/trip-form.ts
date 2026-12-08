@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/session";
 import { isDateString, isTimeString, zonedToUtc } from "@/lib/time";
 import { checkDepartureWindow } from "@/lib/trip-rules";
-import { fitsInOneCar } from "@/lib/vehicle";
+import { CARS, fitsInOneCar } from "@/lib/vehicle";
 import { haversineKm, isValidLatLng } from "@/lib/geo";
 import { MAX_DISTANCE_KM } from "@/lib/geocode";
 
@@ -23,7 +23,7 @@ const TripSchema = z.object({
   date: z.string().refine(isDateString, "Choose a date."),
   earliest: z.string().refine(isTimeString, "Choose your earliest departure time."),
   latest: z.string().refine(isTimeString, "Choose your latest departure time."),
-  partySize: z.coerce.number().int().min(1).max(4),
+  partySize: z.coerce.number().int().min(1).max(CARS.XL.passengers),
   largeBags: z.coerce.number().int().min(0).max(6),
   smallBags: z.coerce.number().int().min(0).max(6),
   notes: z.string().trim().max(300, "Notes must be 300 characters or less."),
@@ -32,6 +32,7 @@ const TripSchema = z.object({
   campusSpotNote: z.string().trim().max(80, "Keep the campus spot short (80 characters)."),
   sameGenderOnly: z.string(),
   appSplitOnly: z.string(),
+  wantsXl: z.string(),
 });
 
 /**
@@ -80,9 +81,12 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
   if (windowError) return { error: windowError };
 
   // ── Does this group fit in one car on its own? ──
-  const fit = fitsInOneCar([input]);
+  // "We want an UberXL" fits up to 6 people and more bags.
+  const wantsXl = input.wantsXl === "on";
+  const fit = fitsInOneCar([input], wantsXl ? "XL" : "STANDARD");
   if (!fit.ok) {
-    return { error: "That much luggage won't fit in a standard car with your group. Consider booking an XL." };
+    if (!wantsXl) return { error: "That won't fit in a regular car. Tick \"We want an UberXL\" for up to 6 people and more bags." };
+    return { error: "That much luggage won't fit, even in an UberXL." };
   }
 
   // ── Pickup / drop-off spot on campus (private: only the pool sees it) ──
@@ -131,6 +135,7 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
       riderGender: user.gender, // private copy, used only for matching
       canUberSplit,
       appSplitOnly,
+      wantsXl,
     },
   };
 }
