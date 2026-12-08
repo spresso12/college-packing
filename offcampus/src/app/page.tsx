@@ -34,7 +34,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             <em className="font-normal text-sandstone-light">Make a connection.</em>
           </h1>
           <p className="text-base text-white/85">
-            Post your trip and get matched with verified students leaving at the same time, so you can share an Uber
+            Post your trip and get matched with verified students leaving at the same time so you can share an Uber
             or Lyft.
           </p>
           <Link
