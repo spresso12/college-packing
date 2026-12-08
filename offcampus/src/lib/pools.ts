@@ -227,16 +227,25 @@ export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: s
 }
 
 /**
- * Logs what leaving costs (call BEFORE marking the member as LEFT):
- * free 3+ hours before departure, a late cancel after that. Leaving a pool
- * where nobody else has been approved is always free.
+ * Logs what leaving costs (call BEFORE marking the member as LEFT): free 3+
+ * hours before departure, a late cancel (-10) after that. Leaving a pool where
+ * nobody else has been approved is always free, and so is a delayed flight on
+ * a ride back from the airport (`flightDelayed`).
  */
-export async function recordLeaving(db: Db, poolId: string, userId: string) {
+export async function recordLeaving(db: Db, poolId: string, userId: string, opts: { flightDelayed?: boolean } = {}) {
   const pool = await db.pool.findUniqueOrThrow({
     where: { id: poolId },
-    select: { pickupTime: true, windowStart: true, members: { where: { status: "APPROVED", userId: { not: userId } }, select: { id: true } } },
+    select: {
+      pickupTime: true,
+      windowStart: true,
+      direction: true,
+      hotspot: { select: { category: true } },
+      members: { where: { status: "APPROVED", userId: { not: userId } }, select: { id: true } },
+    },
   });
-  const type = cancelType({ othersInPool: pool.members.length, departure: departureOf(pool) });
+  // Only a ride back from an airport can be excused for a delayed flight.
+  const excused = Boolean(opts.flightDelayed) && pool.direction === "TO_CAMPUS" && pool.hotspot?.category === "AIRPORT";
+  const type = cancelType({ othersInPool: pool.members.length, departure: departureOf(pool), excused });
   if (type) await recordReliability(db, userId, poolId, type);
   return type;
 }
@@ -273,6 +282,7 @@ export function canJoin(pool: PoolWithMembers, trip: MatchableTrip, now: Date = 
  * reported (a no-show).
  */
 export const LEAVE_REASONS = {
+  // Only offered on rides back from an airport, and free there even last-minute.
   flight_delayed: { label: "My flight is delayed", says: "their flight is delayed" },
   time_changed: { label: "I can't leave at this time any more", says: "they can't leave at this time any more" },
   plans_changed: { label: "My plans changed", says: "their plans changed" },

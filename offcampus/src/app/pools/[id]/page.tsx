@@ -23,7 +23,7 @@ import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { reportNoShow } from "../ride-actions";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
-import { cancelType, departureOf } from "@/lib/reliability";
+import { cancelType, departureOf, RELIABILITY_DELTAS } from "@/lib/reliability";
 import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -322,8 +322,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <p className="font-semibold text-stone-900">Flight delayed?</p>
               <p className="text-stone-700">
                 Tell your group in the chat right away. If they can&apos;t wait, leave this ride below and pick &ldquo;My flight is
-                delayed&rdquo;. It&apos;s free, and your trip stays posted, so you can change the time and match with someone on a later
-                flight. You only lose points if you don&apos;t show up without telling anyone.
+                delayed&rdquo;. That&apos;s always free, even at the last minute, and your trip stays posted, so you can change the time
+                and match with someone on a later flight. Not showing up without telling anyone counts as a no-show.
               </p>
             </div>
           )}
@@ -432,9 +432,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <input type="hidden" name="poolId" value={pool.id} />
               <label className="label" htmlFor="reason">Why are you leaving?</label>
               <select id="reason" name="reason" defaultValue={isAirportBack ? "flight_delayed" : "time_changed"} className="input">
-                {Object.entries(LEAVE_REASONS).map(([value, r]) => (
-                  <option key={value} value={value}>{r.label}</option>
-                ))}
+                {Object.entries(LEAVE_REASONS)
+                  .filter(([value]) => isAirportBack || value !== "flight_delayed")
+                  .map(([value, r]) => (
+                    <option key={value} value={value}>{r.label}</option>
+                  ))}
               </select>
               <p className="text-sm text-stone-600">Your group sees this in the chat and gets an email.</p>
               {/* The organizer can leave too: the next rider takes over the ride. */}
@@ -444,13 +446,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   over and the ride goes on without you.
                 </p>
               )}
-              {/* Leaving is never penalized: the app can't tell whose fault a delay is. */}
-              <p className="text-sm text-emerald-700">
-                Leaving is free: you don&apos;t lose any reliability points. Your trip stays posted, so you can change the time and find a new ride.
-              </p>
-              {leaveCost === "LATE_CANCEL" && (
+              {/* What leaving costs: free 3+ hours ahead, -10 after that (a delayed flight is always free). */}
+              {leaveCost === "LATE_CANCEL" ? (
                 <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
-                  Less than 3 hours to go, so the others are counting on you. Leave as soon as you know.
+                  <strong>Less than 3 hours to go.</strong> Leaving now costs {Math.abs(RELIABILITY_DELTAS.LATE_CANCEL)} reliability points,
+                  because the others may not find another ride in time.
+                  {isAirportBack && " If your flight is delayed, pick that above: it's free."}
+                </p>
+              ) : (
+                <p className="text-sm text-emerald-700">
+                  Free to leave: more than 3 hours to go, so you don&apos;t lose any points. Your trip stays posted, so you can change the
+                  time and find a new ride.
                 </p>
               )}
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>

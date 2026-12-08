@@ -84,7 +84,7 @@ export default async function TripPage({
       {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
       {left && (
         <div className="rounded-2xl bg-stone-100 p-3 text-sm">
-          You left the ride. No reliability points lost. Your trip is still posted: if your time changed,{" "}
+          You left the ride.{left === "late" ? " It was less than 3 hours before, so it cost 10 reliability points." : " No reliability points lost."} Your trip is still posted: if your time changed,{" "}
           <Link href={`/trips/${trip.id}/edit`} className="font-semibold text-brand-600 underline">change it</Link> and we&apos;ll look for a new match.
         </div>
       )}
@@ -332,7 +332,7 @@ export default async function TripPage({
             <p className="text-sm text-stone-600">
               It&apos;ll be removed from Rides{poolHasOthers ? " and you'll leave your pool" : ""}.
               {poolHasOthers && pool && cancelType({ othersInPool: approvedMembers(pool).length - 1, departure: departureOf(pool) }) === "LATE_CANCEL" && (
-                <strong className="mt-1 block text-red-700">Less than 3 hours to go: the others may not find another ride in time.</strong>
+                <strong className="mt-1 block text-red-700">Less than 3 hours to go: cancelling now costs 10 reliability points, because the others may not find another ride in time.</strong>
               )}
             </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>

@@ -21,7 +21,9 @@ export const FREE_CANCEL_HOURS = 3;
 
 export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   ON_TIME_CANCEL: 0,
-  LATE_CANCEL: 0, // logged for moderators, but not a rating from a co-rider
+  // Leaving a ride less than 3 hours before it leaves: the others may not find
+  // another ride in time. (A delayed flight coming back is excused: see cancelType.)
+  LATE_CANCEL: -10,
   NO_SHOW: -50,
   UNPAID_SHARE: -100,
   LATE_ARRIVAL: -20,
@@ -39,11 +41,16 @@ export function isLateCancel(departure: Date, now: Date = new Date()): boolean {
 }
 
 /**
- * What leaving a pool costs. Leaving a "pool of one" (nobody else approved
- * yet) is always free, because nobody is left stranded.
+ * What leaving a pool costs:
+ *   3+ hours before it leaves ........ free (ON_TIME_CANCEL)
+ *   less than 3 hours before ......... -10 (LATE_CANCEL)
+ *   `excused` (a delayed flight, on a ride back from the airport) .. always free
+ * Leaving a "pool of one" (nobody else approved yet) is always free, because
+ * nobody is left stranded. Not showing up at all is a no-show (-50) instead.
  */
-export function cancelType(opts: { othersInPool: number; departure: Date; now?: Date }): "ON_TIME_CANCEL" | "LATE_CANCEL" | null {
+export function cancelType(opts: { othersInPool: number; departure: Date; now?: Date; excused?: boolean }): "ON_TIME_CANCEL" | "LATE_CANCEL" | null {
   if (opts.othersInPool === 0) return null;
+  if (opts.excused) return "ON_TIME_CANCEL";
   return isLateCancel(opts.departure, opts.now) ? "LATE_CANCEL" : "ON_TIME_CANCEL";
 }
 

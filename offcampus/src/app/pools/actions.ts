@@ -284,7 +284,8 @@ export async function leavePool(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   // Why they're leaving (their group sees it). Never changes their score.
-  const reason = LEAVE_REASONS[leaveReason(formData.get("reason"))];
+  const reasonKey = leaveReason(formData.get("reason"));
+  const reason = LEAVE_REASONS[reasonKey];
   const name = user.firstName ?? "Someone";
 
   const member = await prisma.poolMember.findUnique({ where: { poolId_userId: { poolId, userId: user.id } }, include: { trip: true } });
@@ -304,9 +305,9 @@ export async function leavePool(formData: FormData) {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
     }
-    // Logged for moderators (late = under 3 hours to go), but leaving never
-    // lowers reliability: delays and changed plans happen.
-    late = (await recordLeaving(tx, poolId, user.id)) === "LATE_CANCEL";
+    // Under 3 hours to go costs -10, unless it's a delayed flight coming back
+    // from the airport (see cancelType in lib/reliability.ts).
+    late = (await recordLeaving(tx, poolId, user.id, { flightDelayed: reasonKey === "flight_delayed" })) === "LATE_CANCEL";
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
     await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
@@ -326,18 +327,23 @@ export async function leavePool(formData: FormData) {
     });
     if (pool && pool.status !== "CANCELLED") {
       // I was the organizer: tell whoever took over.
-      const newOrganizer = pool.creatorId !== user.id && pool.members.some((m) => m.userId === pool.creatorId) ? pool.creatorId : null;
+      const newOrganizer =
+        wasOrganizer && pool.members.length >= 2 && pool.creatorId !== user.id && pool.members.some((m) => m.userId === pool.creatorId)
+          ? pool.creatorId
+          : null;
       queueNotifications([
-        ...(newOrganizer && pool.members.length >= 2 && wasOrganizer
+        // The new organizer gets ONE email: who left, why, and that they're in charge now.
+        ...(newOrganizer
           ? [{
               userId: newOrganizer,
               type: "POOL_UPDATED" as const,
               title: `You're now the organizer of your ride to ${pool.placeName}`,
-              body: `${name} left, so you took over. You accept or decline new riders and can change the meeting spot.`,
+              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.`,
               url: `/pools/${poolId}`,
             }]
           : []),
-        ...forMembers(pool.members.map((m) => m.userId), user.id, {
+        // Everyone else: who left and why.
+        ...forMembers(pool.members.map((m) => m.userId).filter((id) => id !== newOrganizer), user.id, {
           type: "POOL_UPDATED",
           title: `${name} left your ride to ${pool.placeName}`,
           body: `${name} left because ${reason.says}. ${

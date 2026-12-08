@@ -50,8 +50,19 @@ describe("scores", () => {
     expect(shownScore({ reliabilityScore: 100, completedRides: 3 })).toBe(100);
   });
   it("only co-rider reports lower the score, not leaving a pool", () => {
-    expect(RELIABILITY_DELTAS.LATE_CANCEL).toBe(0);
+    expect(RELIABILITY_DELTAS.LATE_CANCEL).toBe(-10);
     expect(RELIABILITY_DELTAS.NO_SHOW).toBeLessThan(0);
     expect(RELIABILITY_DELTAS.UNPAID_SHARE).toBeLessThan(0);
+  });
+});
+
+describe("cancelType: delayed flights", () => {
+  const now = new Date("2026-12-12T12:00:00Z");
+  const soon = new Date(now.getTime() + 30 * 60_000);
+  it("a delayed flight is free even at the last minute", () => {
+    expect(cancelType({ othersInPool: 1, departure: soon, now, excused: true })).toBe("ON_TIME_CANCEL");
+  });
+  it("otherwise leaving at the last minute is a late cancel", () => {
+    expect(cancelType({ othersInPool: 1, departure: soon, now })).toBe("LATE_CANCEL");
   });
 });

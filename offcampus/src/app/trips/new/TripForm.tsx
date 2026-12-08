@@ -351,8 +351,8 @@ export function TripForm({
           <>
             <p className="hint -mt-1">The day you land, and the time range you&apos;ll be off the plane with your bags.</p>
             <p className="hint">
-              Flight delayed? Tell your group in the chat, then change your time or leave the ride. That&apos;s free. You only
-              lose points if you don&apos;t show up without telling anyone.
+              Flight delayed? Tell your group in the chat, then leave the ride and pick &ldquo;My flight is delayed&rdquo;.
+              That&apos;s always free, even at the last minute.
             </p>
           </>
         )}
