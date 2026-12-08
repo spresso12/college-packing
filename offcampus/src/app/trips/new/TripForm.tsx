@@ -6,6 +6,9 @@ import { createTrip, type TripFormState } from "./actions";
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
+import { estimateFareFromDistance, formatRange, perPersonRange } from "@/lib/cost";
+import { haversineKm, type LatLng } from "@/lib/geo";
+import { MAX_PASSENGERS } from "@/lib/vehicle";
 
 export type HotspotOption = {
   id: string;
@@ -14,6 +17,8 @@ export type HotspotOption = {
   icon: string;
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
+  lat: number; // used for the fare estimate
+  lng: number;
 };
 
 /** A campus meeting spot: a landmark, where exactly to stand, and the street the car stops on. */
@@ -28,6 +33,7 @@ type Props = {
   hotspots: HotspotOption[];
   campusSpots: CampusSpotOption[];
   campusLabel: string;
+  campus: LatLng; // the school's center, for the fare estimate
   // e.g. "women": shown as "Only ride with other women". Null if no gender in the profile.
   sameGenderLabel: string | null;
   payApps: string[]; // from the profile
@@ -53,19 +59,16 @@ export type TripFormValues = {
   partySize?: number;
   largeBags?: number;
   smallBags?: number;
-  flightNumber?: string;
-  flightTime?: string; // "2026-12-12T10:05"
   airportTerminal?: string;
   campusSpotId?: string; // a spot id, or "other"
   campusSpotNote?: string;
-  fareEstimate?: string; // dollars
   notes?: string;
   sameGenderOnly?: boolean;
   appSplitOnly?: boolean;
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, sameGenderLabel, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
+  hotspots, campusSpots, campusLabel, campus, sameGenderLabel, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -78,6 +81,11 @@ export function TripForm({
   const [searching, setSearching] = useState(false);
   // "" = decide later, "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
+
+  // Rough fare for the whole car, from the distance to the destination.
+  const destinationPoint =
+    destination?.kind === "hotspot" ? destination.hotspot : destination?.kind === "place" ? destination.place : null;
+  const fare = destinationPoint ? estimateFareFromDistance(haversineKm(campus, destinationPoint)) : null;
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
   const terminals = destination?.kind === "hotspot" ? destination.hotspot.terminals : [];
@@ -235,38 +243,19 @@ export function TripForm({
         <p className="hint col-span-3">&ldquo;People&rdquo; includes you.</p>
       </fieldset>
 
-      {/* ── Flight (airports only) ── */}
-      {isAirport && (
-        <fieldset className="grid grid-cols-2 gap-3">
-          <legend className="label col-span-2">
-            Flight <span className="font-normal text-stone-400">(optional)</span>
-          </legend>
-          <div>
-            <label className="text-xs font-medium text-stone-600" htmlFor="flightNumber">Flight number</label>
-            <input id="flightNumber" name="flightNumber" maxLength={10} placeholder="UA 1520" defaultValue={initial?.flightNumber} className="input" />
-          </div>
-          <div>
-            <label className="text-xs font-medium text-stone-600" htmlFor="flightTime">
-              {direction === "FROM_CAMPUS" ? "Departs" : "Lands"}
-            </label>
-            <input id="flightTime" name="flightTime" type="datetime-local" defaultValue={initial?.flightTime} className="input" />
-          </div>
-          {terminals.length > 0 && (
-            <div className="col-span-2">
-              <label className="text-xs font-medium text-stone-600" htmlFor="airportTerminal">
-                {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}
-              </label>
-              {/* key: reset the choice if the airport changes */}
-              <select key={destination?.kind === "hotspot" ? destination.hotspot.id : ""} id="airportTerminal" name="airportTerminal" defaultValue={initial?.airportTerminal ?? ""} className="input">
-                <option value="">Not sure yet</option>
-                {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-          )}
-          <p className="hint col-span-2">
-            Only you see the flight number. Others see the time and terminal.
-          </p>
-        </fieldset>
+      {/* ── Terminal (airports with terminals only) ── */}
+      {isAirport && terminals.length > 0 && (
+        <div>
+          <label className="label" htmlFor="airportTerminal">
+            {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}{" "}
+            <span className="font-normal text-stone-400">(optional)</span>
+          </label>
+          {/* key: reset the choice if the airport changes */}
+          <select key={destination?.kind === "hotspot" ? destination.hotspot.id : ""} id="airportTerminal" name="airportTerminal" defaultValue={initial?.airportTerminal ?? ""} className="input">
+            <option value="">Not sure yet</option>
+            {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
       )}
 
       {/* ── Where on campus (private) ── */}
@@ -312,17 +301,17 @@ export function TripForm({
         </fieldset>
       )}
 
-      {/* ── Extras ── */}
-      <div>
-        <label className="label" htmlFor="fareEstimate">
-          Fare estimate for the whole car <span className="font-normal text-stone-400">(optional)</span>
-        </label>
-        <div className="relative">
-          <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500">$</span>
-          <input id="fareEstimate" name="fareEstimate" inputMode="decimal" placeholder="e.g. 65" defaultValue={initial?.fareEstimate} className="input pl-7" />
+      {/* ── Price estimate (worked out for you) ── */}
+      {fare && (
+        <div className="rounded-xl bg-stone-50 p-3">
+          <p className="label mb-0">Estimated price</p>
+          <p className="text-sm text-stone-700">
+            <strong>{formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })}</strong> for the car ·{" "}
+            <strong>{formatRange(perPersonRange(fare, MAX_PASSENGERS))}</strong> each with {MAX_PASSENGERS} riders
+          </p>
+          <p className="hint">Estimate · check Uber/Lyft for the real price.</p>
         </div>
-        <p className="hint">Check Uber or Lyft. Leave blank for a rough estimate.</p>
-      </div>
+      )}
 
       <div>
         <label className="label" htmlFor="notes">
@@ -331,14 +320,6 @@ export function TripForm({
         <textarea id="notes" name="notes" rows={2} maxLength={300} className="input" placeholder="e.g. Flexible by 30 min, quiet ride preferred" defaultValue={initial?.notes} />
         <p className="hint">Every student at your school sees this. No phone numbers or addresses.</p>
       </div>
-
-      {/* These fields aren't shown for non-airport trips but the server expects them. */}
-      {!isAirport && (
-        <>
-          <input type="hidden" name="flightNumber" value="" />
-          <input type="hidden" name="flightTime" value="" />
-        </>
-      )}
 
       {/* ── Same-gender ride (optional) ── */}
       <div className="rounded-xl bg-stone-50 p-3">

@@ -11,7 +11,7 @@ import { localDateString, localTimeString } from "@/lib/time";
 /** My upcoming trips that are still looking for a ride. */
 export async function myOpenTrips(userId: string) {
   return prisma.trip.findMany({
-    where: { userId, status: "OPEN", latestDeparture: { gte: new Date() } },
+    where: { userId, status: "OPEN", listed: true, latestDeparture: { gte: new Date() } },
     orderBy: { earliestDeparture: "asc" },
   });
 }
@@ -51,6 +51,7 @@ export async function findMatchesForTrip(trip: Trip, viewerId: string): Promise<
       schoolId: trip.schoolId,
       direction: trip.direction,
       status: "OPEN",
+      listed: true,
       userId: { notIn: [viewerId, ...blocked] },
       user: { status: { in: ["ACTIVE", "FLAGGED"] } },
       earliestDeparture: { lt: trip.latestDeparture },

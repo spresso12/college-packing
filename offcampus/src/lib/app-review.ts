@@ -6,8 +6,7 @@
 //   APP_REVIEW_CODE=<a long random code>      (at least 12 letters/numbers)
 // The reviewer types that email, then that code on the "Check your email"
 // page. No email is sent. Remove both settings once the app is approved.
-import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "@/lib/db";
+import { makeSignInToken } from "@/lib/password-login";
 
 const MIN_CODE_LENGTH = 12;
 
@@ -29,9 +28,5 @@ export function isReviewEmail(email: string): boolean {
 export async function reviewSignInToken(email: string, typedCode: string): Promise<string | null> {
   const s = settings();
   if (!s || s.email !== email || s.code !== typedCode) return null;
-  const token = randomBytes(16).toString("hex").toUpperCase();
-  // Auth.js stores sha256(token + AUTH_SECRET), never the token itself.
-  const hashed = createHash("sha256").update(`${token}${process.env.AUTH_SECRET ?? ""}`).digest("hex");
-  await prisma.verificationToken.create({ data: { identifier: email, token: hashed, expires: new Date(Date.now() + 5 * 60_000) } });
-  return token;
+  return makeSignInToken(email);
 }

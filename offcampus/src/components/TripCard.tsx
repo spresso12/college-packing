@@ -1,8 +1,10 @@
 import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
-import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
+import { formatDayLabel, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
 import { CATEGORY_LABELS } from "@/lib/hotspots";
+import { formatRange } from "@/lib/cost";
+import { shareFor } from "@/lib/pools";
 
 type Props = {
   trip: TripWithPeople;
@@ -10,10 +12,14 @@ type Props = {
   isMine: boolean;
   showDay?: boolean; // the board shows the day in a heading instead
   note?: string; // green badge, e.g. "Fits your trip"
+  /** When given, shows "~$X each if you join" (the fare split with you). */
+  campus?: { lat: number; lng: number };
 };
 
 /** One trip on the ride board or in "My trips". */
-export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Props) {
+export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus }: Props) {
+  // Estimated fare for the car, split between their group and you (1 person).
+  const share = campus && !isMine ? formatRange(shareFor([trip, { ...trip, partySize: 1 }], campus).perPerson) : null;
   const { from, to } = routeLabel(trip.direction, trip.placeName);
   const icon = trip.hotspot ? CATEGORY_LABELS[trip.hotspot.category].icon : "📍";
   const bags = [
@@ -33,6 +39,7 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Prop
             {showDay && `${formatDayLabel(trip.earliestDeparture, timeZone)} · `}
             {formatWindow(trip.earliestDeparture, trip.latestDeparture, timeZone)}
           </p>
+          {share && <p className="text-sm font-medium text-emerald-800">~{share} each if you join</p>}
           <p className="mt-1 text-xs text-stone-500">
             {isMine ? "You" : trip.user.firstName}
             {trip.user.classYear && !isMine && ` · ${trip.user.classYear}`}
@@ -44,11 +51,6 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Prop
             {isMine && <span className="rounded-full bg-brand-100 px-2 py-0.5 font-medium text-brand-700">Your trip</span>}
             {trip.status !== "OPEN" && (
               <span className="rounded-full bg-stone-200 px-2 py-0.5 font-medium text-stone-700">{trip.status.toLowerCase()}</span>
-            )}
-            {trip.flightTime && (
-              <span className="rounded-full bg-sandstone-light px-2 py-0.5 text-stone-800">
-                ✈️ Flight {formatTime(trip.flightTime, timeZone)}
-              </span>
             )}
             {trip.appSplitOnly ? (
               <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">💳 Uber Split Fare riders only</span>

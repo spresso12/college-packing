@@ -4,6 +4,8 @@ import { MATCH_FAILURE_MESSAGES } from "@/lib/matching";
 export const POOL_ERRORS: Record<string, string> = {
   ...MATCH_FAILURE_MESSAGES,
   trip: "Pick one of your upcoming trips to join with.",
+  join_details: "Choose how many people (1–4) and suitcases you're bringing.",
+  pay_apps: "Add how you'll pay your share in your profile first.",
   too_many: "You have 5 join requests waiting. Withdraw one before asking again.",
   unavailable: "That ride isn't available.",
   already: "You've already asked to join (or you're in) this pool.",

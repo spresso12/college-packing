@@ -347,6 +347,12 @@ model Trip {
   // Flight sync — LATER. When set, the departure window was auto-suggested.
   flightSyncedAt DateTime?
 
+  // false = made automatically when the student tapped "Request to join" on
+  // someone else's ride without posting a trip of their own. It isn't shown in
+  // Rides or offered as a match to others; it only exists so the pool, the cost
+  // split and the safety features work the same for every rider.
+  listed Boolean @default(true)
+
   status      TripStatus @default(OPEN)
   cancelledAt DateTime?
   createdAt   DateTime   @default(now())

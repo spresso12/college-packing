@@ -32,6 +32,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const where: Prisma.TripWhereInput = {
     schoolId: user.schoolId, // never show other schools' trips
     status: "OPEN",
+    listed: true, // "joined someone's ride" trips aren't shown (see Trip.listed)
     latestDeparture: { gte: now }, // hide trips whose window has passed
     userId: { notIn: blocked },
     user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
@@ -129,7 +130,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             </p>
           </div>
           {airportTrips.map((trip) => (
-            <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay />
+            <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay campus={{ lat: school.campusLat, lng: school.campusLng }} />
           ))}
           <div className="grid grid-cols-2 gap-2">
             <Link href="/trips/new" className="btn-primary py-2">Post a trip</Link>
@@ -212,6 +213,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
                 trip={trip}
                 timeZone={tz}
                 isMine={trip.userId === user.id}
+                campus={{ lat: school.campusLat, lng: school.campusLng }}
                 note={trip.userId !== user.id && fitsMine([trip]) ? "Fits your trip" : undefined}
               />
             ))}

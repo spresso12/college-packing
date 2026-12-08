@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { INVITE_COOKIE, isInviteCode } from "@/lib/invites";
 import { HOUR, isRateLimited } from "@/lib/rate-limit";
 import { isReviewEmail, reviewSignInToken } from "@/lib/app-review";
+import { isPasswordEmail, passwordSignInToken } from "@/lib/password-login";
 
 export type SignInState = { error?: string; go?: string } | undefined;
 
@@ -37,6 +38,19 @@ export async function enterSignInCode(_prev: SignInState, formData: FormData): P
   return { go: `/api/auth/callback/resend?${new URLSearchParams({ callbackUrl: "/board", token: code, email })}` };
 }
 
+/** The owner's password (only for OWNER_EMAIL, see src/lib/password-login.ts). */
+export async function enterPassword(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = (await cookies()).get(SIGNIN_EMAIL_COOKIE)?.value;
+  if (!email || !isPasswordEmail(email)) return { error: "That took too long. Start again." };
+  // 10 tries per 15 minutes stops anyone guessing.
+  if (await isRateLimited(`signin-password:${email}`, 10, 15 * 60_000)) {
+    return { error: "Too many tries. Wait 15 minutes." };
+  }
+  const token = await passwordSignInToken(email, String(formData.get("password") ?? ""));
+  if (!token) return { error: "That password isn't right." };
+  return { go: `/api/auth/callback/resend?${new URLSearchParams({ callbackUrl: "/board", token, email })}` };
+}
+
 export async function requestSignInLink(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
 
@@ -49,6 +63,13 @@ export async function requestSignInLink(_prev: SignInState, formData: FormData):
     return {
       error: `OffCampus isn't available for @${domain} yet. Sign up with your school email, like you@stanford.edu.`,
     };
+  }
+
+  // The owner's account signs in with a password instead (see src/lib/password-login.ts).
+  // Checked before the email limits below, since no email is sent.
+  if (isPasswordEmail(email)) {
+    (await cookies()).set(SIGNIN_EMAIL_COOKIE, email, { httpOnly: true, sameSite: "lax", maxAge: 15 * 60, path: "/" });
+    redirect("/signin/password");
   }
 
   // Anti-abuse: at most 5 sign-in emails per address and 20 per network per hour.

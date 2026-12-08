@@ -60,7 +60,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       generateVerificationToken: newInviteCode,
       // We send the email ourselves so development can print it to the terminal.
       async sendVerificationRequest({ identifier, url, token }) {
-        await sendEmail({ to: identifier, ...signInEmail(url, token) });
+        // School email security (like Stanford's) opens every link in an email
+        // to scan it, which would use up the one-time link before the student
+        // taps it. So the email links to /signin/confirm, a page with a
+        // "Sign in" button. Scanners open pages but never press buttons.
+        const link = new URL(url);
+        const confirm = new URL("/signin/confirm", link.origin);
+        confirm.search = link.search;
+        await sendEmail({ to: identifier, ...signInEmail(confirm.toString(), token) });
       },
     }),
   ],

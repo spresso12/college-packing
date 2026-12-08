@@ -103,3 +103,23 @@ export function formatDayLabel(date: Date, timeZone: string, now: Date = new Dat
   if (day === addDays(today, 1)) return "Tomorrow";
   return new Intl.DateTimeFormat("en-US", { timeZone, weekday: "short", month: "short", day: "numeric" }).format(date);
 }
+
+/**
+ * Starting times for "Post a trip": now rounded to the nearest 15 minutes,
+ * until 2 hours later, on the school's clock. Kept on one day: late at night
+ * the window ends at 23:45 instead of running past midnight.
+ *   e.g. 3:07pm -> { date: today, earliest: "15:00", latest: "17:00" }
+ */
+export function defaultTripWindow(now: Date, timeZone: string): { date: string; earliest: string; latest: string } {
+  const QUARTER = 15 * 60_000;
+  // Rounding the real moment works because every time zone we serve is a
+  // whole number of quarter hours away from UTC.
+  const start = new Date(Math.round(now.getTime() / QUARTER) * QUARTER);
+  const date = localDateString(start, timeZone);
+  let earliest = localTimeString(start, timeZone);
+  const end = new Date(start.getTime() + 2 * 3_600_000);
+  let latest = localDateString(end, timeZone) === date ? localTimeString(end, timeZone) : "23:45";
+  // Latest has to be after earliest.
+  if (earliest >= latest) earliest = "23:30";
+  return { date, earliest, latest };
+}

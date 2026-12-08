@@ -29,6 +29,7 @@ export async function alertsForNewTrip(
       schoolId: trip.schoolId,
       direction: trip.direction,
       status: "OPEN",
+      listed: true,
       userId: { notIn: notInvolved },
       user: { status: { in: ["ACTIVE", "FLAGGED"] } },
       earliestDeparture: { lt: trip.latestDeparture },

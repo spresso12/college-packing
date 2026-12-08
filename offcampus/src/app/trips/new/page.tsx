@@ -1,7 +1,7 @@
 import { payAppsLabel } from "@/lib/profile-options";
 import { requireProfile } from "@/lib/session";
 import { CATEGORY_LABELS, listHotspots } from "@/lib/hotspots";
-import { addDays, isDateString, isTimeString, localDateString } from "@/lib/time";
+import { addDays, defaultTripWindow, isDateString, isTimeString, localDateString } from "@/lib/time";
 import { MAX_DAYS_AHEAD } from "@/lib/trip-rules";
 import { prisma } from "@/lib/db";
 import { TripForm, type CampusSpotOption, type HotspotOption } from "./TripForm";
@@ -31,9 +31,14 @@ export default async function NewTripPage({
     icon: CATEGORY_LABELS[h.category].icon,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
+    lat: h.lat,
+    lng: h.lng,
   }));
 
   const today = localDateString(new Date(), user.school.timezone);
+  // With no times in the link, start from now (rounded to 15 minutes) until 2 hours later.
+  const fallback = defaultTripWindow(new Date(), user.school.timezone);
+  const linkHasTimes = earliest && isTimeString(earliest) && latest && isTimeString(latest);
 
   return (
     <div className="space-y-4 pt-4">
@@ -46,6 +51,7 @@ export default async function NewTripPage({
           payAppsText={payAppsLabel(user.payApps)}
           sameGenderLabel={user.gender ? { WOMAN: "women", MAN: "men", NONBINARY: "non-binary students" }[user.gender] : null}
           campusLabel="Campus"
+          campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
           today={today}
           maxDate={addDays(today, MAX_DAYS_AHEAD)}
           // /trips/new?to=sfo preselects a hotspot (used by links on the board)
@@ -53,9 +59,9 @@ export default async function NewTripPage({
           // Only pass along values that look valid; the server re-checks anyway.
           initial={{
             direction: dir === "FROM_CAMPUS" || dir === "TO_CAMPUS" ? dir : undefined,
-            date: date && isDateString(date) ? date : undefined,
-            earliest: earliest && isTimeString(earliest) ? earliest : undefined,
-            latest: latest && isTimeString(latest) ? latest : undefined,
+            date: date && isDateString(date) ? date : fallback.date,
+            earliest: linkHasTimes ? earliest : fallback.earliest,
+            latest: linkHasTimes ? latest : fallback.latest,
           }}
         />
       </div>

@@ -6,11 +6,12 @@
 // Errors come back as ?error=<code> on the page; codes are explained in
 // POOL_ERRORS (src/app/pools/errors.ts).
 import { redirect } from "next/navigation";
+import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
-import { checkGroup } from "@/lib/matching";
+import { approvedTrips, canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
+import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
@@ -27,8 +28,15 @@ function fail(path: string, code: string): never {
 }
 
 /**
- * "Request to join" with one of my trips.
+ * "Request to join" someone else's ride.
  * The target is either a pool (poolId) or another student's trip (targetTripId).
+ *
+ * Two ways in:
+ *   - with one of my posted trips (myTripId), or
+ *   - straight away, without posting anything (no myTripId). Then we make a
+ *     hidden trip for me that copies the ride's destination and shared time
+ *     window (Trip.listed = false), so pools, the cost split and safety
+ *     features work exactly the same for every rider.
  */
 export async function requestToJoin(formData: FormData) {
   const user = await requireProfile();
@@ -36,12 +44,6 @@ export async function requestToJoin(formData: FormData) {
   const poolIdInput = String(formData.get("poolId") ?? "");
   const targetTripId = String(formData.get("targetTripId") ?? "");
   const backTo = poolIdInput ? `/pools/${poolIdInput}` : `/trips/${targetTripId}`;
-
-  // My trip must be mine, open, and still upcoming.
-  const myTrip = await prisma.trip.findFirst({
-    where: { id: myTripId, userId: user.id, status: "OPEN", latestDeparture: { gte: new Date() } },
-  });
-  if (!myTrip) fail(backTo, "trip");
 
   // Owe a booker money from an earlier ride? Settle up before joining another.
   if (await hasUnsettledShare(user.id)) fail(backTo, "settle_up");
@@ -51,55 +53,118 @@ export async function requestToJoin(formData: FormData) {
 
   const blocked = await blockedUserIds(user.id);
 
-  // Find the pool, or create one around the other student's trip.
-  let poolId = poolIdInput;
-  if (!poolId) {
-    const target = await prisma.trip.findFirst({
-      where: { id: targetTripId, schoolId: user.schoolId, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: new Date() } },
-    });
+  // ── What am I joining? A pool, or a single trip (maybe already in a pool). ──
+  let existingPool = poolIdInput
+    ? await prisma.pool.findFirst({ where: { id: poolIdInput, schoolId: user.schoolId }, include: poolInclude })
+    : null;
+  if (poolIdInput && !existingPool) fail(backTo, "unavailable");
+  const target = poolIdInput
+    ? null
+    : await prisma.trip.findFirst({
+        where: { id: targetTripId, schoolId: user.schoolId, listed: true, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: new Date() } },
+      });
+  if (!poolIdInput) {
     if (!target || target.userId === user.id || blocked.includes(target.userId)) fail(backTo, "unavailable");
+    existingPool = await findPoolForTrip(target.id);
+  }
+  // The trips I'd be riding with.
+  const groupTrips = existingPool ? approvedTrips(existingPool) : [target!];
+  if (groupTrips.length === 0) fail(backTo, "unavailable");
 
+  // Already asked (or in)? Stop before making anything.
+  if (existingPool) {
+    const me = existingPool.members.find((m) => m.userId === user.id);
+    if (me?.status === "APPROVED" || me?.status === "REQUESTED") fail(`/pools/${existingPool.id}`, "already");
+    if (me?.status === "DECLINED") fail(`/pools/${existingPool.id}`, "declined");
+  }
+
+  // ── My side of the ride ──
+  let myTrip: Trip;
+  if (myTripId) {
+    // One of my posted trips: it must be mine, open, and still upcoming.
+    const mine = await prisma.trip.findFirst({
+      where: { id: myTripId, userId: user.id, status: "OPEN", latestDeparture: { gte: new Date() } },
+    });
+    if (!mine) fail(backTo, "trip");
+    myTrip = mine;
+  } else {
+    // No trip posted: copy the ride. Only people and suitcases come from the form.
+    const partySize = Math.round(Number(formData.get("partySize") ?? 1));
+    const largeBags = Math.round(Number(formData.get("largeBags") ?? 0));
+    if (!(partySize >= 1 && partySize <= 4) || !(largeBags >= 0 && largeBags <= 6)) fail(backTo, "join_details");
+    if (user.payApps.length === 0) fail(backTo, "pay_apps");
+    const base = groupTrips[0];
+    const window = intersectWindows(groupTrips.map(windowOf)) ?? windowOf(base);
+    const draft = {
+      schoolId: user.schoolId,
+      direction: base.direction,
+      hotspotId: base.hotspotId,
+      placeName: base.placeName,
+      placeLat: base.placeLat,
+      placeLng: base.placeLng,
+      clusterId: base.clusterId,
+      // Same terminal as the ride (airports): it's where they're all going.
+      airportTerminal: base.airportTerminal,
+      earliestDeparture: window.start,
+      latestDeparture: window.end,
+      partySize,
+      largeBags,
+      smallBags: 0,
+      riderGender: user.gender, // private copy, used only for matching
+      canUberSplit: user.payApps.includes("UBER"),
+      listed: false,
+    };
+    // Check it fits (seats, luggage, same-gender, Uber-only) before saving anything.
+    const fit = checkGroup([...groupTrips, { ...draft, id: "new", userId: user.id }]);
+    if (!fit.ok) fail(backTo, fit.reason);
+    myTrip = await prisma.trip.create({ data: { ...draft, userId: user.id } });
+  }
+
+  // If anything below stops the request, a trip we just made is cancelled again.
+  const failJoin = async (path: string, code: string): Promise<never> => {
+    if (!myTripId) await prisma.trip.update({ where: { id: myTrip.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    fail(path, code);
+  };
+
+  // Find the pool, or create one around the other student's trip.
+  let poolId = existingPool?.id ?? "";
+  if (!poolId && target) {
     // Check the two trips fit together before creating anything.
     const pairCheck = checkGroup([target, myTrip]);
-    if (!pairCheck.ok) fail(backTo, pairCheck.reason);
+    if (!pairCheck.ok) await failJoin(backTo, pairCheck.reason);
 
-    const existing = await findPoolForTrip(target.id);
-    if (existing) {
-      poolId = existing.id;
-    } else {
-      const created = await prisma.pool.create({
-        data: {
-          schoolId: target.schoolId,
-          creatorId: target.userId,
-          bookerId: target.userId, // the organizer books by default; changeable in Milestone 4
-          direction: target.direction,
-          hotspotId: target.hotspotId,
-          placeName: target.placeName,
-          placeLat: target.placeLat,
-          placeLng: target.placeLng,
-          windowStart: target.earliestDeparture,
-          windowEnd: target.latestDeparture,
-          members: { create: { userId: target.userId, tripId: target.id, status: "APPROVED" } },
-        },
-      });
-      await syncPool(prisma, created.id);
-      poolId = created.id;
-    }
+    const created = await prisma.pool.create({
+      data: {
+        schoolId: target.schoolId,
+        creatorId: target.userId,
+        bookerId: target.userId, // the organizer books by default; changeable in Milestone 4
+        direction: target.direction,
+        hotspotId: target.hotspotId,
+        placeName: target.placeName,
+        placeLat: target.placeLat,
+        placeLng: target.placeLng,
+        windowStart: target.earliestDeparture,
+        windowEnd: target.latestDeparture,
+        members: { create: { userId: target.userId, tripId: target.id, status: "APPROVED" } },
+      },
+    });
+    await syncPool(prisma, created.id);
+    poolId = created.id;
   }
 
   const pool = await prisma.pool.findFirst({ where: { id: poolId, schoolId: user.schoolId }, include: poolInclude });
-  if (!pool) fail(backTo, "unavailable");
+  if (!pool) return failJoin(backTo, "unavailable");
   const poolPath = `/pools/${pool.id}`;
 
   // Nobody I've blocked (or who blocked me) can be in the pool.
-  if (pool.members.some((m) => m.status === "APPROVED" && blocked.includes(m.userId))) fail(backTo, "unavailable");
+  if (pool.members.some((m) => m.status === "APPROVED" && blocked.includes(m.userId))) await failJoin(backTo, "unavailable");
 
   const existingMember = pool.members.find((m) => m.userId === user.id);
-  if (existingMember?.status === "APPROVED" || existingMember?.status === "REQUESTED") fail(poolPath, "already");
-  if (existingMember?.status === "DECLINED") fail(poolPath, "declined");
+  if (existingMember?.status === "APPROVED" || existingMember?.status === "REQUESTED") await failJoin(poolPath, "already");
+  if (existingMember?.status === "DECLINED") await failJoin(poolPath, "declined");
 
   const check = canJoin(pool, myTrip);
-  if (!check.ok) fail(poolPath, check.reason);
+  if (!check.ok) await failJoin(poolPath, check.reason);
 
   await prisma.poolMember.upsert({
     where: { poolId_userId: { poolId: pool.id, userId: user.id } },
@@ -139,13 +204,20 @@ export async function respondToRequest(formData: FormData) {
 
   if (!approve) {
     await prisma.poolMember.update({ where: { id: member.id }, data: { status: "DECLINED" } });
+    // They joined without posting a trip: the hidden copy isn't needed any more.
+    const unlisted = member.trip && !member.trip.listed;
+    if (unlisted) {
+      await prisma.trip.update({ where: { id: member.trip!.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    }
     queueNotifications([
       {
         userId: member.userId,
         type: "POOL_UPDATED",
         title: `Your request for the ride to ${pool.placeName} wasn't accepted`,
-        body: "Your trip is still listed in Rides, and other rides may fit. Check your suggested matches.",
-        url: member.tripId ? `/trips/${member.tripId}` : "/board",
+        body: unlisted
+          ? "Other rides may fit. Have a look in Rides, or post your own trip."
+          : "Your trip is still listed in Rides, and other rides may fit. Check your suggested matches.",
+        url: member.tripId && !unlisted ? `/trips/${member.tripId}` : "/board",
       },
     ]);
     redirect(poolPath);
@@ -197,11 +269,16 @@ export async function leavePool(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
 
-  const member = await prisma.poolMember.findUnique({ where: { poolId_userId: { poolId, userId: user.id } } });
+  const member = await prisma.poolMember.findUnique({ where: { poolId_userId: { poolId, userId: user.id } }, include: { trip: true } });
   if (!member || (member.status !== "APPROVED" && member.status !== "REQUESTED")) redirect(`/pools/${poolId}`);
+  // Joined without posting a trip? Leaving cancels that hidden trip too.
+  const unlisted = Boolean(member.trip && !member.trip.listed);
 
   let late = false;
   await prisma.$transaction(async (tx) => {
+    if (unlisted) {
+      await tx.trip.update({ where: { id: member.tripId! }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    }
     if (member.status === "REQUESTED") {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
@@ -211,7 +288,7 @@ export async function leavePool(formData: FormData) {
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName ?? "Someone"} left the pool`);
     // My trip goes back on the board so I can find another ride.
-    if (member.tripId) {
+    if (member.tripId && !unlisted) {
       await tx.trip.updateMany({
         where: { id: member.tripId, status: "POOLED", latestDeparture: { gte: new Date() } },
         data: { status: "OPEN" },
@@ -238,7 +315,7 @@ export async function leavePool(formData: FormData) {
   }
 
   const flag = member.status === "REQUESTED" ? "withdrawn=1" : late ? "left=late" : "left=1";
-  redirect(member.tripId ? `/trips/${member.tripId}?${flag}` : "/trips");
+  redirect(member.tripId && !unlisted ? `/trips/${member.tripId}?${flag}` : "/board");
 }
 
 /**

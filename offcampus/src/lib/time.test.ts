@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatDayLabel, isTimeString, localDateString, localTimeString, zonedToUtc } from "./time";
+import { addDays, defaultTripWindow, formatDayLabel, isTimeString, localDateString, localTimeString, zonedToUtc } from "./time";
 
 const LA = "America/Los_Angeles";
 
@@ -53,5 +53,25 @@ describe("isTimeString", () => {
     expect(isTimeString("23:59")).toBe(true);
     expect(isTimeString("24:00")).toBe(false);
     expect(isTimeString("6:30")).toBe(false);
+  });
+});
+
+describe("defaultTripWindow", () => {
+  const tz = "America/Los_Angeles";
+  // Builds a moment from Stanford wall-clock time.
+  const at = (time: string) => zonedToUtc("2026-12-12", time, tz);
+
+  it("rounds to the nearest 15 minutes and adds 2 hours", () => {
+    expect(defaultTripWindow(at("15:07"), tz)).toEqual({ date: "2026-12-12", earliest: "15:00", latest: "17:00" });
+    expect(defaultTripWindow(at("15:08"), tz)).toEqual({ date: "2026-12-12", earliest: "15:15", latest: "17:15" });
+  });
+
+  it("ends at 23:45 instead of running past midnight", () => {
+    expect(defaultTripWindow(at("22:40"), tz)).toEqual({ date: "2026-12-12", earliest: "22:45", latest: "23:45" });
+    expect(defaultTripWindow(at("23:44"), tz)).toEqual({ date: "2026-12-12", earliest: "23:30", latest: "23:45" });
+  });
+
+  it("moves to the next day just before midnight", () => {
+    expect(defaultTripWindow(at("23:55"), tz)).toEqual({ date: "2026-12-13", earliest: "00:00", latest: "02:00" });
   });
 });

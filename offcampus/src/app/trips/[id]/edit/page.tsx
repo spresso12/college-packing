@@ -43,6 +43,8 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     icon: CATEGORY_LABELS[h.category].icon,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
+    lat: h.lat,
+    lng: h.lng,
   }));
   // A trip's hotspot may have been hidden since it was posted: keep it selectable.
   const hotspotStillListed = !trip.hotspotId || options.some((h) => h.id === trip.hotspotId);
@@ -66,12 +68,9 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     partySize: trip.partySize,
     largeBags: trip.largeBags,
     smallBags: trip.smallBags,
-    flightNumber: trip.flightNumber ?? undefined,
-    flightTime: trip.flightTime ? `${localDateString(trip.flightTime, tz)}T${localTimeString(trip.flightTime, tz)}` : undefined,
     airportTerminal: trip.airportTerminal ?? undefined,
     campusSpotId: spotStillListed ? (trip.campusSpotId ?? (trip.campusSpotNote ? "other" : "")) : "other",
     campusSpotNote: (spotStillListed ? trip.campusSpotNote : [retiredSpot?.name, trip.campusSpotNote].filter(Boolean).join(", ").slice(0, 80)) || undefined,
-    fareEstimate: trip.costEstimateCents != null ? String(trip.costEstimateCents / 100) : undefined,
     notes: trip.notes ?? undefined,
     sameGenderOnly: trip.sameGenderOnly,
     appSplitOnly: trip.appSplitOnly,
@@ -98,6 +97,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
             payAppsText={payAppsLabel(user.payApps)}
             sameGenderLabel={user.gender ? { WOMAN: "women", MAN: "men", NONBINARY: "non-binary students" }[user.gender] : null}
             campusLabel="Campus"
+            campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
             // Don't block saving a trip that's for today.
             today={today < localDateString(trip.earliestDeparture, tz) ? today : localDateString(trip.earliestDeparture, tz)}
             maxDate={addDays(today, MAX_DAYS_AHEAD)}

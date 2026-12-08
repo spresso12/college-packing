@@ -150,6 +150,11 @@ export async function syncPool(db: Db, poolId: string) {
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },
     data: { status: approved.length >= 2 ? "POOLED" : "OPEN" },
   });
+  // Someone who joined without posting a trip, and now rides alone (everyone
+  // else left): their trip is shown in Rides, so others can still join them.
+  if (approved.length === 1) {
+    await db.trip.updateMany({ where: { id: trips[0].id, listed: false }, data: { listed: true } });
+  }
 
   // The app picks (or updates) the meeting spot from the riders' choices,
   // unless the organizer already chose one themselves.

@@ -27,9 +27,6 @@ const TripSchema = z.object({
   largeBags: z.coerce.number().int().min(0).max(6),
   smallBags: z.coerce.number().int().min(0).max(6),
   notes: z.string().trim().max(300, "Notes must be 300 characters or less."),
-  flightNumber: z.string().trim().max(10),
-  flightTime: z.string(),
-  fareEstimate: z.string().trim(),
   airportTerminal: z.string().trim().max(40),
   campusSpotId: z.string(),
   campusSpotNote: z.string().trim().max(80, "Keep the campus spot short (80 characters)."),
@@ -88,22 +85,6 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
     return { error: "That much luggage won't fit in a standard car with your group. Consider booking an XL." };
   }
 
-  // ── Optional extras ──
-  let flightTime: Date | null = null;
-  if (input.flightTime) {
-    // <input type="datetime-local"> sends "2026-12-12T10:05"
-    const [d, t] = input.flightTime.split("T");
-    if (!isDateString(d ?? "") || !isTimeString(t?.slice(0, 5) ?? "")) return { error: "Check the flight time." };
-    flightTime = zonedToUtc(d, t.slice(0, 5), tz);
-  }
-
-  let costEstimateCents: number | null = null;
-  if (input.fareEstimate) {
-    const dollars = Number(input.fareEstimate.replace(/[$,]/g, ""));
-    if (!Number.isFinite(dollars) || dollars < 0 || dollars > 1000) return { error: "Check the fare estimate." };
-    costEstimateCents = Math.round(dollars * 100);
-  }
-
   // ── Pickup / drop-off spot on campus (private: only the pool sees it) ──
   let campusSpotId: string | null = null;
   if (input.campusSpotId && input.campusSpotId !== "other") {
@@ -138,9 +119,11 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
       largeBags: input.largeBags,
       smallBags: input.smallBags,
       notes: input.notes || null,
-      flightNumber: input.flightNumber.toUpperCase() || null,
-      flightTime,
-      costEstimateCents,
+      // The form no longer asks for a flight or a fare: clear any old values.
+      // Fares are estimated from distance instead (see lib/cost.ts).
+      flightNumber: null,
+      flightTime: null,
+      costEstimateCents: null,
       airportTerminal,
       campusSpotId,
       campusSpotNote,
