@@ -2,7 +2,6 @@
 // filled in with the trip's current details.
 import { placeMapQuery, spotNote, terminalSpots } from "@/lib/meetup";
 import Link from "next/link";
-import { shuttleOf } from "@/lib/shuttle";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -103,7 +102,6 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
             canWomenOnly={user.gender === "WOMAN"}
             hasGender={user.gender !== null}
             campusLabel={user.school.shortName}
-            shuttle={shuttleOf(user.school)}
             // Don't block saving a trip that's for today.
             today={today < localDateString(trip.earliestDeparture, tz) ? today : localDateString(trip.earliestDeparture, tz)}
             maxDate={addDays(today, MAX_DAYS_AHEAD)}

@@ -3,7 +3,6 @@
 // rides you could join; if there's none, you post yours (see TripForm).
 import { placeMapQuery, spotNote, terminalSpots } from "@/lib/meetup";
 import { payAppsLabel } from "@/lib/profile-options";
-import { shuttleOf } from "@/lib/shuttle";
 import { listHotspots } from "@/lib/hotspots";
 import { addDays, defaultTripWindow, isDateString, isTimeString, localDateString } from "@/lib/time";
 import { MAX_DAYS_AHEAD } from "@/lib/trip-rules";
@@ -54,7 +53,6 @@ export async function NewRideForm({ user, params }: { user: Awaited<ReturnType<t
       canWomenOnly={user.gender === "WOMAN"}
       hasGender={user.gender !== null}
       campusLabel={user.school.shortName}
-      shuttle={shuttleOf(user.school)}
       today={today}
       maxDate={addDays(today, MAX_DAYS_AHEAD)}
       firstName={user.firstName}

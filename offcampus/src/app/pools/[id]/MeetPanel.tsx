@@ -4,7 +4,7 @@
 // does one of them call the Uber/Lyft. Before the car is called there's no
 // license plate to look for, so this panel helps riders find each other:
 // big photos, a "how to find me" note, and who's already there. Tapping
-// "I'm here" tells the group chat.
+// "I've arrived" tells the group in the chat and by email.
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
 import { formatTime } from "@/lib/time";
@@ -50,7 +50,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
               </p>
               {m.findMeNote && <p className="truncate text-stone-600">&ldquo;{m.findMeNote}&rdquo;</p>}
             </div>
-            {/* Only what we know: they tapped "I'm here", or they haven't yet.
+            {/* Only what we know: they tapped "I've arrived", or they haven't yet.
                 (We never guess "on the way".) */}
             {(open || m.atMeetingSpotAt) && (
               <span className={`shrink-0 text-sm ${m.atMeetingSpotAt ? "font-semibold text-emerald-800" : "text-stone-600"}`}>
@@ -82,8 +82,8 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       ) : (
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
-          <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;m here</button>
-          <p className="mt-1 text-center text-sm text-stone-600">Tells your group in the chat that you&apos;ve arrived.</p>
+          <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;ve arrived</button>
+          <p className="mt-1 text-center text-sm text-stone-600">Tells your group in the chat and by email.</p>
         </form>
       )}
 

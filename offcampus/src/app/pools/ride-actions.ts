@@ -1,5 +1,5 @@
 "use server";
-// Day-of-ride and after-ride actions: meeting-spot check-ins ("I'm here"),
+// Day-of-ride and after-ride actions: meeting-spot check-ins ("I've arrived"),
 // safe-ride check-ins, the share-status link and no-show reports.
 // (There are no after-ride ratings: riders only report problems.)
 import { redirect } from "next/navigation";
@@ -36,10 +36,10 @@ async function myMembership(user: CurrentUser, poolId: string) {
 }
 
 /**
- * "I'm at the meeting spot." OffCampus riders meet in person BEFORE anyone
- * books, so the booker only calls the car once everyone is standing there.
- * Opens 1 hour before the pickup time. Send step=undo to take it back
- * ("I stepped away").
+ * "I've arrived" at the meeting spot: posts it in the group chat and emails
+ * the others. Riders meet in person first; once everyone is there, one of
+ * them calls an Uber or Lyft. Opens 1 hour before the leave time. Send
+ * step=undo to take it back ("I stepped away").
  */
 export async function arriveAtSpot(formData: FormData) {
   const user = await requireProfile();
@@ -63,14 +63,26 @@ export async function arriveAtSpot(formData: FormData) {
 
   const { everyoneHere, memberIds } = await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: new Date() } });
-    await postSystemMessage(tx, poolId, user.id, `${user.firstName} is at the meeting spot`);
+    await postSystemMessage(tx, poolId, user.id, `${user.firstName} has arrived at the meeting spot`);
     const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true, atMeetingSpotAt: true } });
     return { everyoneHere: members.length > 1 && members.every((m) => m.atMeetingSpotAt), memberIds: members.map((m) => m.userId) };
   });
 
-  // Last one there: tell the group it's time to book (the booker if one is
-  // chosen, otherwise everyone). Booked already? Nothing to do.
-  if (everyoneHere && !pool.bookedAt) {
+  // "I've arrived": email (and push) everyone else, so they know without
+  // checking the chat. Once per rider per ride, even if they step away and back.
+  if (!everyoneHere) {
+    queueNotifications(
+      forMembers(memberIds, user.id, {
+        type: "POOL_UPDATED",
+        title: `${user.firstName} has arrived at the meeting spot`,
+        body: `${user.firstName} is at ${pool.pickupSpot ?? "the meeting spot"}. Open the group chat to find each other.`,
+        url: `/messages/${poolId}`,
+        dedupeKey: `arrived:${poolId}:${user.id}`,
+      }),
+    );
+  }
+  // Last one there: tell everyone they're all here, so one of them can call the car.
+  if (everyoneHere) {
     queueNotifications(
       forMembers(memberIds, null, {
         type: "POOL_UPDATED",

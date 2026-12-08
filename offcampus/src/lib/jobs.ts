@@ -69,7 +69,7 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
           userId: m.userId,
           type: "DEPARTURE_REMINDER",
           title: `Your ride to ${pool.placeName} leaves in ${Math.max(1, Math.round(untilDeparture / MINUTE))} minutes (${formatTime(departure, tz)})`,
-          body: `${where} Head to the meeting spot now and tap "I'm here" when you arrive. Once everyone is there, one of you calls an Uber or Lyft.`,
+          body: `${where} Head to the meeting spot now and tap "I've arrived" when you get there. Once everyone is there, one of you calls an Uber or Lyft.`,
           url: `/pools/${pool.id}`,
           dedupeKey: `reminder30:${pool.id}:${m.userId}`,
         });

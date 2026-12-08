@@ -2,7 +2,7 @@
 // then does one of them call the Uber/Lyft. (Before the car is called there's
 // no license plate to look for, so riders need to find each other.)
 
-/** The meeting-spot check-in ("I'm here") opens this long before pickup. */
+/** The meeting-spot check-in ("I've arrived") opens this long before pickup. */
 export const MEET_OPENS_MINUTES = 60;
 
 /** Longest "how to find me" note, e.g. "red jacket, big blue suitcase". */
@@ -153,8 +153,8 @@ export function meetingSpotMessage(spot: string, note: string | null, who: strin
 }
 
 // ─────────────── Finding each other ───────────────
-// Riders find each other through the group chat: "I'm here" (MeetPanel)
-// posts "{name} is at the meeting spot", and anyone can just message.
+// Riders find each other through the group chat: "I've arrived" (MeetPanel)
+// posts "{name} has arrived at the meeting spot" and emails the others.
 
 /**
  * The one rule everyone must understand: OffCampus only matches you. Nobody
@@ -216,4 +216,4 @@ export function meetingMapUrl(pool: {
 }
 
 /** How riders find each other once they're at the meeting spot. */
-export const FIND_EACH_OTHER = "When you get there, message your group in the chat to say you've arrived.";
+export const FIND_EACH_OTHER = "When you get there, tap “I've arrived” on your ride. It tells your group in the chat and by email.";

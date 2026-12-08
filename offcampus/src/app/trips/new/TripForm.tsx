@@ -7,7 +7,7 @@ import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
 import { MAX_PARTY } from "@/lib/vehicle";
-import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
+import { CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { RequestNoteField } from "@/components/RequestNoteField";
 import { FIND_EACH_OTHER, mapSearchUrl } from "@/lib/meetup";
@@ -39,8 +39,6 @@ type Props = {
   hotspots: HotspotOption[];
   campusSpots: CampusSpotOption[];
   campusLabel: string;
-  /** The free campus shuttle (name + website), for "A free shuttle goes here". */
-  shuttle?: { name: string; url: string } | null;
   // Women-only rides: only women see the box (gender is private, in the profile).
   canWomenOnly: boolean;
   hasGender: boolean;
@@ -79,7 +77,7 @@ export type TripFormValues = {
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, shuttle, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
+  hotspots, campusSpots, campusLabel, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -249,21 +247,6 @@ export function TripForm({
           </div>
         )}
 
-        {destination?.kind === "hotspot" && destination.hotspot.servedByShuttle && (
-          <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            <Ico as={Bus} className="mr-1" />
-            {shuttle ? (
-              <>
-                The free {shuttle.name} shuttle goes here.{" "}
-                <a href={shuttle.url} target="_blank" rel="noreferrer" className="font-semibold underline">
-                  Routes and times ↗
-                </a>
-              </>
-            ) : (
-              "A free campus shuttle goes here."
-            )}
-          </p>
-        )}
         {/* Coming back: the one exact spot everyone meets at this place. */}
         {direction === "TO_CAMPUS" && destination?.kind === "hotspot" && destination.hotspot.pickupSpot && (
           <div className="mt-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm">

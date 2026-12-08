@@ -1,5 +1,4 @@
 import { Avatar } from "@/components/Avatar";
-import { shuttleOf } from "@/lib/shuttle";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +16,7 @@ import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
 import { cancelType, departureOf, shownScore } from "@/lib/reliability";
-import { Bus, Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
+import { Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
 export default async function TripPage({
@@ -31,7 +30,6 @@ export default async function TripPage({
   const { id } = await params;
   const { posted, left, withdrawn, error, edited } = await searchParams;
   const tz = user.school.timezone;
-  const shuttle = shuttleOf(user.school);
 
   const trip = await prisma.trip.findFirst({
     // schoolId keeps students from opening other schools' trips by guessing ids.
@@ -182,21 +180,6 @@ export default async function TripPage({
         {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-sm text-stone-600">(only you)</span></Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
         {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
-        {trip.hotspot?.servedByShuttle && (
-          <p className="text-emerald-800">
-            <Ico as={Bus} className="mr-1" />
-            {shuttle ? (
-              <>
-                The free {shuttle.name} shuttle also goes here.{" "}
-                <a href={shuttle.url} target="_blank" rel="noreferrer" className="font-semibold underline">
-                  Routes and times ↗
-                </a>
-              </>
-            ) : (
-              "A free campus shuttle also goes here."
-            )}
-          </p>
-        )}
       </section>
 
       {/* Who posted it */}
