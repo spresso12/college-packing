@@ -300,21 +300,18 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       ) : isMember ? (
         <>
           {isDone && <div className="rounded-2xl bg-stone-100 p-3 text-sm"><Ico as={Flag} className="mr-1" />This ride is over.</div>}
-          {/* ── The one thing everyone must understand: OffCampus doesn't call a
-              car. You meet first, THEN one of you calls the Uber or Lyft. ── */}
+          {/* ── How it works, said calmly (it's not a warning): OffCampus only
+              matches people. You meet first, THEN one of you calls the Uber or Lyft. ── */}
           {isLive && members.length >= 2 && (
-            <div className="rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-900">
-              <p className="font-bold">
-                <Ico as={TriangleAlert} className="mr-1" />Please note: nobody has called a car yet.
-              </p>
-              <p className="mt-1">
-                You&apos;ll meet your group at <strong>{pool.pickupSpot ?? "the meeting spot below"}</strong>{" "}
+            <div className="card text-stone-800">
+              <p>
+                <strong>Please note:</strong> you&apos;ll meet your group at <strong>{pool.pickupSpot ?? "the meeting spot below"}</strong>{" "}
                 {pool.pickupTime ? (
                   <>at <strong>{formatTime(pool.pickupTime, tz)}</strong></>
                 ) : (
                   <>between <strong>{formatWindow(pool.windowStart, pool.windowEnd, tz)}</strong></>
                 )}
-                . Once everyone is there, one of you calls an Uber or Lyft. Don&apos;t call it before you&apos;ve all met up.
+                . Once everyone is there, one of you calls an Uber or Lyft.
               </p>
             </div>
           )}

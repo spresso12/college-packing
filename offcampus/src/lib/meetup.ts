@@ -165,7 +165,7 @@ export const CAR_DESCRIPTION_MAX = 60;
  * Used in emails, the calendar event and the app.
  */
 export const MEET_THEN_CALL =
-  "Nobody has called a car yet. Meet your group at the meeting spot at the leave time. Once everyone is there, one of you calls an Uber or Lyft. Don't call it before you've all met up.";
+  "You'll meet your group at the meeting spot at the leave time. Once everyone is there, one of you calls an Uber or Lyft.";
 
 /**
  * What to search in Maps for each place's pickup spot (rides back to campus),
