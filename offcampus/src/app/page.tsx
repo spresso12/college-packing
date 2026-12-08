@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { ArrowRight, GraduationCap, Handshake, Plane, Smile, Sprout } from "lucide-react";
+import { HeroSignIn } from "@/components/HeroSignIn";
+import { GraduationCap, Handshake, Plane, Smile, Sprout } from "lucide-react";
 
 // Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
@@ -10,8 +10,14 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
   const { deleted } = await searchParams;
   // "Now at Stanford": comes from the schools in the database, so adding a
   // school (prisma/schools.ts) updates this line too.
-  const schools = await prisma.school.findMany({ where: { isActive: true }, select: { shortName: true }, orderBy: { createdAt: "asc" } });
+  const schools = await prisma.school.findMany({
+    where: { isActive: true },
+    select: { shortName: true, emailDomain: true },
+    orderBy: { createdAt: "asc" },
+  });
   const where = schools.map((s) => s.shortName).join(" · ") || "your campus";
+  // The example in the email box: "you@stanford.edu".
+  const domain = schools[0]?.emailDomain ?? "school.edu";
 
   return (
     <div className="space-y-8 pt-6">
@@ -45,15 +51,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
             Post your trip and get matched with verified students leaving at the same time so you can share an Uber
             or Lyft.
           </p>
-          <Link
-            href="/signin"
-            // The school's own colors only (white on the school color), made to stand
-            // out with a glow, a shadow and an arrow so it clearly reads as "tap here".
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-4 text-lg font-bold text-brand-700 shadow-lg shadow-black/30 ring-4 ring-white/30 transition hover:bg-stone-50 hover:ring-white/50 active:scale-[0.98]"
-          >
-            Get started with your school email
-            <ArrowRight aria-hidden strokeWidth={2.25} className="size-5" />
-          </Link>
+          <HeroSignIn domain={domain} />
         </div>
       </section>
 
