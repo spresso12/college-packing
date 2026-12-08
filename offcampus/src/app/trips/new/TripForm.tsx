@@ -34,6 +34,8 @@ type Props = {
   hotspots: HotspotOption[];
   campusSpots: CampusSpotOption[];
   campusLabel: string;
+  /** The free campus shuttle (name + website), for "A free shuttle goes here". */
+  shuttle?: { name: string; url: string } | null;
   campus: LatLng; // the school's center, for the fare estimate
   // Women-only rides: only women see the box (gender is private, in the profile).
   canWomenOnly: boolean;
@@ -71,7 +73,7 @@ export type TripFormValues = {
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
+  hotspots, campusSpots, campusLabel, shuttle, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -199,7 +201,17 @@ export function TripForm({
 
         {destination?.kind === "hotspot" && destination.hotspot.servedByShuttle && (
           <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            <Ico as={Bus} className="mr-1" />A free campus shuttle goes here.
+            <Ico as={Bus} className="mr-1" />
+            {shuttle ? (
+              <>
+                The free {shuttle.name} shuttle goes here.{" "}
+                <a href={shuttle.url} target="_blank" rel="noreferrer" className="font-semibold underline">
+                  Routes and times ↗
+                </a>
+              </>
+            ) : (
+              "A free campus shuttle goes here."
+            )}
           </p>
         )}
         {destination?.kind === "place" && (

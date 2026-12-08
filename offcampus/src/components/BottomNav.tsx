@@ -7,8 +7,8 @@ import { Car, Luggage, MessageCircle, Plus, Radar } from "lucide-react";
 
 const TABS = [
   { href: "/board", label: "Rides", icon: Car },
-  { href: "/nearby", label: "Near me", icon: Radar },
   { href: "/trips/new", label: "Post", icon: Plus },
+  { href: "/nearby", label: "Near me", icon: Radar },
   { href: "/trips", label: "My trips", icon: Luggage },
   // Your profile is the photo in the top bar.
   { href: "/messages", label: "Messages", icon: MessageCircle },

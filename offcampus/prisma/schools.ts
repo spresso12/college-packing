@@ -47,6 +47,9 @@ export type SchoolConfig = {
   timezone: string;
   // Buttons, links and the header use this color. A hex like "#8C1515".
   brandColor?: string;
+  // Extra settings. shuttle = the free campus shuttle, linked from
+  // "A free campus shuttle goes here" (see src/lib/shuttle.ts).
+  settings?: { shuttle?: { name: string; url: string } };
   hotspots: HotspotConfig[];
   campusSpots: CampusSpotConfig[];
   // Old spot slugs to hide (e.g. spots with no road). Hidden, not deleted,
@@ -62,6 +65,7 @@ export const SCHOOLS: SchoolConfig[] = [
     emailDomain: "stanford.edu",
     campusLabel: "Stanford campus",
     brandColor: "#8C1515", // Stanford cardinal red
+    settings: { shuttle: { name: "Marguerite", url: "https://transportation.stanford.edu/getting-stanford/marguerite" } },
     // Roughly the center of campus (near Tresidder / Main Quad).
     campusLat: 37.4268,
     campusLng: -122.1701,

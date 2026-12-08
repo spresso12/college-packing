@@ -1,4 +1,5 @@
 import { payAppsLabel } from "@/lib/profile-options";
+import { shuttleOf } from "@/lib/shuttle";
 import { requireProfile } from "@/lib/session";
 import { listHotspots } from "@/lib/hotspots";
 import { addDays, defaultTripWindow, isDateString, isTimeString, localDateString } from "@/lib/time";
@@ -51,6 +52,7 @@ export default async function NewTripPage({
           canWomenOnly={user.gender === "WOMAN"}
             hasGender={user.gender !== null}
           campusLabel={user.school.shortName}
+          shuttle={shuttleOf(user.school)}
           campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
           today={today}
           maxDate={addDays(today, MAX_DAYS_AHEAD)}

@@ -1,6 +1,7 @@
 // Edit one of your own upcoming trips. Uses the same form as "Post a trip",
 // filled in with the trip's current details.
 import Link from "next/link";
+import { shuttleOf } from "@/lib/shuttle";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -98,6 +99,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
             canWomenOnly={user.gender === "WOMAN"}
             hasGender={user.gender !== null}
             campusLabel={user.school.shortName}
+            shuttle={shuttleOf(user.school)}
             campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
             // Don't block saving a trip that's for today.
             today={today < localDateString(trip.earliestDeparture, tz) ? today : localDateString(trip.earliestDeparture, tz)}

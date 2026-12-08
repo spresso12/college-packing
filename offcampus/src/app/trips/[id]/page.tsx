@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/Avatar";
+import { shuttleOf } from "@/lib/shuttle";
 import { ReliabilityDot } from "@/components/ReliabilityDot";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,6 +35,7 @@ export default async function TripPage({
   const { posted, left, withdrawn, error, edited } = await searchParams;
   const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   const tz = user.school.timezone;
+  const shuttle = shuttleOf(user.school);
 
   const trip = await prisma.trip.findFirst({
     // schoolId keeps students from opening other schools' trips by guessing ids.
@@ -186,7 +188,19 @@ export default async function TripPage({
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
         {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
         {trip.hotspot?.servedByShuttle && (
-          <p className="text-emerald-800"><Ico as={Bus} className="mr-1" />A free campus shuttle also goes here.</p>
+          <p className="text-emerald-800">
+            <Ico as={Bus} className="mr-1" />
+            {shuttle ? (
+              <>
+                The free {shuttle.name} shuttle also goes here.{" "}
+                <a href={shuttle.url} target="_blank" rel="noreferrer" className="font-semibold underline">
+                  Routes and times ↗
+                </a>
+              </>
+            ) : (
+              "A free campus shuttle also goes here."
+            )}
+          </p>
         )}
       </section>
 
