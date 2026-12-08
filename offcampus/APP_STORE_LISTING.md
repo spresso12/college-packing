@@ -11,7 +11,7 @@ Split rides with classmates
 **Bundle ID:** `app.offcampus.ios` (must match Xcode and `capacitor.config.ts`)
 
 **Promotional text** (170 max; can be changed any time without review)
-Heading to SFO for break? Find verified Stanford students leaving at the same time and split one Uber or Lyft.
+Heading to the airport for break? Find verified students from your school leaving at the same time and split one Uber or Lyft.
 
 **Description**
 ```
@@ -25,6 +25,12 @@ OffCampus finds students leaving at the same time and going the same way. You ap
 
 MEET, THEN BOOK
 The app picks a meeting spot on a road where Uber and Lyft can pick up. Everyone checks in, then one person books the car and the fare is split with Uber Split Fare or a payment app.
+
+JUST LANDED? NEAR ME
+At the airport with no plan? Tap Near me to see other students around you heading back to campus right now, plus rides already leaving soon. Turn on airport alerts and your iPhone asks when you arrive at the airport.
+
+ONE PLACE FOR RIDE CHATS
+Every ride has its own group chat, all in the Messages tab.
 
 BUILT FOR SAFETY
 • Students only: everyone signs up with a school email
@@ -41,17 +47,18 @@ rideshare,carpool,airport,college,student,university,split,fare,sfo,campus,ride,
 ```
 
 **URLs**
-- Privacy Policy: `https://YOUR-DOMAIN/privacy`
-- Support URL: `https://YOUR-DOMAIN/guidelines` (or a page with your contact email)
+- Privacy Policy: `https://offcampusrides.com/privacy`
+- Support URL: `https://offcampusrides.com/guidelines`. That page has to show a real contact email,
+  so set `SUPPORT_EMAIL` in Vercel first. Right now the site shows a placeholder address.
 
 **What's new in this version:** First release.
 
 **Screenshots:** 6.9" iPhone (iPhone 16 Pro Max simulator), 3–5 of them:
-1. Find a ride
-2. A pool with riders
-3. The meeting spot and meet code
+1. Rides (the board)
+2. Near me, while looking
+3. A ride with its meeting spot
 4. Post a trip
-5. Pool chat
+5. Messages
 
 ---
 
@@ -69,7 +76,9 @@ To sign in: type the user name above, tap "Email me a sign-in link", then type t
 
 OffCampus lets verified students coordinate shared Uber/Lyft rides. It doesn't book rides or process payments: riders book in the Uber or Lyft app.
 
-User safety: "Report or block" next to every rider, "Report" on every chat message, and moderator tools. Account deletion: Profile → Delete my account.
+User safety: "Report" next to every rider (it also lets you block them), "Report" on every chat message, and moderator tools. Account deletion: tap your photo at the top → Delete my account.
+
+Location: "Near me" uses your location only while you're looking (you pick 10 to 90 minutes), rounds it to about 100 meters, and deletes it when you stop. Other students only see roughly how far away you are. "Airport alerts" (off by default, Near me → Airport alerts) uses iOS region monitoring for the nearby airports, so the "Always" permission lets your iPhone tell you when you arrive at an airport, even with the app closed. That check runs on the device: nothing is sent to us unless you then choose to look.
 ```
 
 ## App Privacy answers
@@ -80,7 +89,8 @@ Answer **"Yes, we collect data."** For each item below choose **Linked to the us
 |---|---|
 | Contact info → Email address | App functionality |
 | Contact info → Name | App functionality |
-| Contact info → Phone number (optional emergency contact) | App functionality |
+| Contact info → Phone number (optional: emergency contact, Uber Split Fare) | App functionality |
+| Location → Precise location (only while using Near me) | App functionality |
 | User content → Photos (optional profile photo) | App functionality |
 | User content → Other user content (bio, chat messages) | App functionality |
 | Identifiers → User ID | App functionality |

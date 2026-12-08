@@ -1,5 +1,18 @@
 # OffCampus on the App Store
 
+## Where you are now (December 2026)
+
+| Step | Status |
+|---|---|
+| Website online (offcampusrides.com) | Done |
+| iPhone project in `ios/`, icon, privacy manifest, location texts | Done |
+| Review sign-in (`APP_REVIEW_EMAIL`, `APP_REVIEW_CODE` in Vercel) | Done |
+| Xcode installed | Done. **Accept its license** (Part 2, step 3) |
+| A real support email on the site (`SUPPORT_EMAIL` in Vercel) | **To do**: Apple needs a way to reach you |
+| Try it in the Simulator | Next (Part 3) |
+| Apple Developer Program ($99/year) | **You**: Part 4 |
+| Sign, upload, TestFlight, submit | Parts 5 to 8. Listing text is in `APP_STORE_LISTING.md` |
+
 The iPhone app lives in `ios/`. It's a native shell (made with **Capacitor**) that shows the live
 OffCampus website. Two things follow from that:
 
@@ -49,9 +62,14 @@ and Lyft can set a pickup pin there*.
 
 1. Install **Xcode** from the Mac App Store. It's free and about 15 GB.
 2. Open it once and let it install its components.
-3. In Terminal, point the command-line tools at Xcode:
+3. In Terminal, accept Xcode's license (it asks for your Mac password). Until you do, `git` and
+   other developer tools on this Mac stop working:
    ```bash
-   sudo xcode-select -s /Applications/Xcode.app
+   sudo xcodebuild -license accept
+   ```
+4. Install the iPhone Simulator (about 8 GB):
+   ```bash
+   xcodebuild -downloadPlatform iOS
    ```
 
 ## Part 3 · Try the app in the iPhone Simulator (free, no Apple account needed)
@@ -107,15 +125,8 @@ At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps →
 - **Screenshots:** 6.9" iPhone, at least 3. Take them in the Simulator with ⌘S: Find a ride, a pool,
   the meeting spot, and Post a trip.
 
-**App Privacy** (Apple's "nutrition label"). Declare the data below as *linked to the user* and
-*not used for tracking*:
-
-| Data | Why |
-|---|---|
-| Email address | sign-in |
-| Name, photo (optional), other user content (bio, chat messages) | profile and pool chat |
-| Phone number (optional emergency contact) | safety features |
-| User ID, product interaction | app features, analytics |
+**App Privacy** (Apple's "nutrition label"): copy the answers from `APP_STORE_LISTING.md`. They
+include location, which Near me uses.
 
 ## Part 7 · Upload and test with TestFlight
 
@@ -135,10 +146,8 @@ At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps →
    Redeploy, then sign in once yourself with that email and code to check it works.
 2. In App Store Connect → your app → **App Review Information**:
    - Sign-in required: **yes**. Username: that email. Password: that code.
-   - **Notes:** *"Enter the email on the sign-in screen, tap 'Email me a sign-in link', then type the
-     password into 'Or type the code'. No email is sent for this account. OffCampus lets verified
-     students coordinate shared Uber/Lyft rides. It doesn't book rides or take payments. Users can
-     report or block others ("Report or block" next to each rider, "Report" on any chat message) and delete their account (Profile → Delete my account)."*
+   - **Notes:** copy them from `APP_STORE_LISTING.md`. They explain sign-in, reporting, account
+     deletion and why the app asks for "Always" location (airport alerts).
 3. Choose the build, then press **Add for Review → Submit**. Reviews usually take 1–3 days.
 4. Once it's approved, **remove** `APP_REVIEW_EMAIL` and `APP_REVIEW_CODE` from Vercel.
 
@@ -147,14 +156,17 @@ At [appstoreconnect.apple.com](https://appstoreconnect.apple.com) → **Apps →
 | Apple rule | Status |
 |---|---|
 | Account deletion inside the app (5.1.1) | ✅ Profile → Delete my account |
-| Report and block for user content and chat (1.2) | ✅ "Report or block" on each rider, "Report" on chat messages, plus moderator tools at /admin |
+| Report and block for user content and chat (1.2) | ✅ "Report" on each rider (with block), "Report" on chat messages, plus moderator tools at /admin |
+| Privacy manifest | ✅ `ios/App/App/PrivacyInfo.xcprivacy` |
+| Location only with a clear reason (5.1.1, 5.1.5) | ✅ Near me while looking; Always only for opt-in airport alerts |
 | Privacy policy | ✅ `/privacy` |
 | Demo account for reviewers (2.1) | ✅ the review account above |
 | Sign-in works in the app (links open Safari) | ✅ type the code from the email |
 | "Minimum functionality" for web-based apps (4.2) | ⚠️ the main risk, see below |
 
 **About 4.2:** Apple sometimes rejects apps that are "just a website in a wrapper". OffCampus is
-a real service with accounts, matching and chat, which helps. If it's rejected anyway, the usual fix
+a real service with accounts, matching and chat, and it has a native feature the website can't do
+(airport alerts with the app closed), which helps. If it's rejected anyway, the usual fix
 is adding native features. The most valuable one is **native push notifications**
 (`@capacitor/push-notifications` with an APNs key). That's a good next step, because web push
 doesn't work inside the app. Until then, notifications in the app arrive by email.

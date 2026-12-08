@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  OffCampus privacy manifest (Apple requires one for every app).
+  - No tracking: we never share data with ad networks or data brokers.
+  - UserDefaults (reason CA92.1, "only this app reads it"): the airport alerts
+    remember when they last alerted you, so you get at most one alert every
+    6 hours (AppDelegate.swift, AirportMonitor).
+  The data we collect (email, name, photo, chat, location for Near me) is
+  declared in App Store Connect's "App Privacy" answers (see IOS_APP_STORE.md).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
