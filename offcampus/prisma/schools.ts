@@ -104,7 +104,7 @@ export const SCHOOLS: SchoolConfig[] = [
         }],
       },
       {
-        slug: "stanford-shopping-center", name: "Stanford Shopping Center", address: "180 El Camino Real, Palo Alto, CA 94304", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22,
+        slug: "stanford-shopping-center", name: "Stanford Shopping Center", address: "660 Stanford Shopping Center, Palo Alto, CA 94304", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22,
         meetingSpots: [{
           slug: "ssc-nordstrom", name: "Stanford Shopping Center rideshare zone, by Nordstrom",
           meetNote: "At the mall's rideshare pick-up zone in front of Nordstrom, 550 Stanford Shopping Center, Palo Alto.",
