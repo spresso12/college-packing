@@ -292,6 +292,9 @@ export async function leavePool(formData: FormData) {
   // Joined without posting a trip? Leaving cancels that hidden trip too.
   const unlisted = Boolean(member.trip && !member.trip.listed);
 
+  // Was I the organizer? (Then the next rider takes over.)
+  const wasOrganizer = (await prisma.pool.findUnique({ where: { id: poolId }, select: { creatorId: true } }))?.creatorId === user.id;
+
   let late = false;
   await prisma.$transaction(async (tx) => {
     if (unlisted) {
@@ -319,11 +322,22 @@ export async function leavePool(formData: FormData) {
   if (member.status === "APPROVED") {
     const pool = await prisma.pool.findUnique({
       where: { id: poolId },
-      select: { placeName: true, status: true, members: { where: { status: "APPROVED" }, select: { userId: true } } },
+      select: { placeName: true, status: true, creatorId: true, members: { where: { status: "APPROVED" }, select: { userId: true } } },
     });
     if (pool && pool.status !== "CANCELLED") {
-      queueNotifications(
-        forMembers(pool.members.map((m) => m.userId), user.id, {
+      // I was the organizer: tell whoever took over.
+      const newOrganizer = pool.creatorId !== user.id && pool.members.some((m) => m.userId === pool.creatorId) ? pool.creatorId : null;
+      queueNotifications([
+        ...(newOrganizer && pool.members.length >= 2 && wasOrganizer
+          ? [{
+              userId: newOrganizer,
+              type: "POOL_UPDATED" as const,
+              title: `You're now the organizer of your ride to ${pool.placeName}`,
+              body: `${name} left, so you took over. You accept or decline new riders and can change the meeting spot.`,
+              url: `/pools/${poolId}`,
+            }]
+          : []),
+        ...forMembers(pool.members.map((m) => m.userId), user.id, {
           type: "POOL_UPDATED",
           title: `${name} left your ride to ${pool.placeName}`,
           body: `${name} left because ${reason.says}. ${
@@ -331,7 +345,7 @@ export async function leavePool(formData: FormData) {
           }`,
           url: `/pools/${poolId}`,
         }),
-      );
+      ]);
     }
   }
 

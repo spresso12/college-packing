@@ -184,6 +184,13 @@ export async function syncPool(db: Db, poolId: string) {
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },
     data: { status: approved.length >= 2 ? "POOLED" : "OPEN" },
   });
+  // The organizer left: the next rider (who joined first) takes over, and
+  // the group is told in the chat. (leavePool also emails the new organizer.)
+  if (!organizerStillIn && approved.length >= 2) {
+    const name = approved[0].user.firstName ?? "The next rider";
+    await postSystemMessage(db, poolId, creatorId, `${name} is now the organizer: they accept new riders and can change the meeting spot.`);
+  }
+
   // Someone who joined without posting a trip, and now rides alone (everyone
   // else left): their trip is shown in Rides, so others can still join them.
   if (approved.length === 1) {

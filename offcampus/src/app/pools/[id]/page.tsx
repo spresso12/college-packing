@@ -436,7 +436,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <option key={value} value={value}>{r.label}</option>
                 ))}
               </select>
-              <p className="text-sm text-stone-600">Your group sees this in the chat.</p>
+              <p className="text-sm text-stone-600">Your group sees this in the chat and gets an email.</p>
+              {/* The organizer can leave too: the next rider takes over the ride. */}
+              {isOrganizer && members.some((m) => m.userId !== user.id) && (
+                <p className="text-sm text-stone-700">
+                  You&apos;re the organizer. If you leave, {members.find((m) => m.userId !== user.id)!.user.firstName ?? "the next rider"} takes
+                  over and the ride goes on without you.
+                </p>
+              )}
               {/* Leaving is never penalized: the app can't tell whose fault a delay is. */}
               <p className="text-sm text-emerald-700">
                 Leaving is free: you don&apos;t lose any reliability points. Your trip stays posted, so you can change the time and find a new ride.
