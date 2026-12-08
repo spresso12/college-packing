@@ -28,7 +28,7 @@ import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 import { payAppNames } from "@/lib/profile-options";
-import { FIND_EACH_OTHER, meetingMapUrl } from "@/lib/meetup";
+import { FIND_EACH_OTHER_HERE, meetingMapUrl } from "@/lib/meetup";
 
 type Search = { car?: string; handles?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
@@ -326,7 +326,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <div className="space-y-1 rounded-xl bg-brand-50 p-3">
                 <p className="font-medium"><Ico as={MapPin} className="mr-1" />{pool.pickupSpot}</p>
                 {pool.pickupNote && <p className="text-stone-700">{pool.pickupNote}</p>}
-                <p className="text-stone-600">{FIND_EACH_OTHER}</p>
+                <p className="text-stone-600">{FIND_EACH_OTHER_HERE}</p>
                 {meetingMapUrl(pool) && (
                   <a href={meetingMapUrl(pool)!} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold text-brand-600 underline">
                     <Ico as={MapPin} className="mr-1" />Open in Maps ↗

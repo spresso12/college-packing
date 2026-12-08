@@ -216,4 +216,9 @@ export function meetingMapUrl(pool: {
 }
 
 /** How riders find each other once they're at the meeting spot. */
-export const FIND_EACH_OTHER = "When you get there, tap “I've arrived” in the app. Your group gets a message in the chat and an email.";
+// Before you're in a ride (the ride form): how to find the button later.
+export const FIND_EACH_OTHER =
+  "When you get there, open My trips (at the bottom of OffCampus), tap this ride and press the “I've arrived” button. Your group gets a message in the chat and an email.";
+/** The same tip on the ride's own page, where the button is just below. */
+export const FIND_EACH_OTHER_HERE =
+  "When you get there, press the “I've arrived” button in “Find each other” below (it shows up 1 hour before you leave). Your group gets a message in the chat and an email.";
