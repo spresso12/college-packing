@@ -31,11 +31,11 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <h1 className="text-[2.6rem] leading-[1.05] font-semibold">
             Split the ride.
             <br />
-            <em className="font-normal text-sandstone-light">Meet your classmates.</em>
+            <em className="font-normal text-sandstone-light">Make a connection.</em>
           </h1>
           <p className="text-base text-white/85">
-            Post your trip to the airport or the city. We match you with verified students leaving at the same time,
-            so you can share one Uber or Lyft.
+            Post your trip and get matched with verified students leaving at the same time, so you can share an Uber
+            or Lyft.
           </p>
           <Link
             href="/signin"
