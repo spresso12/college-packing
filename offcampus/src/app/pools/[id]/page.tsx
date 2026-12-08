@@ -23,7 +23,7 @@ import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { reportNoShow } from "../ride-actions";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
-import { cancelType, departureOf, RELIABILITY_DELTAS } from "@/lib/reliability";
+import { cancelType, departureOf, FLIGHT_DELAY_FREE_TIMES, FLIGHT_DELAY_WINDOW_DAYS, freeFlightDelaysLeft, RELIABILITY_DELTAS } from "@/lib/reliability";
 import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -102,6 +102,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
+  // Coming back from the airport: how many free "my flight is delayed" leaves I have left.
+  const flightDelaysLeft = isMember && pool.direction === "TO_CAMPUS" && pool.hotspot?.category === "AIRPORT" ? await freeFlightDelaysLeft(prisma, user.id) : 0;
 
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
@@ -322,8 +324,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <p className="font-semibold text-stone-900">Flight delayed?</p>
               <p className="text-stone-700">
                 Tell your group in the chat right away. If they can&apos;t wait, leave this ride below and pick &ldquo;My flight is
-                delayed&rdquo;. That&apos;s always free, even at the last minute, and your trip stays posted, so you can change the time
-                and match with someone on a later flight. Not showing up without telling anyone counts as a no-show.
+                delayed&rdquo;. That&apos;s free even at the last minute ({FLIGHT_DELAY_FREE_TIMES} times every {FLIGHT_DELAY_WINDOW_DAYS} days),
+                and your trip stays posted, so you can change the time and match with someone on a later flight. Not showing up without
+                telling anyone counts as a no-show.
               </p>
             </div>
           )}
@@ -446,12 +449,15 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   over and the ride goes on without you.
                 </p>
               )}
-              {/* What leaving costs: free 3+ hours ahead, -10 after that (a delayed flight is always free). */}
+              {/* What leaving costs: free 3+ hours ahead, -10 after that (a delayed flight is free, a limited number of times). */}
               {leaveCost === "LATE_CANCEL" ? (
                 <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
                   <strong>Less than 3 hours to go.</strong> Leaving now costs {Math.abs(RELIABILITY_DELTAS.LATE_CANCEL)} reliability points,
                   because the others may not find another ride in time.
-                  {isAirportBack && " If your flight is delayed, pick that above: it's free."}
+                  {isAirportBack &&
+                    (flightDelaysLeft > 0
+                      ? ` If your flight is delayed, pick that above: it's free. You can do that ${FLIGHT_DELAY_FREE_TIMES} times every ${FLIGHT_DELAY_WINDOW_DAYS} days, and you have ${flightDelaysLeft} left.`
+                      : ` You've already used your ${FLIGHT_DELAY_FREE_TIMES} free delayed-flight leaves in the last ${FLIGHT_DELAY_WINDOW_DAYS} days, so this one costs points too.`)}
                 </p>
               ) : (
                 <p className="text-sm text-emerald-700">

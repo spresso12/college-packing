@@ -283,7 +283,7 @@ export async function respondToRequest(formData: FormData) {
 export async function leavePool(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
-  // Why they're leaving (their group sees it). Never changes their score.
+  // Why they're leaving (their group sees it). A delayed flight can make a late leave free.
   const reasonKey = leaveReason(formData.get("reason"));
   const reason = LEAVE_REASONS[reasonKey];
   const name = user.firstName ?? "Someone";
@@ -329,7 +329,13 @@ export async function leavePool(formData: FormData) {
   if (member.status === "APPROVED") {
     const pool = await prisma.pool.findUnique({
       where: { id: poolId },
-      select: { placeName: true, status: true, creatorId: true, members: { where: { status: "APPROVED" }, select: { userId: true } } },
+      select: {
+        placeName: true,
+        status: true,
+        creatorId: true,
+        creator: { select: { firstName: true } },
+        members: { where: { status: "APPROVED" }, select: { userId: true } },
+      },
     });
     // Everyone left, so the ride is over: tell the people who asked to join.
     if (pool && pool.status === "CANCELLED") {
@@ -348,6 +354,12 @@ export async function leavePool(formData: FormData) {
         wasOrganizer && pool.members.length >= 2 && pool.creatorId !== user.id && pool.members.some((m) => m.userId === pool.creatorId)
           ? pool.creatorId
           : null;
+      // The organizer left: waiting requests now go to whoever took over.
+      const organizerChanged = wasOrganizer && pool.creatorId !== user.id;
+      const waitLine =
+        organizerChanged && waiting.length > 0
+          ? ` ${waiting.length} ${waiting.length === 1 ? "person is" : "people are"} waiting for you to accept or decline their request.`
+          : "";
       queueNotifications([
         // The new organizer gets ONE email: who left, why, and that they're in charge now.
         ...(newOrganizer
@@ -355,7 +367,7 @@ export async function leavePool(formData: FormData) {
               userId: newOrganizer,
               type: "POOL_UPDATED" as const,
               title: `You're now the organizer of your ride to ${pool.placeName}`,
-              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.`,
+              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}`,
               url: `/pools/${poolId}`,
             }]
           : []),
@@ -365,14 +377,18 @@ export async function leavePool(formData: FormData) {
           title: `${name} left your ride to ${pool.placeName}`,
           body: `${name} left because ${reason.says}. ${
             pool.members.length >= 2 ? "You can still meet and go together, or wait for someone new to join." : "Your ride is open again, so someone new can join."
-          }`,
+          }${pool.members.length === 1 ? waitLine : ""}`,
           url: `/pools/${poolId}`,
         }),
         // People waiting on a request: the ride changed, so they know before they're accepted.
         ...forMembers(waiting, user.id, {
           type: "POOL_UPDATED",
           title: `${name} left the ride to ${pool.placeName} you asked to join`,
-          body: `It now has ${pool.members.length} ${pool.members.length === 1 ? "rider" : "riders"}. Your request is still waiting for the organizer.`,
+          body: `It now has ${pool.members.length} ${pool.members.length === 1 ? "rider" : "riders"}. ${
+            organizerChanged
+              ? `Your request now goes to ${pool.creator.firstName ?? "the new organizer"}, who's the organizer now.`
+              : "Your request is still waiting for the organizer."
+          }`,
           url: `/pools/${poolId}`,
         }),
       ]);

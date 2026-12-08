@@ -9,8 +9,9 @@
 //   Finish a ride ............................... +2  (helps you recover)
 // Rude or unsafe behavior goes to moderators as a report: it doesn't change
 // the score (it isn't about reliability), but they can suspend the account.
-//   Leaving a pool, early or late ............... logged only (moderators see
-//                                                 late cancels), no change
+//   Leaving a ride 3+ hours before .............. free
+//   Leaving a ride less than 3 hours before ..... −10
+//   ...because your flight back is delayed ...... free, 2 times every 90 days
 //
 // Pure rules at the top (tested in reliability.test.ts), database helper below.
 import type { Prisma, PrismaClient, ReliabilityEventType } from "@prisma/client";
@@ -27,8 +28,16 @@ export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   NO_SHOW: -50,
   UNPAID_SHARE: -100,
   LATE_ARRIVAL: -20,
+  // A delayed flight let someone off a late cancel. Free, but it counts toward
+  // the limit below, so "my flight is delayed" can't become a free pass.
+  FLIGHT_DELAY_EXCUSED: 0,
   COMPLETED_RIDE: 2,
 };
+
+/** "My flight is delayed" lets you off a late cancel this many times... */
+export const FLIGHT_DELAY_FREE_TIMES = 2;
+/** ...in this many days. After that, a late leave costs points like any other. */
+export const FLIGHT_DELAY_WINDOW_DAYS = 90;
 
 /** When the pool actually leaves: the agreed pickup time, or the start of the shared window. */
 export function departureOf(pool: { pickupTime: Date | null; windowStart: Date }): Date {
@@ -44,14 +53,21 @@ export function isLateCancel(departure: Date, now: Date = new Date()): boolean {
  * What leaving a pool costs:
  *   3+ hours before it leaves ........ free (ON_TIME_CANCEL)
  *   less than 3 hours before ......... -10 (LATE_CANCEL)
- *   `excused` (a delayed flight, on a ride back from the airport) .. always free
+ *   `excused` (a delayed flight, on a ride back from the airport) .. free
+ *     (logged as FLIGHT_DELAY_EXCUSED when it saved points, which counts
+ *     toward the 2-every-90-days limit; 3+ hours ahead it's free anyway)
  * Leaving a "pool of one" (nobody else approved yet) is always free, because
  * nobody is left stranded. Not showing up at all is a no-show (-50) instead.
  */
-export function cancelType(opts: { othersInPool: number; departure: Date; now?: Date; excused?: boolean }): "ON_TIME_CANCEL" | "LATE_CANCEL" | null {
+export function cancelType(opts: {
+  othersInPool: number;
+  departure: Date;
+  now?: Date;
+  excused?: boolean;
+}): "ON_TIME_CANCEL" | "LATE_CANCEL" | "FLIGHT_DELAY_EXCUSED" | null {
   if (opts.othersInPool === 0) return null;
-  if (opts.excused) return "ON_TIME_CANCEL";
-  return isLateCancel(opts.departure, opts.now) ? "LATE_CANCEL" : "ON_TIME_CANCEL";
+  if (!isLateCancel(opts.departure, opts.now)) return "ON_TIME_CANCEL";
+  return opts.excused ? "FLIGHT_DELAY_EXCUSED" : "LATE_CANCEL";
 }
 
 /** Keeps a score between 0 and 100. */
@@ -65,6 +81,13 @@ export function clampScore(score: number): number {
  */
 export function shownScore(user: { reliabilityScore: number; completedRides: number }): number | null {
   return user.completedRides === 0 && user.reliabilityScore >= 100 ? null : user.reliabilityScore;
+}
+
+/** How many free "my flight is delayed" leaves this person has left right now. */
+export async function freeFlightDelaysLeft(db: Db, userId: string, now: Date = new Date()): Promise<number> {
+  const since = new Date(now.getTime() - FLIGHT_DELAY_WINDOW_DAYS * 24 * 3600_000);
+  const used = await db.reliabilityEvent.count({ where: { userId, type: "FLIGHT_DELAY_EXCUSED", createdAt: { gte: since } } });
+  return Math.max(0, FLIGHT_DELAY_FREE_TIMES - used);
 }
 
 /** Logs a reliability event and updates the user's score. */
