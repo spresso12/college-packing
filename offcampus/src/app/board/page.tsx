@@ -12,7 +12,7 @@ import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
 import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
-import { Car, Plane, Plus } from "lucide-react";
+import { Car, Plus } from "lucide-react";
 import { Ico, HeroIcon } from "@/components/icons";
 import { AirportPrompt } from "./AirportPrompt";
 
@@ -55,7 +55,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
   const trips = sortForBoard(
     await prisma.trip.findMany({ where, include: tripCardInclude, orderBy: { earliestDeparture: "asc" }, take: 100 }),
-    school.breakModeOn,
   );
 
   // Open pools (2+ riders, seats left), with the same filters applied.
@@ -71,7 +70,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
       .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
       .map((p) => ({ ...p, earliestDeparture: p.pickupTime ?? p.windowStart })),
-    school.breakModeOn,
   );
 
   // "Fits your trip": rides that one of my open trips could join.
@@ -79,21 +77,17 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
   // Everything under day headings ("Today", "Tomorrow", "Sat, Dec 12"):
   // groups (students already riding together) and single trips mixed, in
-  // time order. In break mode, airport rides come first in their own sections.
+  // time order.
   type Item = { kind: "trip"; trip: (typeof trips)[number] } | { kind: "pool"; pool: (typeof pools)[number] };
   const items = sortForBoard(
     [
-      ...trips.map((trip) => ({ earliestDeparture: trip.earliestDeparture, hotspot: trip.hotspot, item: { kind: "trip", trip } as Item })),
-      ...pools.map((pool) => ({ earliestDeparture: pool.earliestDeparture, hotspot: pool.hotspot, item: { kind: "pool", pool } as Item })),
+      ...trips.map((trip) => ({ earliestDeparture: trip.earliestDeparture, item: { kind: "trip", trip } as Item })),
+      ...pools.map((pool) => ({ earliestDeparture: pool.earliestDeparture, item: { kind: "pool", pool } as Item })),
     ],
-    school.breakModeOn,
   );
   const groups: { title: string; items: Item[] }[] = [];
-  for (const { earliestDeparture, hotspot, item } of items) {
-    const title =
-      school.breakModeOn && hotspot?.category === "AIRPORT"
-        ? `Airport rides · ${formatDayLabel(earliestDeparture, tz, now)}`
-        : formatDayLabel(earliestDeparture, tz, now);
+  for (const { earliestDeparture, item } of items) {
+    const title = formatDayLabel(earliestDeparture, tz, now);
     const last = groups[groups.length - 1];
     if (last?.title === title) last.items.push(item);
     else groups.push({ title, items: [item] });
@@ -146,12 +140,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {filters.blocked && (
         <div className="rounded-2xl bg-stone-100 p-3 text-sm">Blocked. You won&apos;t see each other. Undo it in your profile.</div>
-      )}
-
-      {school.breakModeOn && (
-        <div className="rounded-2xl border border-sandstone/60 bg-sandstone-light p-3 text-sm text-stone-800">
-          <Ico as={Plane} className="mr-1" /><strong>Break mode:</strong> airport rides first. Post your flight early.
-        </div>
       )}
 
       {/* Filters: a plain GET form, so they show up in the URL */}

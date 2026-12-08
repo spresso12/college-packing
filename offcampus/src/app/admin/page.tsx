@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { runJobsNow, setBreakMode } from "./actions";
+import { runJobsNow } from "./actions";
 import { ChartColumn, Check } from "lucide-react";
 import { Ico } from "@/components/icons";
 
@@ -15,24 +15,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-4 pt-4">
       <h1 className="text-2xl font-bold">Admin · {school.shortName}</h1>
-
-      <section className="card space-y-3">
-        <div>
-          <h2 className="font-semibold">Break / finals-week mode</h2>
-          <p className="text-sm text-stone-600">
-            Puts airport trips first in Rides and shows a banner.
-          </p>
-        </div>
-        <form action={setBreakMode} className="flex items-center justify-between">
-          <span className={`text-sm font-semibold ${school.breakModeOn ? "text-emerald-700" : "text-stone-600"}`}>
-            {school.breakModeOn ? "● On" : "○ Off"}
-          </span>
-          <input type="hidden" name="on" value={school.breakModeOn ? "false" : "true"} />
-          <button type="submit" className={school.breakModeOn ? "btn-secondary py-2" : "btn-primary py-2"}>
-            Turn {school.breakModeOn ? "off" : "on"}
-          </button>
-        </form>
-      </section>
 
       <Link href="/admin/analytics" className="card flex items-center justify-between">
         <div>

@@ -12,12 +12,8 @@ const trip = (name: string, time: string, category: string | null) => ({
 describe("sortForBoard", () => {
   const trips = [trip("city", "08:00", "CITY"), trip("sfo", "12:00", "AIRPORT"), trip("custom", "09:00", null)];
 
-  it("sorts by time normally", () => {
-    expect(sortForBoard(trips, false).map((t) => t.name)).toEqual(["city", "custom", "sfo"]);
-  });
-
-  it("puts airport trips first in break mode", () => {
-    expect(sortForBoard(trips, true).map((t) => t.name)).toEqual(["sfo", "city", "custom"]);
+  it("sorts by time, airport rides included (no airport-first)", () => {
+    expect(sortForBoard(trips).map((t) => t.name)).toEqual(["city", "custom", "sfo"]);
   });
 });
 

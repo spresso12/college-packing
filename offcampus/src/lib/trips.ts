@@ -31,28 +31,15 @@ export function routeLabel(direction: TripDirection, placeName: string, home: st
   return direction === "FROM_CAMPUS" ? { from: home, to: placeName } : { from: placeName, to: home };
 }
 
-export function isAirportTrip(trip: { hotspot: { category: string } | null }): boolean {
-  return trip.hotspot?.category === "AIRPORT";
-}
-
 /** Trips that might leave between 10pm and 6am. Used for the "late night" badge and safe-ride check-ins. */
 export function isLateNight(trip: { earliestDeparture: Date; latestDeparture: Date }, timeZone: string): boolean {
   const late = (h: number) => h >= 22 || h < 6;
   return late(localHour(trip.earliestDeparture, timeZone)) || late(localHour(trip.latestDeparture, timeZone));
 }
 
-/** In break/finals mode, airport trips go first; otherwise just by time. */
-export function sortForBoard<T extends { earliestDeparture: Date; hotspot: { category: string } | null }>(
-  trips: T[],
-  breakMode: boolean,
-): T[] {
-  return [...trips].sort((a, b) => {
-    if (breakMode) {
-      const airportFirst = Number(isAirportTrip(b)) - Number(isAirportTrip(a));
-      if (airportFirst !== 0) return airportFirst;
-    }
-    return a.earliestDeparture.getTime() - b.earliestDeparture.getTime();
-  });
+/** The ride board's order: soonest first. Every kind of ride is treated the same. */
+export function sortForBoard<T extends { earliestDeparture: Date }>(trips: T[]): T[] {
+  return [...trips].sort((a, b) => a.earliestDeparture.getTime() - b.earliestDeparture.getTime());
 }
 
 export function formatDollars(cents: number): string {
