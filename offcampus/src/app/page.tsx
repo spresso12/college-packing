@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
-import { ArrowRight, GraduationCap, Handshake, Plane, Smile } from "lucide-react";
+import { ArrowRight, GraduationCap, Handshake, Plane, Smile, Sprout } from "lucide-react";
 
 // Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
@@ -27,25 +27,29 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <circle cx="260" cy="230" r="6" fill="white" />
         </svg>
         <div className="relative space-y-4">
-          <p className="text-sm font-semibold tracking-[0.18em] text-white/75 uppercase">Now at {where}</p>
+          <div className="flex items-start justify-between gap-2">
+            <p className="text-sm font-semibold tracking-[0.18em] text-white/75 uppercase">Now at {where}</p>
+            {/* Small tag in the corner: one shared car instead of several. */}
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+              <Sprout aria-hidden strokeWidth={2} className="size-3.5" />
+              Eco friendly
+              <Smile aria-hidden strokeWidth={2} className="size-3.5" />
+            </span>
+          </div>
           <h1 className="text-[2.6rem] leading-[1.05] font-semibold">
             Split the ride.
             <br />
             <em className="font-normal text-sandstone-light">Make a connection.</em>
           </h1>
-          {/* Sharing one car instead of driving alone: fewer cars on the road. */}
-          <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-800">
-            <Smile aria-hidden strokeWidth={2} className="size-4" />
-            Environmentally friendly
-          </p>
           <p className="text-base text-white/85">
             Post your trip and get matched with verified students leaving at the same time so you can share an Uber
             or Lyft.
           </p>
           <Link
             href="/signin"
-            // Bright gold with an arrow so it clearly reads as "tap here" on the red card.
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 px-4 py-3.5 text-base font-bold text-stone-900 shadow-md ring-1 ring-amber-400/60 transition hover:bg-amber-200 active:scale-[0.98]"
+            // The school's own colors only (white on the school color), made to stand
+            // out with a glow, a shadow and an arrow so it clearly reads as "tap here".
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-4 text-lg font-bold text-brand-700 shadow-lg shadow-black/30 ring-4 ring-white/30 transition hover:bg-stone-50 hover:ring-white/50 active:scale-[0.98]"
           >
             Get started with your school email
             <ArrowRight aria-hidden strokeWidth={2.25} className="size-5" />
