@@ -226,16 +226,16 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <div className="flex-1">
               <p className="font-medium">
                 {m.userId === user.id ? "You" : m.user.firstName}
+                <ReliabilityDot score={m.user.reliabilityScore} className="mx-1" />
                 {m.user.classYear && <span className="font-normal text-stone-600"> · {m.user.classYear}</span>}
                 {m.userId === pool.creatorId && (
                   <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-800">Organizer</span>
                 )}
               </p>
-              {/* Just what matters: how many, bags, and how reliable. */}
+              {/* Just what matters: how many and bags (reliability is the dot by the name). */}
               <p className="text-sm text-stone-600">
                 {m.trip!.partySize > 1 && `${m.trip!.partySize} people · `}
-                {m.trip!.largeBags} bag{m.trip!.largeBags === 1 ? "" : "s"} ·{" "}
-                <ReliabilityDot score={m.user.reliabilityScore} />{m.user.reliabilityScore}
+                {m.trip!.largeBags} bag{m.trip!.largeBags === 1 ? "" : "s"}
                 {m.trip!.airportTerminal && ` · ${m.trip!.airportTerminal}`}
               </p>
               {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
@@ -282,7 +282,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <Avatar src={r.user.image} name={r.user.firstName} size={36} />
                   <div>
                     <p className="font-medium">
-                      {r.user.firstName} <span className="font-normal text-stone-600">· {r.user.classYear} · <ReliabilityDot score={r.user.reliabilityScore} />reliability {r.user.reliabilityScore}</span>
+                      {r.user.firstName}
+                      <ReliabilityDot score={r.user.reliabilityScore} className="mx-1" />
+                      {r.user.classYear && <span className="font-normal text-stone-600"> · {r.user.classYear}</span>}
                     </p>
                     <p className="text-sm text-stone-600">
                       {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase

@@ -36,7 +36,9 @@ type User = Awaited<ReturnType<typeof requireProfile>>;
 /** Another student looking right now (plain data for the browser). */
 export type LivePerson = {
   tripId: string;
-  name: string; // "Maya · 2027"
+  name: string; // "Maya"
+  year: string | null; // "2027"
+  score: number; // reliability, for the dot next to the name
   image: string | null;
   people: number; // how many in their group
   distance: string; // "about 1 mile away" (rough on purpose)
@@ -52,7 +54,7 @@ export type ScheduledRide = {
   key: string;
   href: string;
   when: string; // "9:40 PM" or "9:30 PM – 10:00 PM"
-  who: string; // "Maya and Jordan" / "Sam · 2027"
+  riders: { name: string; score: number }[]; // shown with a reliability dot each
   status: string; // "Group · 2 seats open" / "Looking for riders"
   isGroup: boolean;
   distance: string; // where it starts, roughly
@@ -216,7 +218,7 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
       user: { status: { in: ["ACTIVE", "FLAGGED"] } },
       trip: { status: "OPEN" },
     },
-    include: { trip: true, user: { select: { firstName: true, classYear: true, image: true } } },
+    include: { trip: true, user: { select: { firstName: true, classYear: true, image: true, reliabilityScore: true } } },
     take: 200,
   });
   const people = others
@@ -226,7 +228,9 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
     .slice(0, 20)
     .map(({ o, km }) => ({
       tripId: o.tripId,
-      name: [o.user.firstName ?? "A student", o.user.classYear].filter(Boolean).join(" · "),
+      name: o.user.firstName ?? "A student",
+      year: o.user.classYear,
+      score: o.user.reliabilityScore,
       image: o.user.image,
       people: o.trip.partySize,
       distance: distanceLabel(km),
@@ -274,14 +278,14 @@ async function scheduledNear(
     if (!canJoin(pool, mine.trip).ok) continue; // time (your wait), seats, luggage, paying
     const leaveAt = pool.pickupTime ?? pool.windowStart;
     if (leaveAt > mine.expiresAt) continue; // leaves after you stop waiting
-    const names = approvedMembers(pool).map((m) => m.user.firstName ?? "A student");
+    const riders = approvedMembers(pool).map((m) => ({ name: m.user.firstName ?? "A student", score: m.user.reliabilityScore }));
     const seats = seatsLeft(approvedTrips(pool), pool.carSize);
     const km = haversineKm(mine, { lat: pool.placeLat, lng: pool.placeLng });
     out.push({
       key: `pool:${pool.id}`,
       href: `/pools/${pool.id}`,
       when: formatTime(leaveAt, tz),
-      who: names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`,
+      riders,
       status: `Group · ${seats} seat${seats === 1 ? "" : "s"} open`,
       isGroup: true,
       distance: distanceLabel(km),
@@ -301,7 +305,7 @@ async function scheduledNear(
       liveLook: null,
       earliestDeparture: { lte: mine.expiresAt }, // can leave before you stop waiting
     },
-    include: { user: { select: { firstName: true, classYear: true } } },
+    include: { user: { select: { firstName: true, classYear: true, reliabilityScore: true } } },
     take: 200,
   });
   for (const t of trips) {
@@ -311,7 +315,7 @@ async function scheduledNear(
       key: `trip:${t.id}`,
       href: `/trips/${t.id}`,
       when: formatWindow(t.earliestDeparture, t.latestDeparture, tz),
-      who: [t.user.firstName ?? "A student", t.user.classYear].filter(Boolean).join(" · "),
+      riders: [{ name: t.user.firstName ?? "A student", score: t.user.reliabilityScore }],
       status: "Looking for riders",
       isGroup: false,
       distance: distanceLabel(km),

@@ -9,6 +9,7 @@ import { approvedMembers } from "@/lib/pools";
 import { formatTime } from "@/lib/time";
 import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetCode, meetOpensAt, meetProgress } from "@/lib/meetup";
 import { Avatar } from "@/components/Avatar";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
 import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions";
 import { MeetCode } from "./MeetCode";
 import { Car, MapPin } from "lucide-react";
@@ -49,7 +50,10 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
           <li key={m.id} className="flex items-center gap-3">
             <Avatar src={m.user.image} name={m.user.firstName} size={44} />
             <div className="min-w-0 flex-1">
-              <p className="font-medium">{m.userId === meId ? "You" : m.user.firstName}</p>
+              <p className="font-medium">
+                {m.userId === meId ? "You" : m.user.firstName}
+                <ReliabilityDot score={m.user.reliabilityScore} className="mx-1" />
+              </p>
               {m.findMeNote && <p className="truncate text-stone-600">&ldquo;{m.findMeNote}&rdquo;</p>}
             </div>
             {/* Only what we know: they tapped "I'm here", or they haven't yet.

@@ -11,6 +11,8 @@ import { checkLooking, setRadius, startLooking, stopLooking, type LiveState } fr
 import { requestToJoin } from "@/app/pools/actions";
 import { getLocation, LocateError, locationAllowed } from "@/lib/locate";
 import { Avatar } from "@/components/Avatar";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
+import { PeopleWithDots } from "@/components/RideBits";
 import { Ico } from "@/components/icons";
 import { milesText, RADIUS_MILES, WAIT_MINUTES, waitText } from "@/lib/nearby";
 
@@ -180,7 +182,11 @@ export function NearbyRides({ home }: { home: string }) {
                 <li key={p.tripId} className="flex items-center gap-3 px-3 py-3">
                   <Avatar src={p.image} name={p.name} size={40} />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-stone-900">{p.name}</p>
+                    <p className="truncate font-semibold text-stone-900">
+                      {p.name}
+                      <ReliabilityDot score={p.score} className="mx-1" />
+                      {p.year && <span className="font-normal text-stone-600"> · {p.year}</span>}
+                    </p>
                     <p className="text-sm text-stone-600">
                       {p.people > 1 ? `${p.people} people · ` : ""}
                       {p.distance} · waits {p.minutesLeft} more min
@@ -219,7 +225,7 @@ export function NearbyRides({ home }: { home: string }) {
                         </span>
                       </span>
                       <span className="block text-stone-600">
-                        {r.who} · starts {r.distance}
+                        <PeopleWithDots people={r.riders} /> · starts {r.distance}
                       </span>
                     </Link>
                     {r.asked ? (

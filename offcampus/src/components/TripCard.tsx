@@ -42,14 +42,13 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
     trip.smallBags > 0 && `${trip.smallBags} backpack${trip.smallBags > 1 ? "s" : ""}`,
   ].filter(Boolean);
+  // After the name (which gets its reliability dot): year, people, bags.
   const who = [
-    isMine ? "You" : trip.user.firstName,
     !isMine && trip.user.classYear,
     `${trip.partySize} ${trip.partySize === 1 ? "person" : "people"}`,
     ...bags,
   ].filter(Boolean);
   const lateNight = isLateNight(trip, timeZone);
-  const lowReliability = trip.user.reliabilityScore < 80 && !isMine;
 
   return (
     <Link href={`/trips/${trip.id}`} className="card block py-3 transition hover:border-brand-300">
@@ -71,7 +70,11 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
       <div className="mt-2 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar src={trip.user.image} name={trip.user.firstName} size={22} />
-          <p className="truncate text-stone-600">{who.join(" · ")}</p>
+          <p className="truncate text-stone-600">
+            {isMine ? "You" : trip.user.firstName ?? "A student"}
+            {!isMine && <ReliabilityDot score={trip.user.reliabilityScore} className="mx-1" />}
+            {who.length > 0 && ` · ${who.join(" · ")}`}
+          </p>
         </div>
         {share && (
           <p className="shrink-0 text-right text-stone-900">
@@ -81,14 +84,9 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
         )}
       </div>
 
-      {(note || lowReliability || trip.sameGenderOnly || trip.wantsXl || trip.appSplitOnly || lateNight) && (
+      {(note || trip.sameGenderOnly || trip.wantsXl || trip.appSplitOnly || lateNight) && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {note && <StatusChip tone="good">{note}</StatusChip>}
-          {lowReliability && (
-            <Chip>
-              <ReliabilityDot score={trip.user.reliabilityScore} />Reliability {trip.user.reliabilityScore}
-            </Chip>
-          )}
           {trip.sameGenderOnly && <Chip>Women only</Chip>}
           {trip.wantsXl && <Chip icon={Car}>Wants UberXL</Chip>}
           {trip.appSplitOnly && <Chip icon={CreditCard}>Uber Split Fare only</Chip>}

@@ -210,6 +210,7 @@ export default async function TripPage({
         <div className="text-sm">
           <p className="font-semibold">
             {isMine ? "You" : trip.user.firstName}
+            <ReliabilityDot score={trip.user.reliabilityScore} className="mx-1" />
             {trip.user.classYear && <span className="font-normal text-stone-600"> · {trip.user.classYear}</span>}
           </p>
           {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}

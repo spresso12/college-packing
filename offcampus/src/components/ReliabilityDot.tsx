@@ -1,19 +1,20 @@
-// A small colored circle next to a reliability score, so you can tell at a
-// glance: green = reliable (90+), yellow = mostly reliable (75–89),
-// red = cancels or no-shows often (under 75). Same cut-offs as
-// reliabilityLabel() in lib/reliability.ts. The number is always shown too,
-// so the color is never the only clue.
-export function reliabilityColor(score: number) {
-  if (score >= 90) return "bg-emerald-500";
-  if (score >= 75) return "bg-amber-400";
-  return "bg-red-500";
-}
+// A small colored circle that goes right after a person's name, so you can
+// tell at a glance how reliable they are: deep green (100) through lighter
+// greens, then yellow, orange and red (often cancels late or doesn't show).
+// See lib/reliability-color.ts for the exact scale. The score is in the
+// tooltip and read out by screen readers, so color is never the only clue.
+import { reliabilityRgb } from "@/lib/reliability-color";
 
-export function ReliabilityDot({ score }: { score: number }) {
+export function ReliabilityDot({ score, className = "mr-1" }: { score: number; className?: string }) {
   return (
-    <span
-      aria-hidden
-      className={`mr-1 inline-block size-2.5 shrink-0 rounded-full align-[1px] ring-2 ring-white ${reliabilityColor(score)}`}
-    />
+    <span title={`Reliability ${score}/100`} className={`inline-flex align-[1px] ${className}`}>
+      <span
+        aria-hidden
+        className="inline-block size-3 shrink-0 rounded-full"
+        // A thin grey edge keeps the palest greens visible on white.
+        style={{ backgroundColor: reliabilityRgb(score), boxShadow: "0 0 0 1.5px white, 0 0 0 2.5px rgb(0 0 0 / 0.12)" }}
+      />
+      <span className="sr-only">Reliability {score} out of 100</span>
+    </span>
   );
 }

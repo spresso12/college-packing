@@ -7,7 +7,7 @@ import { formatRange } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
 import { Car, CreditCard, Moon } from "lucide-react";
 import { CategoryIcon } from "@/components/icons";
-import { Chip, peopleLabel, StatusChip } from "@/components/RideBits";
+import { Chip, PeopleWithDots, StatusChip } from "@/components/RideBits";
 
 type Props = {
   /** The school's short name, e.g. "Stanford" (shown instead of "Campus"). */
@@ -36,7 +36,7 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
   const share = isMember
     ? shareFor(trips, campus, pool.carSize).perPerson
     : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus, pool.carSize).perPerson;
-  const others = members.filter((m) => m.userId !== meId).map((m) => m.user.firstName);
+  const others = members.filter((m) => m.userId !== meId).map((m) => ({ name: m.user.firstName, score: m.user.reliabilityScore }));
   const lateNight = isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, timeZone);
 
   // The status, in plain words.
@@ -73,7 +73,7 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
             ))}
           </div>
           <p className="truncate text-stone-600">
-            {peopleLabel(others, Boolean(meId && isMember))}
+            <PeopleWithDots people={others} includesMe={Boolean(meId && isMember)} />
             {isMember && seats > 0 && ` · ${seats} seat${seats === 1 ? "" : "s"} left`}
           </p>
         </div>
