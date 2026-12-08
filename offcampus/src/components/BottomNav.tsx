@@ -4,8 +4,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Car, Luggage, MessageCircle, Radar } from "lucide-react";
+import { NEAR_ME_ENABLED } from "@/lib/features";
 
-const TABS = [
+const ALL_TABS = [
   // Rides: enter where you're going (join a ride or post yours), and see all upcoming rides.
   { href: "/board", label: "Rides", icon: Car },
   { href: "/nearby", label: "Near me", icon: Radar },
@@ -13,6 +14,8 @@ const TABS = [
   // Your profile is the photo in the top bar.
   { href: "/messages", label: "Messages", icon: MessageCircle },
 ];
+// "Near me" is switched off for now (see lib/features.ts).
+const TABS = ALL_TABS.filter((t) => NEAR_ME_ENABLED || t.href !== "/nearby");
 
 /** `unread`: unread ride-chat messages (a red number on Messages). */
 export function BottomNav({ unread = 0 }: { unread?: number }) {
@@ -26,7 +29,7 @@ export function BottomNav({ unread = 0 }: { unread?: number }) {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className={`mx-auto grid max-w-md ${TABS.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
         {TABS.map((tab) => (
           <li key={tab.href}>
             <Link

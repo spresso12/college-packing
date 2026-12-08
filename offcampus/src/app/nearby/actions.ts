@@ -6,6 +6,7 @@
 // Starting to look makes a short trip for you ("leaving in the next N
 // minutes" from where you are, back to campus). Asking someone to ride
 // together then uses the normal request / pool / chat / fare split.
+import { NEAR_ME_ENABLED } from "@/lib/features";
 import { shownScore } from "@/lib/reliability";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -85,6 +86,8 @@ const ACTIVE = ["OPEN", "POOLED"] as const;
 
 /** Tap "Start looking" (or "Keep looking" to reset the timer). */
 export async function startLooking(lat: number, lng: number, waitMinutes: number, partySize: number, radius: number): Promise<LiveState> {
+  // Switched off for now (lib/features.ts): nobody can start sharing a location.
+  if (!NEAR_ME_ENABLED) return { ok: false, error: "Near me is turned off for now." };
   const user = await requireProfile();
   const here = { lat, lng };
   if (!isValidLocation(here)) return { ok: false, error: "We couldn't read your location. Try again." };

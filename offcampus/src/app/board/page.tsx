@@ -1,3 +1,4 @@
+import { NEAR_ME_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -84,10 +85,12 @@ export default async function BoardPage({
       )}
 
       {/* At an airport right now? Offer Near me (only if location is already allowed). */}
-      <AirportPrompt
-        home={school.shortName}
-        airports={hotspots.filter((h) => h.category === "AIRPORT").map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))}
-      />
+      {NEAR_ME_ENABLED && (
+        <AirportPrompt
+          home={school.shortName}
+          airports={hotspots.filter((h) => h.category === "AIRPORT").map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))}
+        />
+      )}
 
       {/* 1. Your ride: join one that's already going, or post yours. */}
       <section id="ride-form" className="card scroll-mt-20 space-y-4">

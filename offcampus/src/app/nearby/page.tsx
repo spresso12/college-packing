@@ -1,6 +1,8 @@
 // The "Near me" tab: find students who are where you are right now (say, at
 // the airport) and want to head back to campus soon, and ride together.
+import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/session";
+import { NEAR_ME_ENABLED } from "@/lib/features";
 import { NearbyRides } from "./NearbyRides";
 import { AirportAlertsToggle } from "./AirportAlertsToggle";
 import { listHotspots } from "@/lib/hotspots";
@@ -8,6 +10,8 @@ import { listHotspots } from "@/lib/hotspots";
 export const metadata = { title: "Near me · OffCampus" };
 
 export default async function NearbyPage() {
+  // Switched off for now (see lib/features.ts): old links go to Rides.
+  if (!NEAR_ME_ENABLED) redirect("/board");
   const user = await requireProfile();
   const home = user.school.shortName; // "Stanford"
   // For airport alerts: a circle of about 1.5 km around each airport.
