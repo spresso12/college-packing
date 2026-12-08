@@ -42,7 +42,7 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
     trip.smallBags > 0 && `${trip.smallBags} backpack${trip.smallBags > 1 ? "s" : ""}`,
   ].filter(Boolean);
-  // After the name (and their reliability %): year, people, bags.
+  // After the name (and their reliability score): year, people, bags.
   const who = [
     !isMine && trip.user.classYear,
     `${trip.partySize} ${trip.partySize === 1 ? "person" : "people"}`,

@@ -52,7 +52,7 @@ export function peopleLabel(names: (string | null | undefined)[], includesMe: bo
 }
 
 /**
- * "You, Maya 98% and Jordan 95%": names with each person's reliability score
+ * "You, Maya 98/100 and Jordan 95/100": names with each person's reliability score
  * right after their name. Long groups end in "and 2 more".
  */
 export function PeopleWithScores({ people, includesMe, max = 3 }: { people: { name: string | null; score: number }[]; includesMe?: boolean; max?: number }) {
