@@ -14,7 +14,6 @@ import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
 import { Bell, Car, Plane } from "lucide-react";
 import { Ico, HeroIcon } from "@/components/icons";
-import { NearbyRides } from "./NearbyRides";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
@@ -142,7 +141,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       )}
 
       {/* Rides leaving from where you are, soon (asks for location first). */}
-      {!hasFilters && <NearbyRides />}
 
       {/* Filters: a plain GET form, so they show up in the URL */}
       <form className="card grid grid-cols-2 gap-2 p-3" method="get">

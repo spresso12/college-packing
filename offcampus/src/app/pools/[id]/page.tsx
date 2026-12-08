@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -240,7 +241,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <p className="text-sm text-stone-600">
                 {m.trip!.partySize} {m.trip!.partySize === 1 ? "person" : "people"} · {m.trip!.largeBags} suitcase
                 {m.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(m.trip!.earliestDeparture, m.trip!.latestDeparture, tz)} ·
-                reliability {m.user.reliabilityScore}
+                {" "}<ReliabilityDot score={m.user.reliabilityScore} />reliability {m.user.reliabilityScore}
                 {m.trip!.airportTerminal && ` · ${m.trip!.airportTerminal}`}
               </p>
               <p className="text-sm text-stone-600">{trackRecordLabel(records.get(m.userId))}</p>
@@ -290,7 +291,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <Avatar src={r.user.image} name={r.user.firstName} size={36} />
                   <div>
                     <p className="font-medium">
-                      {r.user.firstName} <span className="font-normal text-stone-600">· {r.user.classYear} · reliability {r.user.reliabilityScore}</span>
+                      {r.user.firstName} <span className="font-normal text-stone-600">· {r.user.classYear} · <ReliabilityDot score={r.user.reliabilityScore} />reliability {r.user.reliabilityScore}</span>
                     </p>
                     <p className="text-sm text-stone-600">
                       {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase

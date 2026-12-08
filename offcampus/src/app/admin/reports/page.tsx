@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { formatDayLabel, formatTime } from "@/lib/time";
@@ -71,7 +72,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <p>
             <strong>{r.reporter.firstName}</strong> <span className="text-stone-600">({r.reporter.email})</span> reported{" "}
             <strong>{r.targetUser?.firstName ?? "a message"}</strong>
-            {r.targetUser && <span className="text-stone-600"> ({r.targetUser.email}, reliability {r.targetUser.reliabilityScore}, {r.targetUser.status.toLowerCase()})</span>}
+            {r.targetUser && <span className="text-stone-600"> ({r.targetUser.email}, <ReliabilityDot score={r.targetUser.reliabilityScore} />reliability {r.targetUser.reliabilityScore}, {r.targetUser.status.toLowerCase()})</span>}
           </p>
           {r.pool && <p className="text-sm text-stone-600">Pool: {r.pool.placeName}</p>}
           {r.message && <blockquote className="rounded-xl bg-stone-50 p-2 text-stone-700">&ldquo;{r.message.body}&rdquo;</blockquote>}
@@ -98,7 +99,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {flaggedUsers.map((u) => (
           <div key={u.id} className="card space-y-2 text-sm">
             <p>
-              <strong>{u.firstName}</strong> <span className="text-stone-600">({u.email})</span> · {u.status.toLowerCase()} · reliability {u.reliabilityScore}
+              <strong>{u.firstName}</strong> <span className="text-stone-600">({u.email})</span> · {u.status.toLowerCase()} · <ReliabilityDot score={u.reliabilityScore} />reliability {u.reliabilityScore}
             </p>
             {u.flagReason && <p className="text-sm text-stone-600">{u.flagReason}</p>}
             <StatusButtons userId={u.id} current={u.status} />

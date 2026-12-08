@@ -9,7 +9,7 @@
 // See IOS_APP_STORE.md for the full steps.
 import type { CapacitorConfig } from "@capacitor/cli";
 
-const url = process.env.APP_URL ?? "https://offcampus.example.com";
+const url = process.env.APP_URL ?? "https://offcampusrides.com";
 
 const config: CapacitorConfig = {
   appId: "app.offcampus.ios", // must match the Bundle ID in Xcode and App Store Connect

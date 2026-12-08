@@ -3,10 +3,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Car, Luggage, Plus, User } from "lucide-react";
+import { Car, Luggage, Plus, Radar, User } from "lucide-react";
 
 const TABS = [
   { href: "/board", label: "Rides", icon: Car },
+  { href: "/nearby", label: "Near me", icon: Radar },
   { href: "/trips/new", label: "Post", icon: Plus },
   { href: "/trips", label: "My trips", icon: Luggage },
   { href: "/profile", label: "Profile", icon: User },
@@ -23,7 +24,7 @@ export function BottomNav() {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 border-t border-stone-200 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-      <ul className="mx-auto grid max-w-md grid-cols-4">
+      <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map((tab) => (
           <li key={tab.href}>
             <Link

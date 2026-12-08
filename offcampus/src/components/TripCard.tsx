@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/Avatar";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
 import Link from "next/link";
 import { formatDayLabel, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
@@ -81,7 +82,11 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus
       {(note || lowReliability || trip.sameGenderOnly || trip.wantsXl || trip.appSplitOnly || lateNight) && (
         <div className="mt-3 flex flex-wrap gap-1.5">
           {note && <StatusChip tone="good">{note}</StatusChip>}
-          {lowReliability && <StatusChip tone="waiting">Reliability {trip.user.reliabilityScore}</StatusChip>}
+          {lowReliability && (
+            <Chip>
+              <ReliabilityDot score={trip.user.reliabilityScore} />Reliability {trip.user.reliabilityScore}
+            </Chip>
+          )}
           {trip.sameGenderOnly && <Chip>Women only</Chip>}
           {trip.wantsXl && <Chip icon={Car}>Wants UberXL</Chip>}
           {trip.appSplitOnly && <Chip icon={CreditCard}>Uber Split Fare only</Chip>}

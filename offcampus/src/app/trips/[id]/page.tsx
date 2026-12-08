@@ -1,4 +1,5 @@
 import { Avatar } from "@/components/Avatar";
+import { ReliabilityDot } from "@/components/ReliabilityDot";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -191,7 +192,7 @@ export default async function TripPage({
           </p>
           {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}
           <p className="mt-1 text-sm text-stone-600">
-            Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
+            <ReliabilityDot score={trip.user.reliabilityScore} />Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
           </p>
           <p className="text-sm text-stone-600">{trackRecord}</p>
           {rideAgain && <p className="text-sm text-stone-600">{rideAgain}</p>}
