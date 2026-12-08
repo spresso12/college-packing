@@ -14,8 +14,6 @@ type Props = {
     bio: string;
     gender: string;
     image: string | null;
-    emergencyName: string;
-    emergencyPhone: string;
     payApps: string[];
   };
   needsAgeCheck: boolean;
@@ -83,17 +81,6 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
           ))}
         </div>
         <p className="hint">Riders see this before matching.</p>
-      </fieldset>
-
-      <fieldset className="space-y-2">
-        <legend className="label">
-          Emergency contact <span className="font-normal text-stone-400">(optional, private)</span>
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          <input name="emergencyName" maxLength={60} defaultValue={initial.emergencyName} placeholder="Name" className="input" aria-label="Emergency contact name" />
-          <input name="emergencyPhone" type="tel" maxLength={30} defaultValue={initial.emergencyPhone} placeholder="Phone" className="input" aria-label="Emergency contact phone" />
-        </div>
-        <p className="hint">Never shown to others. On ride day you can text them a link to follow your trip.</p>
       </fieldset>
 
       {needsAgeCheck && (

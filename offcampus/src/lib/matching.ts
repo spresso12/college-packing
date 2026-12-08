@@ -15,6 +15,7 @@
 
 import { haversineKm } from "./geo";
 import { fitsInOneCar, type CarSize, type RiderGroup } from "./vehicle";
+import { canSplitFare } from "./pay-paths";
 
 export const DESTINATION_RADIUS_KM = 1.5;
 export const MIN_OVERLAP_MINUTES = 15;
@@ -35,6 +36,8 @@ export type MatchableTrip = RiderGroup & {
   // Paying: will this rider accept Uber Split Fare? Does this rider insist everyone does?
   canUberSplit?: boolean;
   appSplitOnly?: boolean;
+  // The rider's payment apps: used to check everyone can pay the booker.
+  payApps?: readonly string[];
   // "We want an UberXL" (6 seats). One trip asking is enough to make the group an XL.
   wantsXl?: boolean;
 };
@@ -85,7 +88,8 @@ export type MatchFailure =
   | "too_many_people"
   | "too_much_luggage"
   | "gender_mismatch"
-  | "app_split_required";
+  | "app_split_required"
+  | "no_way_to_pay";
 
 export type GroupCheck = { ok: true; window: TimeWindow } | { ok: false; reason: MatchFailure };
 
@@ -116,6 +120,12 @@ export function checkGroup(trips: MatchableTrip[], size: CarSize = "STANDARD"): 
   if (!sameGenderOk(trips)) return { ok: false, reason: "gender_mismatch" };
 
   if (!appSplitOk(trips)) return { ok: false, reason: "app_split_required" };
+
+  // Someone has to be able to book with everyone else paying them
+  // (Uber Split Fare, or a shared Venmo / Cash App / Zelle).
+  if (trips.every((t) => t.payApps) && !canSplitFare(trips.map((t) => ({ payApps: t.payApps! })))) {
+    return { ok: false, reason: "no_way_to_pay" };
+  }
 
   return { ok: true, window };
 }
@@ -149,6 +159,8 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",
   gender_mismatch: "This is a same-gender ride, so it can't be shared with you.",
+  no_way_to_pay:
+    "You couldn't pay each other: you don't share Uber or a payment app (Venmo, Cash App, Zelle). Add one in your profile.",
   app_split_required:
     "Someone in this ride only splits through Uber Split Fare. Tick \"Uber app\" in your profile if you'll accept the Split Fare invite.",
 };

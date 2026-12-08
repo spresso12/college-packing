@@ -198,3 +198,18 @@ describe("We want an UberXL", () => {
     expect(groupCarSize([trip()], "XL")).toBe("XL");
   });
 });
+
+describe("riders who can't pay each other", () => {
+  it("won't match Uber-only with no-Uber riders who don't share an app", () => {
+    const result = checkGroup([trip({ payApps: ["UBER"] }), trip({ payApps: ["LYFT", "VENMO"] })]);
+    expect(result).toEqual({ ok: false, reason: "no_way_to_pay" });
+  });
+
+  it("matches when one of them shares a payment app", () => {
+    expect(checkGroup([trip({ payApps: ["UBER", "VENMO"] }), trip({ payApps: ["LYFT", "VENMO"] })]).ok).toBe(true);
+  });
+
+  it("skips the check for trips saved before payment apps were copied", () => {
+    expect(checkGroup([trip({ payApps: ["UBER"] }), trip()]).ok).toBe(true);
+  });
+});

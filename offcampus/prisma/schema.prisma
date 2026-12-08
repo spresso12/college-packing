@@ -328,6 +328,9 @@ model Trip {
   riderGender    Gender?
   // Copy of "will accept Uber Split Fare" from the poster's profile (shown as a badge).
   canUberSplit   Boolean   @default(false)
+  // Copy of the rider's payment apps (Uber, Venmo, ...), kept in sync with the
+  // profile, so matching can check that riders can pay each other (lib/pay-paths.ts).
+  payApps      PayApp[] @default([])
   // Only match with riders who'll split the fare in the Uber app (no Venmo pay-backs).
   // "We want an UberXL": room for up to 6 riders. A pool with this trip is an XL.
   wantsXl        Boolean   @default(false)

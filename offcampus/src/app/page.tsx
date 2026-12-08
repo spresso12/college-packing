@@ -70,7 +70,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       <section className="grid grid-cols-3 gap-2 text-center">
         {(
           [
-            [Plane, "Airport runs", "a third of the price"],
+            [Plane, "Airport runs", "split the fare"],
             [GraduationCap, "Students only", "verified school email"],
             [Handshake, "You decide", "approve who joins"],
           ] as const

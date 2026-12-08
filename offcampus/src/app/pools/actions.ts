@@ -113,6 +113,7 @@ export async function requestToJoin(formData: FormData) {
       smallBags: 0,
       riderGender: user.gender, // private copy, used only for matching
       canUberSplit: user.payApps.includes("UBER"),
+      payApps: user.payApps,
       listed: false,
     };
     // Check it fits (seats, luggage, same-gender, Uber-only) before saving anything.

@@ -1,3 +1,4 @@
+import Link from "next/link";
 // "Booking & paying" on the pool page (members only).
 //
 // Before booking:  the app has already picked who books (chooseBooker in
@@ -12,6 +13,7 @@ import { formatRange } from "@/lib/cost";
 import { formatDollars } from "@/lib/trips";
 import { cashAppLink, formatPhone, lyftLink, splitFare, uberLink, venmoLink } from "@/lib/payments";
 import { payAppsLabel } from "@/lib/profile-options";
+import { canSendTo, payBackWorks, paysBookerDirectly, possibleBookers, uberSplitWorks } from "@/lib/pay-paths";
 import {
   confirmPayment,
   flagUnpaid,
@@ -46,10 +48,19 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
   const isBooker = booker.userId === meId;
   const bookerName = isBooker ? "You" : booker.user.firstName;
   const booked = pool.status === "BOOKED" || (pool.status === "COMPLETED" && pool.bookedAt !== null);
-  // Uber Split Fare only works if everyone has Uber. If not, it's "pay me back"
-  // (syncPool switches the pool too; this covers pools that haven't synced yet).
   const everyoneUber = members.every((m) => m.user.payApps.includes("UBER"));
-  const uberSplit = pool.splitMethod === "UBER_SPLIT_FARE" && (booked || everyoneUber);
+  const riderUsers = members.filter((m) => m.userId !== booker.userId).map((m) => m.user);
+  // Uber Split Fare needs the booker to have Uber; riders without Uber pay the
+  // booker directly. If it can't work, it's "pay me back" (syncPool switches the
+  // pool too; this covers pools that haven't synced yet).
+  const splitWorks = uberSplitWorks(booker.user, riderUsers);
+  const backWorks = payBackWorks(booker.user, riderUsers);
+  const uberSplit = pool.splitMethod === "UBER_SPLIT_FARE" && (booked || splitWorks);
+  // Stuck: nobody here can be paid by everyone else (e.g. one rider only has
+  // Uber, the other has no Uber). Someone has to add an app in their profile.
+  const stuck = !booked && members.length >= 2 && possibleBookers(members.map((m) => m.user)).length === 0;
+  // Riders who pay the booker outside Uber: no Uber, or they chose to.
+  const paysDirect = (m: (typeof members)[number]) => paysBookerDirectly({ payApps: m.user.payApps, payDirect: m.payDirect });
   const name = (m: (typeof members)[number]) => (m.userId === meId ? "You" : m.user.firstName);
 
   // Estimated share per person, times the seats this rider takes.
@@ -86,10 +97,15 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
   const canBook = members.length >= 2;
   const others = members.filter((m) => m.userId !== booker.userId);
   // Split Fare rides: riders who'd rather pay the booker with Venmo / Cash App / Zelle.
-  const directPayers = uberSplit ? others.filter((m) => m.payDirect) : [];
-  const splitFareRiders = others.filter((m) => !m.payDirect);
+  const directPayers = uberSplit ? others.filter(paysDirect) : [];
+  const splitFareRiders = others.filter((m) => !paysDirect(m));
   // Do I send my share to the booker myself (not through Uber)?
-  const iPayBooker = !isBooker && (!uberSplit || me.payDirect);
+  const iPayBooker = !isBooker && (!uberSplit || paysDirect(me));
+  // Can I switch between Split Fare and paying directly? Needs both apps.
+  // Riders without Uber (they pay the booker directly in a Split Fare ride).
+  const noUber = others.filter((m) => !m.user.payApps.includes("UBER"));
+  const iLackUber = noUber.some((m) => m.userId === meId);
+  const canChooseDirect = uberSplit && !isBooker && me.user.payApps.includes("UBER") && canSendTo(me.user, booker.user);
   // What the booker's boxes start with: this ride's, or their last ride's.
   const handles = {
     venmo: pool.payVenmo ?? savedHandles?.payVenmo ?? "",
@@ -121,7 +137,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
         <p>
           <strong>{bookerName}</strong> {isBooker ? "book" : "books"} the ride{" "}
           <span className="text-xs text-stone-500">(picked by OffCampus)</span>.{" "}
-          {uberSplit ? (
+          {stuck ? null : uberSplit ? (
             <>
               {isBooker ? "You add" : `${booker.user.firstName} adds`} everyone to <strong>Uber Split Fare</strong>, so Uber
               charges each rider directly.
@@ -133,7 +149,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
             </>
           )}
         </p>
-        {uberSplit && !isBooker && !me.payDirect && (
+        {uberSplit && !isBooker && !paysDirect(me) && (
           <p className="mt-1 text-xs text-amber-800">
             <Ico as={TriangleAlert} className="mr-1" />Accept the Split Fare invite in your Uber app at the meeting spot, before you get in. If you don&apos;t, Uber
             charges {booker.user.firstName} for your share.
@@ -150,16 +166,35 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
             </li>
           ))}
         </ul>
-        {!everyoneUber && !booked && (
+        {!everyoneUber && !booked && !uberSplit && !stuck && (
           <p className="mt-2 text-xs text-stone-500">Not everyone has Uber, so it&apos;s &ldquo;pay me back&rdquo; instead of Split Fare.</p>
         )}
+        {!everyoneUber && !booked && uberSplit && (
+          <p className="mt-2 text-xs text-stone-500">
+            {listNames(noUber.map((m) => name(m) ?? "A rider"))} {noUber.length === 1 && !iLackUber ? "doesn't" : "don't"} have
+            Uber, so {iLackUber ? "you" : "they"} pay {isBooker ? "you" : booker.user.firstName} back with Venmo, Cash App or
+            Zelle. Everyone else uses Split Fare.
+          </p>
+        )}
       </div>
+
+      {/* ── Nobody can be paid by everyone: explain and point to the fix ── */}
+      {stuck && (
+        <div className="rounded-xl border-2 border-amber-300 bg-amber-50 p-3 text-amber-900">
+          <p className="font-semibold"><Ico as={TriangleAlert} className="mr-1" />You can&apos;t split this fare yet</p>
+          <p className="mt-1 text-xs">
+            Nobody here can be paid by everyone else: you don&apos;t share Uber (for Split Fare) or a payment app
+            (Venmo, Cash App or Zelle). One of you needs to add one, for example Venmo, in your profile. The booker updates by itself.
+          </p>
+          <Link href="/profile#pay" className="btn-secondary mt-2 inline-block px-3 py-1.5 text-xs">Add a payment app</Link>
+        </div>
+      )}
 
       {!booked ? (
         <>
           <div className="space-y-2">
             {/* Split Fare: the booker adds riders by phone number in Uber. */}
-            {uberSplit && !isBooker && !me.payDirect && !me.sharePhone && (
+            {uberSplit && !isBooker && !paysDirect(me) && !me.sharePhone && (
               <form action={sharePhoneWithBooker} className="space-y-2 rounded-xl bg-stone-50 p-3">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <label className="text-xs font-medium text-stone-600" htmlFor="phone">
@@ -171,11 +206,11 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                 </div>
               </form>
             )}
-            {uberSplit && !isBooker && !me.payDirect && me.sharePhone && (
+            {uberSplit && !isBooker && !paysDirect(me) && me.sharePhone && (
               <p className="text-xs text-emerald-700"><Ico as={Check} className="mr-1" />{booker.user.firstName} has your number for Split Fare.</p>
             )}
             {/* Not into Split Fare? Pay the booker back with Venmo / Cash App / Zelle. */}
-            {uberSplit && !isBooker && (
+            {canChooseDirect && (
               <form action={setPayDirect} className={me.payDirect ? "rounded-xl bg-stone-50 p-3 text-xs text-stone-700" : ""}>
                 <input type="hidden" name="poolId" value={pool.id} />
                 <input type="hidden" name="direct" value={me.payDirect ? "0" : "1"} />
@@ -234,17 +269,18 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
               <form action={setSplitMethod} className="mt-3 space-y-2">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="method" value="UBER_SPLIT_FARE" defaultChecked={uberSplit} disabled={!everyoneUber} className="mt-1" />
-                  <span className={everyoneUber ? "" : "text-stone-400"}>
+                  <input type="radio" name="method" value="UBER_SPLIT_FARE" defaultChecked={uberSplit} disabled={!splitWorks} className="mt-1" />
+                  <span className={splitWorks ? "" : "text-stone-400"}>
                     <strong>Uber Split Fare.</strong> Uber charges each rider and shows who accepted. Riders share their number
                     with you so you can add them.
-                    {!everyoneUber && " Not available: not everyone has Uber."}
+                    {!splitWorks && " Not available: some riders can't use it or pay you directly."}
                   </span>
                 </label>
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} className="mt-1" />
-                  <span>
+                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} disabled={!backWorks} className="mt-1" />
+                  <span className={backWorks ? "" : "text-stone-400"}>
                     <strong>Pay me back.</strong> You pay the whole fare and riders send you their share with Venmo, Cash App or Zelle.
+                    {!backWorks && " Not available: some riders don't share Venmo, Cash App or Zelle with you."}
                     {pool.appSplitOnly && (
                       <span className="block text-xs text-amber-800">A rider asked to split in Uber. If you switch, the pool chat tells everyone.</span>
                     )}

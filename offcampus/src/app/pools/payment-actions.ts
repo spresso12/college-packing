@@ -11,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
 import { approvedMembers, poolInclude, syncPool } from "@/lib/pools";
 import { postSystemMessage } from "@/lib/chat";
+import { canSendTo, payBackWorks, paysBookerDirectly, uberSplitWorks } from "@/lib/pay-paths";
 import { normalizeCashtag, normalizePhone, normalizeVenmo, normalizeZelle, parseDollars } from "@/lib/payments";
 import { formatDollars } from "@/lib/trips";
 import { flagIfRepeated, recordReliability, undoReliability } from "@/lib/reliability";
@@ -87,8 +88,12 @@ export async function setPayDirect(formData: FormData) {
   if (pool.bookerId === user.id) fail(poolId, "not_member");
   const direct = formData.get("direct") === "1";
   if (direct === me.payDirect) redirect(`/pools/${poolId}#money`);
+  const bookerUser = pool.members.find((m) => m.userId === pool.bookerId)?.user;
+  // Paying directly needs a shared Venmo / Cash App / Zelle; Split Fare needs Uber.
+  if (direct && bookerUser && !canSendTo(user, bookerUser)) fail(poolId, "no_shared_app");
+  if (!direct && !user.payApps.includes("UBER")) fail(poolId, "no_uber_me");
 
-  const booker = pool.members.find((m) => m.userId === pool.bookerId)?.user.firstName ?? "the booker";
+  const booker = bookerUser?.firstName ?? "the booker";
   await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: me.id }, data: { payDirect: direct } });
     await postSystemMessage(
@@ -126,8 +131,11 @@ export async function setSplitMethod(formData: FormData) {
   const method: SplitMethod = formData.get("method") === "PAY_BOOKER" ? "PAY_BOOKER" : "UBER_SPLIT_FARE";
   // A rider may have asked for Uber only; the booker can still change their
   // mind. The chat message below tells everyone.
-  // Split Fare needs everyone (booker included) to have Uber.
-  if (method === "UBER_SPLIT_FARE" && approvedMembers(pool).some((m) => !m.user.payApps.includes("UBER"))) fail(poolId, "no_uber");
+  // Split Fare needs the booker to have Uber (riders without it pay directly).
+  // "Pay me back" needs every rider to share Venmo, Cash App or Zelle with the booker.
+  const riders = approvedMembers(pool).filter((m) => m.userId !== user.id).map((m) => m.user);
+  if (method === "UBER_SPLIT_FARE" && !uberSplitWorks(user, riders)) fail(poolId, "no_uber");
+  if (method === "PAY_BOOKER" && !payBackWorks(user, riders)) fail(poolId, "no_pay_back");
   // Venmo / Cash App / Zelle are saved on their own (savePayHandles), so they
   // stay the same whichever way the fare is split.
 
@@ -159,16 +167,24 @@ export async function markBooked(formData: FormData) {
   if (fareInput && fare === null) fail(poolId, "fare");
   // Needed whenever someone pays the booker back: everyone in "pay me back",
   // or the riders who chose Venmo/Cash App/Zelle in a Split Fare ride.
-  // Split Fare only if everyone has Uber (older pools may not have switched yet).
+  // Split Fare only if the booker has Uber and riders without it can pay directly
+  // (older pools may not have switched yet).
+  const others = members.filter((m) => m.userId !== user.id);
   const method: SplitMethod =
-    pool.splitMethod === "UBER_SPLIT_FARE" && members.every((m) => m.user.payApps.includes("UBER")) ? "UBER_SPLIT_FARE" : "PAY_BOOKER";
-  const directPayers = method === "UBER_SPLIT_FARE" ? members.filter((m) => m.userId !== user.id && m.payDirect) : [];
+    pool.splitMethod === "UBER_SPLIT_FARE" && uberSplitWorks(user, others.map((m) => m.user)) ? "UBER_SPLIT_FARE" : "PAY_BOOKER";
+  // Riders paying the booker outside Uber: no Uber, or they chose to.
+  const directPayers =
+    method === "UBER_SPLIT_FARE" ? others.filter((m) => paysBookerDirectly({ payApps: m.user.payApps, payDirect: m.payDirect })) : [];
   const paysBack = method === "PAY_BOOKER" || directPayers.length > 0;
   if (paysBack && fare === null) fail(poolId, "fare_needed");
   if (paysBack && !pool.payVenmo && !pool.payCashtag && !pool.payZelle) fail(poolId, "no_handle");
 
   await prisma.$transaction(async (tx) => {
     await tx.pool.update({ where: { id: poolId }, data: { status: "BOOKED", bookedAt: new Date(), actualFareCents: fare, splitMethod: method } });
+    // Remember who pays directly, so the page stays the same after booking.
+    if (directPayers.length > 0) {
+      await tx.poolMember.updateMany({ where: { id: { in: directPayers.map((m) => m.id) } }, data: { payDirect: true } });
+    }
     // The booker paid the fare, so their own share is settled.
     await tx.poolMember.updateMany({ where: { poolId, userId: user.id }, data: { paidAt: new Date(), paymentConfirmedAt: new Date() } });
     const total = fare !== null ? ` (${formatDollars(fare)} total)` : "";

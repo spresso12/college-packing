@@ -24,7 +24,7 @@ export default function PrivacyPage() {
         <li><strong>Trips you post:</strong> destination, date, time window, party size, luggage, preferred meeting spot, and optional notes and flight details.</li>
         <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, and whether you marked your share paid.</li>
         <li><strong>Trust and safety:</strong> ratings, reliability events (finished rides, late cancels, no-shows, unpaid shares), reports, blocks, and moderator notes.</li>
-        <li><strong>Optional emergency contact</strong> (name and phone), and an optional phone number you can choose to share with one pool.</li>
+        <li><strong>Optional phone number</strong> you can choose to share with one pool.</li>
         <li><strong>Notifications:</strong> your ride alerts, your notification history, email settings, and, if you turn on push, a technical address for your device.</li>
         <li><strong>Invites and usage:</strong> which invite link you joined with, if any, and simple counts such as how often an invite link was opened.</li>
         <li><strong>Technical data:</strong> your IP address, used only to limit sign-in attempts and kept for up to 48 hours, plus standard server logs kept by our hosting provider. We use a few essential cookies: one keeps you signed in, one remembers an invite code (7 days), and one remembers your email while you type a sign-in code (15 minutes). We don&apos;t use advertising or tracking cookies.</li>

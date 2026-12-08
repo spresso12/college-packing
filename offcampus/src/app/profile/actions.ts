@@ -8,7 +8,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { checkAdult } from "@/lib/age";
 import { BIO_MAX, PAY_APP_OPTIONS, classYearOptions, isValidPhotoDataUrl } from "@/lib/profile-options";
-import { normalizePhone } from "@/lib/payments";
+import { syncPool } from "@/lib/pools";
 
 export type ProfileState = { error?: string; saved?: boolean } | undefined;
 
@@ -21,8 +21,6 @@ const ProfileSchema = z.object({
   photo: z.string(), // "" means "keep the current photo"
   birthDate: z.string(),
   acceptTerms: z.string(),
-  emergencyName: z.string().trim().max(60, "Emergency contact name is too long."),
-  emergencyPhone: z.string().trim().max(30),
 });
 
 export async function saveProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
@@ -36,8 +34,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
     photo: String(formData.get("photo") ?? ""),
     birthDate: String(formData.get("birthDate") ?? ""),
     acceptTerms: String(formData.get("acceptTerms") ?? ""),
-    emergencyName: String(formData.get("emergencyName") ?? ""),
-    emergencyPhone: String(formData.get("emergencyPhone") ?? ""),
   };
   const fail = (error: string): ProfileState => ({ error });
 
@@ -73,13 +69,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
     termsAcceptedAt = new Date();
   }
 
-  // Emergency contact: optional, private. Both or neither.
-  const emergencyPhone = input.emergencyPhone ? normalizePhone(input.emergencyPhone) : null;
-  if (input.emergencyPhone && !emergencyPhone) return fail("Check your emergency contact's phone number.");
-  if (Boolean(input.emergencyName) !== Boolean(emergencyPhone)) {
-    return fail("Add both a name and a phone number for your emergency contact (or leave both empty).");
-  }
-
   // Payment apps: only known values count.
   const allowedApps = PAY_APP_OPTIONS.map((o) => o.value as string);
   const payApps = [...new Set(formData.getAll("payApps").map(String))].filter((a) => allowedApps.includes(a)) as PayApp[];
@@ -95,8 +84,6 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
       classYear: input.classYear,
       bio: input.bio || null,
       gender,
-      emergencyContactName: input.emergencyName || null,
-      emergencyContactPhone: emergencyPhone,
       payApps,
       image,
       ageVerifiedAt,
@@ -111,6 +98,22 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
       data: { canUberSplit, ...(canUberSplit ? {} : { appSplitOnly: false }) },
     });
+  }
+
+  // Upcoming trips keep a copy of the payment apps too (matching checks that
+  // riders can pay each other). Then the rider's open pools are re-checked, so
+  // the booker and the way to split update by themselves.
+  const appsChanged = [...payApps].sort().join() !== [...user.payApps].sort().join();
+  if (appsChanged) {
+    await prisma.trip.updateMany({
+      where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
+      data: { payApps },
+    });
+    const pools = await prisma.pool.findMany({
+      where: { status: { in: ["OPEN", "FULL"] }, members: { some: { userId: user.id, status: "APPROVED" } } },
+      select: { id: true },
+    });
+    for (const pool of pools) await syncPool(prisma, pool.id);
   }
 
   // Upcoming trips keep a private copy of gender for same-gender matching.

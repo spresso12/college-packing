@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import { checkGroup, intersectWindows, windowOf, type MatchableTrip, groupCarSize } from "@/lib/matching";
 import { seatsLeft, type CarSize } from "@/lib/vehicle";
 import { postSystemMessage } from "@/lib/chat";
+import { defaultSplit } from "@/lib/pay-paths";
 import { estimateFare, perPersonRange, fareForCarSize } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
 import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
@@ -122,9 +123,12 @@ export async function syncPool(db: Db, poolId: string) {
     pool.status === "BOOKED"
       ? pool.bookerId
       : chooseBooker(approved.map((m) => ({ userId: m.userId, ...m.user })), pool.bookerId, creatorId);
-  // Uber Split Fare needs everyone to have Uber. If someone doesn't, the app
-  // switches to "pay me back" by itself, so the booker doesn't have to.
-  const everyoneUber = approved.every((m) => m.user.payApps.includes("UBER"));
+  // How to split: Split Fare if everyone has Uber, else "pay me back". If some
+  // riders can only use Split Fare, it stays Split Fare and the riders without
+  // Uber pay the booker directly (see defaultSplit in lib/pay-paths.ts).
+  const bookerUser = approved.find((m) => m.userId === bookerId)?.user;
+  const riders = approved.filter((m) => m.userId !== bookerId).map((m) => m.user);
+  const split = bookerUser ? defaultSplit(bookerUser, riders) : ("PAY_BOOKER" as const);
   const bookerChange =
     bookerId === pool.bookerId
       ? {}
@@ -133,10 +137,10 @@ export async function syncPool(db: Db, poolId: string) {
           payVenmo: null,
           payCashtag: null,
           payZelle: null,
-          splitMethod: everyoneUber ? ("UBER_SPLIT_FARE" as const) : ("PAY_BOOKER" as const),
+          splitMethod: split,
         };
   const switchToPayBack =
-    pool.status !== "BOOKED" && pool.splitMethod === "UBER_SPLIT_FARE" && !everyoneUber;
+    pool.status !== "BOOKED" && pool.splitMethod === "UBER_SPLIT_FARE" && split === "PAY_BOOKER";
 
   await db.pool.update({
     where: { id: poolId },

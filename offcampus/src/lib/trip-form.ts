@@ -134,6 +134,7 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
       sameGenderOnly,
       riderGender: user.gender, // private copy, used only for matching
       canUberSplit,
+      payApps: user.payApps,
       appSplitOnly,
       wantsXl,
     },

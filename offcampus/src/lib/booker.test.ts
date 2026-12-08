@@ -13,10 +13,15 @@ describe("chooseBooker", () => {
     expect(chooseBooker([jordan, maya], "jordan", "jordan")).toBe("maya");
   });
   it("prefers the most reliable rider with Uber", () => {
-    expect(chooseBooker([maya, jordan, priya], null, "maya")).toBe("priya");
+    const sam = { userId: "sam", payApps: ["UBER", "VENMO"], reliabilityScore: 100 };
+    expect(chooseBooker([maya, sam], null, "maya")).toBe("sam");
+  });
+  it("picks someone everyone can pay, even if they're less reliable", () => {
+    // Jordan only has Venmo, so Priya (Uber only) can't be paid by Jordan. Maya can.
+    expect(chooseBooker([maya, jordan, priya], null, "priya")).toBe("maya");
   });
   it("picks a new booker when the old one left", () => {
-    expect(chooseBooker([jordan, priya], "maya", "jordan")).toBe("priya");
+    expect(chooseBooker([jordan, maya], "sam", "jordan")).toBe("maya");
   });
   it("keeps the current booker when nobody has Uber", () => {
     const sam = { userId: "sam", payApps: ["VENMO"], reliabilityScore: 100 };

@@ -1,5 +1,4 @@
 import { requireUser } from "@/lib/session";
-import { formatPhone } from "@/lib/payments";
 import { signOut } from "@/auth";
 import { classYearOptions } from "@/lib/profile-options";
 import { ProfileForm } from "./ProfileForm";
@@ -65,8 +64,6 @@ export default async function ProfilePage({
             bio: user.bio ?? "",
             gender: user.gender ?? "",
             image: user.image,
-            emergencyName: user.emergencyContactName ?? "",
-            emergencyPhone: user.emergencyContactPhone ? formatPhone(user.emergencyContactPhone) : "",
             payApps: user.payApps,
           }}
           needsAgeCheck={!user.ageVerifiedAt}
