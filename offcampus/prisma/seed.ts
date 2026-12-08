@@ -62,7 +62,7 @@ async function seedSchools() {
         create: { ...data, terminals: h.terminals ?? [], slug: h.slug, schoolId: school.id, source: "SEEDED" },
       });
       // Older databases: add the street address if it's missing.
-      if (!hotspot.address) await prisma.hotspot.update({ where: { id: hotspot.id }, data: { address: h.address } });
+      if (!hotspot.address && h.address) await prisma.hotspot.update({ where: { id: hotspot.id }, data: { address: h.address } });
       // Older databases: add terminals to airports that don't have any yet.
       if (h.terminals?.length && hotspot.terminals.length === 0) {
         await prisma.hotspot.update({ where: { id: hotspot.id }, data: { terminals: h.terminals } });

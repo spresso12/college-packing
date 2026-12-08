@@ -9,7 +9,7 @@ import type { HotspotCategory } from "@prisma/client";
 export type HotspotConfig = {
   slug: string; // stable id, lowercase-with-dashes
   name: string;
-  address: string; // exact street address, shown under the name
+  address?: string; // exact street address, shown once you pick it (airports have none: each terminal has its own spot)
   category: HotspotCategory;
   lat: number;
   lng: number;
@@ -74,11 +74,11 @@ export const SCHOOLS: SchoolConfig[] = [
     hotspots: [
       // Airports first: they're the main reason students need to split a ride.
       {
-        slug: "sfo", name: "San Francisco International Airport", address: "780 S Airport Blvd, San Francisco, CA 94128", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
+        slug: "sfo", name: "San Francisco International Airport", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
         terminals: ["Terminal 1", "Terminal 2", "Terminal 3", "International"],
       },
       {
-        slug: "sjc", name: "San José Mineta International Airport", address: "1701 Airport Blvd, San Jose, CA 95110", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
+        slug: "sjc", name: "San José Mineta International Airport", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
         terminals: ["Terminal A", "Terminal B"],
       },
       // Every place is ONE exact spot, never a whole city or neighborhood, so two
