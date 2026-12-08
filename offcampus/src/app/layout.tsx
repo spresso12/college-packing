@@ -4,6 +4,7 @@ import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
+import { AutoUpdate } from "@/components/AutoUpdate";
 import { BottomNav } from "@/components/BottomNav";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
 import { kickScheduledJobs } from "@/lib/jobs";
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </footer>
         {showNav && <BottomNav />}
         <RegisterServiceWorker />
+        <AutoUpdate />
       </body>
     </html>
   );

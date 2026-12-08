@@ -52,8 +52,9 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
       : null;
   const owed = (userId: string) => exact?.get(userId);
 
-  // Where the car goes, for the Uber/Lyft links. The pickup is the booker's
-  // current location: they book once everyone is at the meeting spot.
+  // Where the car goes, for the Uber/Lyft links. The pickup is the meeting
+  // spot's curb point, so both pickup and drop-off are filled in. If no spot
+  // is set yet, Uber/Lyft use the phone's current location instead.
   // Airports: name the drop-off terminal most riders picked, e.g. "SFO, Terminal 2".
   const terminals = trips.map((t) => t.airportTerminal).filter((t): t is string => Boolean(t));
   const topTerminal = terminals.sort((a, b) => terminals.filter((t) => t === b).length - terminals.filter((t) => t === a).length)[0];
@@ -64,6 +65,10 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   };
   const campusPoint = { lat: campus.lat, lng: campus.lng, name: campus.label };
   const end = pool.direction === "FROM_CAMPUS" ? place : campusPoint;
+  const start =
+    pool.pickupLat != null && pool.pickupLng != null
+      ? { lat: pool.pickupLat, lng: pool.pickupLng, name: pool.pickupSpot ?? "Meeting spot" }
+      : ("current" as const);
 
   // Who can split in Uber? Split Fare only works if everyone can.
   const everyoneUber = members.every((m) => m.user.payApps.includes("UBER"));
@@ -216,17 +221,16 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                     : `Meet first, then book: ${atSpot.length} of ${members.length} at the meeting spot.`}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <a href={uberLink("current", end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
+                  <a href={uberLink(start, end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
                     Open Uber
                   </a>
                   {/* Always available: compare prices and book whichever is cheaper. */}
-                  <a href={lyftLink("current", end)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
+                  <a href={lyftLink(start, end)} target="_blank" rel="noreferrer" className="btn-secondary py-2">
                     Open Lyft
                   </a>
                 </div>
                 <p className="hint">
-                  Opens with your current location → {end.name} filled in.
-                  {pool.pickupSpot && ` Check the pickup pin is at ${pool.pickupSpot}.`}
+                  Opens with {start === "current" ? "your current location" : start.name} → {end.name} filled in.
                   {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " Lots of suitcases: consider UberXL."}
                   {" "}Compare both and book the cheaper one.
                   {uberSplit && (
@@ -256,13 +260,19 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                 )}
                 <form action={markBooked} className="space-y-2">
                   <input type="hidden" name="poolId" value={pool.id} />
-                  <label className="text-xs font-medium text-stone-600" htmlFor="fare">
-                    Fare shown in the app {uberSplit ? "(optional)" : "(so riders know what to send)"}
-                  </label>
-                  <div className="relative">
-                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500">$</span>
-                    <input id="fare" name="fare" inputMode="decimal" required={!uberSplit} placeholder="58.40" className="input pl-7" />
-                  </div>
+                  {/* Uber Split Fare charges everyone itself, so no fare is needed.
+                      "Pay me back" needs it: it's how riders know what to send. */}
+                  {!uberSplit && (
+                    <>
+                      <label className="text-xs font-medium text-stone-600" htmlFor="fare">
+                        Fare shown in the app (so riders know what to send)
+                      </label>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500">$</span>
+                        <input id="fare" name="fare" inputMode="decimal" required placeholder="58.40" className="input pl-7" />
+                      </div>
+                    </>
+                  )}
                   <button type="submit" className="btn-primary w-full py-2">I booked it</button>
                 </form>
               </div>

@@ -86,8 +86,8 @@ type Pickup = Point | "current";
 
 /**
  * Opens the Uber app (or m.uber.com) with pickup and drop-off filled in.
- * Pickup "current" uses the booker's current location: they book once
- * everyone is at the meeting spot, so that's where the car should come.
+ * Pickup is normally the meeting spot's curb point; "current" (used only
+ * when no spot is set) lets the app use the phone's GPS.
  */
 export function uberLink(pickup: Pickup, dropoff: Point): string {
   const q = new URLSearchParams({ action: "setPickup" });
@@ -97,6 +97,7 @@ export function uberLink(pickup: Pickup, dropoff: Point): string {
     q.set("pickup[latitude]", String(pickup.lat));
     q.set("pickup[longitude]", String(pickup.lng));
     q.set("pickup[nickname]", pickup.name);
+    q.set("pickup[formatted_address]", pickup.name);
   }
   q.set("dropoff[latitude]", String(dropoff.lat));
   q.set("dropoff[longitude]", String(dropoff.lng));

@@ -118,7 +118,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const leaveAt = pool.pickupTime ?? pool.windowStart;
   // The same ride as a calendar event: leave time → estimated arrival.
   const rideEvent = rideEventFor(pool, user.school);
-  const driveMinutes = Math.round((rideEvent.end.getTime() - rideEvent.start.getTime()) / 60_000);
 
   return (
     <div className="space-y-4 pt-4">
@@ -128,36 +127,24 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         <p className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">Leave at</p>
         <p className="mt-1 text-6xl leading-none font-bold tracking-tight">{formatTime(leaveAt, tz)}</p>
         <p className="mt-2 text-xl font-semibold">{formatDayLabel(leaveAt, tz)}</p>
-        <p className="mt-1 text-sm text-white/85">
-          About {driveMinutes} min drive · arrive around {formatTime(rideEvent.end, tz)}
-        </p>
-        {/* Add to calendar: members only, because the event has the meeting spot. */}
+        {/* Add to calendar: small "+" buttons right under the date. Members only,
+            because the event has the meeting spot. The event's length is the
+            estimated drive time at that hour (lib/ride-event.ts). */}
         {isMember && (isLive || isDone) && (
-          <details className="group mx-auto mt-4 max-w-xs text-sm">
-            <summary className="cursor-pointer list-none rounded-full bg-white px-4 py-2 font-semibold text-brand-700 shadow-sm">
-              📅 Add to calendar
-            </summary>
-            <div className="mt-2 grid gap-2">
-              <a href={googleCalendarLink(rideEvent)} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-4 py-2 font-medium hover:bg-white/25">
-                Google Calendar
-              </a>
-              <a href={`/api/pools/${pool.id}/calendar`} className="rounded-full bg-white/15 px-4 py-2 font-medium hover:bg-white/25">
-                Apple Calendar (iPhone, Mac)
-              </a>
-              <a href={outlookCalendarLink(rideEvent)} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-4 py-2 font-medium hover:bg-white/25">
-                Outlook
-              </a>
-              <a href={`/api/pools/${pool.id}/calendar`} download="offcampus-ride.ics" className="text-xs text-white/75 underline">
-                Other calendar (.ics file)
-              </a>
-            </div>
-          </details>
+          <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs font-semibold" aria-label="Add to calendar">
+            <a href={googleCalendarLink(rideEvent)} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 hover:bg-white/25">
+              + Google Calendar
+            </a>
+            <a href={`/api/pools/${pool.id}/calendar`} className="rounded-full bg-white/15 px-3 py-1.5 hover:bg-white/25">
+              + Apple Calendar
+            </a>
+            <a href={outlookCalendarLink(rideEvent)} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 hover:bg-white/25">
+              + Outlook
+            </a>
+          </div>
         )}
-        <p className="mt-3 text-xs text-white/75">
-          {pool.pickupTimeAuto
-            ? `The first time everyone can make (${formatWindow(pool.windowStart, pool.windowEnd, tz)}). Updates if riders change.`
-            : `Set by ${organizerName}. Everyone can make ${formatWindow(pool.windowStart, pool.windowEnd, tz)}.`}
-        </p>
+        {/* Only say who picked the time when a person did (not OffCampus). */}
+        {!pool.pickupTimeAuto && <p className="mt-3 text-xs text-white/75">Set by {organizerName}.</p>}
       </section>
 
       {search.error && (
