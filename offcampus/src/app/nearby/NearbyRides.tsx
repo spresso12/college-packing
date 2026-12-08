@@ -7,12 +7,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, LocateFixed, UserPlus } from "lucide-react";
-import { checkLooking, startLooking, stopLooking, type LiveState } from "./actions";
+import { checkLooking, setRadius, startLooking, stopLooking, type LiveState } from "./actions";
 import { requestToJoin } from "@/app/pools/actions";
 import { getLocation, LocateError, locationAllowed } from "@/lib/locate";
 import { Avatar } from "@/components/Avatar";
 import { Ico } from "@/components/icons";
-import { DEFAULT_WAIT, WAIT_CHOICES } from "@/lib/nearby";
+import { DEFAULT_RADIUS_MILES, DEFAULT_WAIT, RADIUS_CHOICES_MILES, WAIT_CHOICES } from "@/lib/nearby";
 
 type Looking = Extract<LiveState, { looking: true }>;
 
@@ -30,6 +30,7 @@ const LOCATE_ERRORS = {
 export function NearbyRides({ home }: { home: string }) {
   const [wait, setWait] = useState<number>(DEFAULT_WAIT);
   const [party, setParty] = useState(1);
+  const [radius, setRadiusChoice] = useState<number>(DEFAULT_RADIUS_MILES);
   const [live, setLive] = useState<Looking | null>(null);
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -76,7 +77,7 @@ export function NearbyRides({ home }: { home: string }) {
     setMessage(null);
     try {
       const me = await getLocation();
-      const result = await startLooking(me.lat, me.lng, minutes, party);
+      const result = await startLooking(me.lat, me.lng, minutes, party, radius);
       await new Promise((r) => setTimeout(r, Math.max(0, MIN_START_MS - (Date.now() - began))));
       apply(result);
     } catch (e) {
@@ -90,6 +91,11 @@ export function NearbyRides({ home }: { home: string }) {
     wasLooking.current = false;
     apply(await stopLooking());
     setMessage("Stopped. Your location was deleted.");
+  }
+
+  async function changeRadius(miles: number) {
+    setRadiusChoice(miles);
+    apply(await setRadius(miles));
   }
 
   const searching = starting || Boolean(live && !live.rideHref);
@@ -108,7 +114,7 @@ export function NearbyRides({ home }: { home: string }) {
             <>
               <p className="font-semibold text-stone-900">Looking for students near you…</p>
               <p className="text-stone-600">
-                Near {live.place} · <strong className="text-stone-900">{left} min left</strong>
+                Near {live.place} · within {milesText(live.radiusMiles)} · <strong className="text-stone-900">{left} min left</strong>
               </p>
             </>
           ) : (
@@ -123,6 +129,12 @@ export function NearbyRides({ home }: { home: string }) {
       {!live && (
         <>
           <Choice label="How long will you wait?" options={WAIT_CHOICES.map((m) => ({ value: m, text: `${m} min` }))} value={wait} onChange={setWait} />
+          <Choice
+            label="How far will you go to meet someone?"
+            options={RADIUS_CHOICES_MILES.map((m) => ({ value: m, text: milesText(m) }))}
+            value={radius}
+            onChange={setRadiusChoice}
+          />
           <Choice label="How many of you?" options={[1, 2, 3, 4].map((n) => ({ value: n, text: String(n) }))} value={party} onChange={setParty} />
           <button type="button" onClick={() => start()} disabled={starting} className="btn-primary w-full gap-2 text-base">
             <LocateFixed aria-hidden strokeWidth={1.75} className="size-5" />
@@ -160,7 +172,9 @@ export function NearbyRides({ home }: { home: string }) {
         <div className="space-y-3">
           {live.people.length === 0 ? (
             <p className="text-center text-stone-700">
-              No one else nearby is looking yet. Keep this open: we check again every few seconds.
+              {live.scheduled.length > 0
+                ? "No one else is looking live right now, but there are rides already planned below."
+                : "No one else nearby is looking yet. Keep this open: we check again every few seconds."}
             </p>
           ) : (
             <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
@@ -188,6 +202,53 @@ export function NearbyRides({ home }: { home: string }) {
             </ul>
           )}
 
+          {live.scheduled.length > 0 && (
+            <div className="space-y-2 pt-2">
+              <h3 className="section-title">Rides already planned</h3>
+              <p className="text-stone-600">Leaving while you wait, from within {milesText(live.radiusMiles)}.</p>
+              <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200">
+                {live.scheduled.map((r) => (
+                  <li key={r.key} className="space-y-2 px-3 py-3">
+                    <Link href={r.href} className="block">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className="font-semibold text-stone-900">{r.when}</span>
+                        <span
+                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${
+                            r.isGroup ? "bg-brand-50 text-brand-800 ring-brand-200" : "bg-amber-50 text-amber-900 ring-amber-200"
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </span>
+                      <span className="block text-stone-600">
+                        {r.who} · starts {r.distance}
+                      </span>
+                    </Link>
+                    {r.asked ? (
+                      <p className="text-sm font-semibold text-stone-700">Asked to join</p>
+                    ) : (
+                      <form action={requestToJoin}>
+                        <input type="hidden" name="myTripId" value={live.myTripId} />
+                        {"poolId" in r.join ? (
+                          <input type="hidden" name="poolId" value={r.join.poolId} />
+                        ) : (
+                          <input type="hidden" name="targetTripId" value={r.join.targetTripId} />
+                        )}
+                        <button type="submit" className="btn-primary w-full py-2">Ask to join</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <Choice
+            label="Change how far you'll go"
+            options={RADIUS_CHOICES_MILES.map((m) => ({ value: m, text: milesText(m) }))}
+            value={live.radiusMiles}
+            onChange={changeRadius}
+          />
           <Choice
             label="Change how long you'll wait (from now)"
             options={WAIT_CHOICES.map((m) => ({ value: m, text: `${m} min` }))}
@@ -262,4 +323,9 @@ function Radar({ active }: { active: boolean }) {
       </div>
     </div>
   );
+}
+
+/** "½ mi", "1 mi", "5 mi". */
+function milesText(miles: number) {
+  return miles === 0.5 ? "½ mi" : `${miles} mi`;
 }

@@ -16,8 +16,10 @@ import { haversineKm, type LatLng } from "./geo";
 
 /** On campus (closer than this to the campus center) you don't need a ride back. */
 export const CAMPUS_RADIUS_KM = 4;
-/** How close another student has to be (about 2 miles). */
-export const LIVE_RADIUS_KM = 3;
+/** How far you'll go to meet someone: you pick one (in miles). */
+export const RADIUS_CHOICES_MILES = [0.5, 1, 2, 5] as const;
+export const DEFAULT_RADIUS_MILES = 2;
+const KM_PER_MILE = 1.609344;
 /** A place (like an airport) counts as "where you are" within this distance. */
 export const PLACE_RADIUS_KM = 3;
 /** How long you can choose to wait, in minutes. */
@@ -38,6 +40,18 @@ export function isValidLocation(p: { lat: unknown; lng: unknown }): p is LatLng 
 export function parseWait(minutes: unknown): number {
   const n = Number(minutes);
   return (WAIT_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_WAIT;
+}
+
+/** One of the radius choices, in km; anything else becomes the default. */
+export function parseRadiusKm(miles: unknown): number {
+  const n = Number(miles);
+  const pick = (RADIUS_CHOICES_MILES as readonly number[]).includes(n) ? n : DEFAULT_RADIUS_MILES;
+  return pick * KM_PER_MILE;
+}
+
+/** Back from km to the miles choice ("2"), for showing it. */
+export function radiusMiles(km: number): number {
+  return Math.round((km / KM_PER_MILE) * 2) / 2;
 }
 
 /** Rounded to 3 decimals (about 100 m), so we never keep an exact spot. */
@@ -63,9 +77,12 @@ export function placeAt<T extends { lat: number; lng: number }>(me: LatLng, plac
   return best;
 }
 
-/** Is another student close enough to share a ride back? */
-export function isClose(me: LatLng, them: LatLng): boolean {
-  return haversineKm(me, them) <= LIVE_RADIUS_KM;
+/**
+ * Close enough to ride together? Both of you have to be OK with the distance:
+ * it must fit inside the smaller of the two radiuses you picked.
+ */
+export function isClose(me: LatLng, them: LatLng, myRadiusKm: number, theirRadiusKm: number): boolean {
+  return haversineKm(me, them) <= Math.min(myRadiusKm, theirRadiusKm);
 }
 
 /**

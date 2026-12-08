@@ -22,10 +22,6 @@ export const FINAL_REMINDER_MINUTES = 30;
 
 const HOUR = 3600_000;
 
-// "Just landed?" goes out from a bit before landing time to a bit after.
-export const LANDED_BEFORE_MINUTES = 10;
-export const LANDED_AFTER_MINUTES = 30;
-
 export type JobSummary = {
   notificationsSent: number; // new ones only: reminders already sent are skipped
   tripsExpired: number;
@@ -92,39 +88,6 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
         dedupeKey: `reminder:${pool.id}:${m.userId}`,
       });
     }
-  }
-
-  // 5. "Just landed?" Students who posted a ride BACK from an airport and
-  //    haven't matched yet: around their landing time, point them to Near me
-  //    to find students at the airport heading back right now.
-  //    (Uses the flight time if they gave one, otherwise when their window opens.)
-  const landing = await prisma.trip.findMany({
-    where: {
-      direction: "TO_CAMPUS",
-      status: "OPEN",
-      hotspot: { category: "AIRPORT" },
-      liveLook: null, // already looking on Near me
-      latestDeparture: { gte: now },
-      OR: [
-        { flightTime: { gte: new Date(now.getTime() - LANDED_AFTER_MINUTES * MINUTE), lte: new Date(now.getTime() + LANDED_BEFORE_MINUTES * MINUTE) } },
-        {
-          flightTime: null,
-          earliestDeparture: { gte: new Date(now.getTime() - LANDED_AFTER_MINUTES * MINUTE), lte: new Date(now.getTime() + LANDED_BEFORE_MINUTES * MINUTE) },
-        },
-      ],
-    },
-    select: { id: true, userId: true, placeName: true },
-    take: 500,
-  });
-  for (const trip of landing) {
-    notifications.push({
-      userId: trip.userId,
-      type: "MATCH_FOUND",
-      title: `Just landed at ${trip.placeName}?`,
-      body: "See if other students from your school are at the airport heading back right now, and ride together.",
-      url: "/nearby",
-      dedupeKey: `landed:${trip.id}`,
-    });
   }
 
   // 6. Finished rides: "How was your ride?" (only if they haven't rated yet).

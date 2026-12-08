@@ -2,12 +2,18 @@
 // the airport) and want to head back to campus soon, and ride together.
 import { requireProfile } from "@/lib/session";
 import { NearbyRides } from "./NearbyRides";
+import { AirportAlertsToggle } from "./AirportAlertsToggle";
+import { listHotspots } from "@/lib/hotspots";
 
 export const metadata = { title: "Near me · OffCampus" };
 
 export default async function NearbyPage() {
   const user = await requireProfile();
   const home = user.school.shortName; // "Stanford"
+  // For airport alerts: a circle of about 1.5 km around each airport.
+  const airports = (await listHotspots(user.schoolId))
+    .filter((h) => h.category === "AIRPORT")
+    .map((h) => ({ id: h.id, name: h.name, lat: h.lat, lng: h.lng, radius: 1500 }));
   return (
     <div className="space-y-6 pt-4">
       <div>
@@ -17,15 +23,18 @@ export default async function NearbyPage() {
 
       <NearbyRides home={home} />
 
+      {/* Only shows inside the iPhone app. */}
+      <AirportAlertsToggle airports={airports} home={home} />
+
       {/* How it works: always open, short, in plain words. */}
       <section className="space-y-3">
         <h2 className="section-title">How it works</h2>
         <ol className="card space-y-3">
           <Step n={1} title="Start looking">
-            Pick how long you&apos;ll wait (15 minutes to an hour) and tap Start looking. Your phone asks to share your location.
+            Pick how long you&apos;ll wait (15 minutes to an hour) and how far you&apos;ll go to meet someone (half a mile to 5 miles), then tap Start looking. Your phone asks to share your location.
           </Step>
           <Step n={2} title="See who's here">
-            You see students close to you who are also looking right now, and they see you. Everyone sees a first name and about how far away, never an exact spot.
+            You see students within your distance who are also looking right now, and they see you. Everyone sees a first name and about how far away, never an exact spot. You also see rides already planned that leave from near you while you wait.
           </Step>
           <Step n={3} title="Ride together">
             Tap Ride together. Once they say yes, you have a shared ride with a chat to meet up and split the fare.
@@ -35,7 +44,6 @@ export default async function NearbyPage() {
           </Step>
         </ol>
         <p className="text-sm text-stone-600">
-          Posted a ride back from the airport? Turn on notifications, and we&apos;ll remind you to look when you land.
           It only finds students on OffCampus: Uber and Lyft don&apos;t share who&apos;s riding.
         </p>
       </section>

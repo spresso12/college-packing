@@ -9,8 +9,12 @@
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { approvedMembers, findPoolForTrip, removeTripFromPools } from "@/lib/pools";
-import { checkGroup } from "@/lib/matching";
+import { approvedMembers, approvedTrips, canJoin, findPoolForTrip, removeTripFromPools } from "@/lib/pools";
+import { openPools } from "@/lib/match-queries";
+import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
+import { seatsLeft } from "@/lib/vehicle";
+import { formatTime, formatWindow } from "@/lib/time";
+import { checkGroup, MIN_OVERLAP_MINUTES } from "@/lib/matching";
 import { listHotspots } from "@/lib/hotspots";
 import { haversineKm } from "@/lib/geo";
 import { isRateLimited } from "@/lib/rate-limit";
@@ -20,8 +24,10 @@ import {
   isOnCampus,
   isValidLocation,
   minutesLeft,
+  parseRadiusKm,
   parseWait,
   placeAt,
+  radiusMiles,
   roundLocation,
 } from "@/lib/nearby";
 
@@ -38,6 +44,22 @@ export type LivePerson = {
   asked: boolean; // I already asked to ride with them
 };
 
+/**
+ * A ride already planned (a group, or a posted trip) that starts within your
+ * distance and leaves while you're waiting. You can ask to join it.
+ */
+export type ScheduledRide = {
+  key: string;
+  href: string;
+  when: string; // "9:40 PM" or "9:30 PM – 10:00 PM"
+  who: string; // "Maya and Jordan" / "Sam · 2027"
+  status: string; // "Group · 2 seats open" / "Looking for riders"
+  isGroup: boolean;
+  distance: string; // where it starts, roughly
+  join: { poolId: string } | { targetTripId: string };
+  asked: boolean;
+};
+
 export type LiveState =
   | { ok: true; looking: false }
   | {
@@ -46,7 +68,9 @@ export type LiveState =
       myTripId: string; // for "Ride together" (asks to join their trip)
       expiresAt: number; // ms, for the countdown
       place: string; // where we think you are, e.g. "San Francisco International Airport"
+      radiusMiles: number; // how far you said you'll go
       people: LivePerson[];
+      scheduled: ScheduledRide[];
       /** Matched with someone: open the ride. */
       rideHref: string | null;
       /** Someone asked to ride with you: review it here. */
@@ -57,7 +81,7 @@ export type LiveState =
 const ACTIVE = ["OPEN", "POOLED"] as const;
 
 /** Tap "Start looking" (or "Keep looking" to reset the timer). */
-export async function startLooking(lat: number, lng: number, waitMinutes: number, partySize: number): Promise<LiveState> {
+export async function startLooking(lat: number, lng: number, waitMinutes: number, partySize: number, radius: number): Promise<LiveState> {
   const user = await requireProfile();
   const here = { lat, lng };
   if (!isValidLocation(here)) return { ok: false, error: "We couldn't read your location. Try again." };
@@ -72,8 +96,13 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
   const now = new Date();
   const wait = parseWait(waitMinutes);
   const until = new Date(now.getTime() + wait * 60_000);
+  // Your short trip's window runs a little past your wait time, so a ride that
+  // leaves just before your wait ends still overlaps enough to match
+  // (matching needs MIN_OVERLAP_MINUTES in common).
+  const leaveBy = new Date(until.getTime() + MIN_OVERLAP_MINUTES * 60_000);
   const people = Math.min(4, Math.max(1, Math.round(Number(partySize) || 1)));
   const spot = roundLocation(here);
+  const radiusKm = parseRadiusKm(radius);
 
   // Name the place after where you are (an airport, a station...), if we know it.
   // Your real location never goes to any outside map service.
@@ -87,10 +116,10 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
     // Already looking: move the timer (and the place, if you haven't matched yet).
     const matched = existing.trip.status === "POOLED";
     await prisma.$transaction([
-      prisma.liveLook.update({ where: { id: existing.id }, data: { ...spot, expiresAt: until } }),
+      prisma.liveLook.update({ where: { id: existing.id }, data: { ...spot, radiusKm, expiresAt: until } }),
       prisma.trip.update({
         where: { id: existing.tripId },
-        data: { latestDeparture: until, ...(matched ? {} : { ...where, partySize: people }) },
+        data: { latestDeparture: leaveBy, ...(matched ? {} : { ...where, partySize: people }) },
       }),
     ]);
     return liveState(user, null);
@@ -109,14 +138,14 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
         direction: "TO_CAMPUS",
         ...where,
         earliestDeparture: now,
-        latestDeparture: until,
+        latestDeparture: leaveBy,
         partySize: people,
         riderGender: user.gender, // private copy, used only for matching
         canUberSplit: user.payApps.includes("UBER"),
         payApps: user.payApps,
       },
     });
-    await tx.liveLook.create({ data: { userId: user.id, schoolId: user.schoolId, tripId: trip.id, ...spot, expiresAt: until } });
+    await tx.liveLook.create({ data: { userId: user.id, schoolId: user.schoolId, tripId: trip.id, ...spot, radiusKm, expiresAt: until } });
   });
   return liveState(user, null);
 }
@@ -126,6 +155,13 @@ export async function checkLooking(lat?: number, lng?: number): Promise<LiveStat
   const user = await requireProfile();
   const here = lat !== undefined && lng !== undefined && isValidLocation({ lat, lng }) ? roundLocation({ lat, lng }) : null;
   return liveState(user, here);
+}
+
+/** Change how far you'll go to meet someone (keeps your timer). */
+export async function setRadius(radius: number): Promise<LiveState> {
+  const user = await requireProfile();
+  await prisma.liveLook.updateMany({ where: { userId: user.id }, data: { radiusKm: parseRadiusKm(radius) } });
+  return liveState(user, null);
 }
 
 /** Tap "Stop looking". Your location is deleted. */
@@ -167,7 +203,7 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
     where: { tripId: mine.tripId, status: "REQUESTED" },
     select: { pool: { select: { members: { where: { status: "APPROVED" }, select: { tripId: true } } } } },
   });
-  const asked = new Set(myAsks.flatMap((a) => a.pool.members.map((m) => m.tripId)));
+  const asked = new Set(myAsks.flatMap((a) => a.pool.members.map((m) => m.tripId)).filter((id): id is string => Boolean(id)));
 
   // Everyone else looking near me right now, who could actually ride with me
   // (seats, luggage, a way to pay each other, women-only: same rules as always).
@@ -184,7 +220,7 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
     take: 200,
   });
   const people = others
-    .filter((o) => isClose(mine, o) && checkGroup([mine.trip, o.trip]).ok)
+    .filter((o) => isClose(mine, o, mine.radiusKm, o.radiusKm) && checkGroup([mine.trip, o.trip]).ok)
     .map((o) => ({ o, km: haversineKm(mine, o) }))
     .sort((a, b) => a.km - b.km)
     .slice(0, 20)
@@ -198,14 +234,97 @@ async function liveState(user: User, here: { lat: number; lng: number } | null):
       asked: asked.has(o.tripId),
     }));
 
+  const scheduled = await scheduledNear(user, mine, asked, blocked, now);
+
   return {
     ok: true,
     looking: true,
+    scheduled,
     myTripId: mine.tripId,
     expiresAt: mine.expiresAt.getTime(),
     place: mine.trip.placeName,
+    radiusMiles: radiusMiles(mine.radiusKm),
     people,
     rideHref: matched ? `/pools/${pool!.id}` : null,
     requests: !matched && pool && waiting > 0 ? { count: waiting, href: `/pools/${pool.id}` } : null,
   };
+}
+
+/**
+ * Rides already planned that you could join right now: groups and posted
+ * trips heading back, starting within YOUR distance, leaving while you wait,
+ * with room and a way to pay each other (same rules as matching everywhere).
+ */
+async function scheduledNear(
+  user: User,
+  mine: { lat: number; lng: number; radiusKm: number; expiresAt: Date; tripId: string; trip: Parameters<typeof canJoin>[1] & { id: string } },
+  asked: Set<string>,
+  blocked: string[],
+  now: Date,
+): Promise<ScheduledRide[]> {
+  const tz = user.school.timezone;
+  const startsNear = (lat: number, lng: number) => haversineKm(mine, { lat, lng }) <= mine.radiusKm;
+  const out: (ScheduledRide & { km: number; at: number })[] = [];
+
+  // Groups (2+ riders already).
+  for (const pool of await openPools(user.schoolId, user.id)) {
+    if (pool.direction !== "TO_CAMPUS" || !poolVisibleTo(user, pool)) continue;
+    if (pool.members.some((m) => m.userId === user.id)) continue;
+    if (!startsNear(pool.placeLat, pool.placeLng) || seatsLeft(approvedTrips(pool), pool.carSize) <= 0) continue;
+    if (!canJoin(pool, mine.trip).ok) continue; // time (your wait), seats, luggage, paying
+    const leaveAt = pool.pickupTime ?? pool.windowStart;
+    if (leaveAt > mine.expiresAt) continue; // leaves after you stop waiting
+    const names = approvedMembers(pool).map((m) => m.user.firstName ?? "A student");
+    const seats = seatsLeft(approvedTrips(pool), pool.carSize);
+    const km = haversineKm(mine, { lat: pool.placeLat, lng: pool.placeLng });
+    out.push({
+      key: `pool:${pool.id}`,
+      href: `/pools/${pool.id}`,
+      when: formatTime(leaveAt, tz),
+      who: names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`,
+      status: `Group · ${seats} seat${seats === 1 ? "" : "s"} open`,
+      isGroup: true,
+      distance: distanceLabel(km),
+      join: { poolId: pool.id },
+      asked: pool.members.some((m) => m.tripId === mine.tripId),
+      km,
+      at: leaveAt.getTime(),
+    });
+  }
+
+  // Posted trips (not someone looking live: they're in the list above).
+  const trips = await prisma.trip.findMany({
+    where: {
+      ...visibleTripsWhere(user, blocked, now),
+      direction: "TO_CAMPUS",
+      NOT: { userId: user.id },
+      liveLook: null,
+      earliestDeparture: { lte: mine.expiresAt }, // can leave before you stop waiting
+    },
+    include: { user: { select: { firstName: true, classYear: true } } },
+    take: 200,
+  });
+  for (const t of trips) {
+    if (!startsNear(t.placeLat, t.placeLng) || !checkGroup([mine.trip, t]).ok) continue;
+    const km = haversineKm(mine, { lat: t.placeLat, lng: t.placeLng });
+    out.push({
+      key: `trip:${t.id}`,
+      href: `/trips/${t.id}`,
+      when: formatWindow(t.earliestDeparture, t.latestDeparture, tz),
+      who: [t.user.firstName ?? "A student", t.user.classYear].filter(Boolean).join(" · "),
+      status: "Looking for riders",
+      isGroup: false,
+      distance: distanceLabel(km),
+      join: { targetTripId: t.id },
+      asked: asked.has(t.id),
+      km,
+      at: t.earliestDeparture.getTime(),
+    });
+  }
+
+  // Soonest first.
+  return out
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 10)
+    .map(({ km: _km, at: _at, ...ride }) => ride);
 }

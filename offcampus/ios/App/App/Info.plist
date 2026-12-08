@@ -27,7 +27,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a profile photo so your pool can recognize you at the meeting spot.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Find students leaving from near you, like at the airport. Your location is never saved or shown to anyone.</string>
+	<string>See students near you who are heading back too, like at the airport. Others only see about how far away you are, never your exact spot.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Choose Always to get an alert when you arrive at an airport, even with the app closed, so you can find students heading back with you. This check happens on your iPhone: nothing is sent to OffCampus unless you choose to look, and we never track where you go.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>

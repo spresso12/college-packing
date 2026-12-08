@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceLabel, isClose, isOnCampus, isValidLocation, minutesLeft, parseWait, placeAt, roundLocation } from "./nearby";
+import { distanceLabel, isClose, isOnCampus, isValidLocation, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation } from "./nearby";
 
 const campus = { lat: 37.4275, lng: -122.1697 };
 const sfo = { lat: 37.6213, lng: -122.379, name: "San Francisco International Airport" };
@@ -16,9 +16,20 @@ describe("near me (live)", () => {
     expect(placeAt({ lat: 37.78, lng: -122.41 }, [sjc, sfo])).toBeNull(); // downtown SF
   });
 
-  it("only counts students within about 2 miles", () => {
-    expect(isClose({ lat: 37.6155, lng: -122.39 }, { lat: 37.6213, lng: -122.379 })).toBe(true);
-    expect(isClose({ lat: 37.6155, lng: -122.39 }, { lat: 37.78, lng: -122.41 })).toBe(false);
+  it("only counts students within both people's chosen distance", () => {
+    const me = { lat: 37.6155, lng: -122.39 };
+    const them = { lat: 37.6213, lng: -122.379 }; // about 1.2 km away
+    const two = parseRadiusKm(2);
+    const half = parseRadiusKm(0.5);
+    expect(isClose(me, them, two, two)).toBe(true);
+    expect(isClose(me, them, two, half)).toBe(false); // they only go half a mile
+    expect(isClose(me, { lat: 37.78, lng: -122.41 }, parseRadiusKm(5), parseRadiusKm(5))).toBe(false); // downtown SF
+  });
+
+  it("only allows the radius choices", () => {
+    expect(radiusMiles(parseRadiusKm(5))).toBe(5);
+    expect(radiusMiles(parseRadiusKm(0.5))).toBe(0.5);
+    expect(radiusMiles(parseRadiusKm(99))).toBe(2);
   });
 
   it("only allows the wait choices", () => {

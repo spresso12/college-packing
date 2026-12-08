@@ -832,6 +832,8 @@ model LiveLook {
   // Rounded to about 100 m. Only used to work out "about 1 mile away".
   lat       Float
   lng       Float
+  // How far they'll go to meet someone (they pick: 0.5, 1, 2 or 5 miles).
+  radiusKm  Float    @default(3.2)
   expiresAt DateTime
   createdAt DateTime @default(now())
 
