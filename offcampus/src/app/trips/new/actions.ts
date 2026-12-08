@@ -22,6 +22,7 @@ export type RideOption = {
   from: string; // "Stanford"
   to: string; // "San José Mineta International Airport"
   leavingFrom: string; // the meeting spot if it's set, else where it starts
+  terminals: string[]; // airport terminals the riders picked (doesn't stop a match, just good to know)
   people: { name: string; score: number }[];
   riders: number; // how many people are already in it (a group of 2 counts as 2)
   when: string; // "Tomorrow · 10:15 AM – 12:45 PM"
@@ -131,6 +132,7 @@ async function ridesGoingMyWay(
       from,
       to,
       leavingFrom: pool.pickupSpot ?? from,
+      terminals: [...new Set(trips.map((t) => t.airportTerminal).filter((x): x is string => Boolean(x)))],
       people: approvedMembers(pool).map((m) => ({
         name: m.user.firstName ?? "A rider",
         score: m.user.reliabilityScore,
@@ -155,6 +157,7 @@ async function ridesGoingMyWay(
       from,
       to,
       leavingFrom,
+      terminals: t.airportTerminal ? [t.airportTerminal] : [],
       people: [
         {
           name: t.user.firstName ?? "A student",

@@ -113,6 +113,14 @@ export function TripForm({
   const [rides, setRides] = useState<{ ready: boolean; options: RideOption[] } | null>(null);
   const [checking, setChecking] = useState(false);
   const [postOwn, setPostOwn] = useState(false); // "No thanks, post my own ride"
+  // Your terminal (airports): starts over when you pick another airport.
+  const [terminal, setTerminal] = useState(initial?.airportTerminal ?? "");
+  const destinationId = destination?.kind === "hotspot" ? destination.hotspot.id : "";
+  const [terminalFor, setTerminalFor] = useState(destinationId);
+  if (terminalFor !== destinationId) {
+    setTerminalFor(destinationId);
+    setTerminal("");
+  }
   useEffect(() => {
     if (editing || !destination || !formRef.current) return;
     const form = formRef.current;
@@ -324,6 +332,22 @@ export function TripForm({
         </label>
       </fieldset>
 
+      {/* ── Terminal (airports with terminals only) ──
+          Asked up front, but it never stops a match: riders at other terminals
+          still show up, labeled with their terminal. */}
+      {isAirport && terminals.length > 0 && (
+        <div>
+          <label className="label" htmlFor="airportTerminal">
+            {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}{" "}
+            <span className="font-normal text-stone-600">(optional)</span>
+          </label>
+          <select id="airportTerminal" name="airportTerminal" value={terminal} onChange={(e) => setTerminal(e.target.value)} className="input">
+            <option value="">Not sure yet</option>
+            {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
+          </select>
+        </div>
+      )}
+
       {/* ── Rides already going your way (new trips only) ── */}
       {!editing && destination && (
         <section aria-live="polite" className="space-y-3">
@@ -351,6 +375,16 @@ export function TripForm({
                       {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name} ${p.score}/100`).join(", ")})
                     </p>
                     <p className="text-sm text-stone-700">Leaving from {r.leavingFrom} · {r.when}</p>
+                    {r.terminals.length > 0 && (
+                      <p className="text-sm text-stone-700">
+                        {r.terminals.join(" & ")}
+                        {terminal && !r.terminals.includes(terminal) && (
+                          <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                            Different terminal from yours ({terminal})
+                          </span>
+                        )}
+                      </p>
+                    )}
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <span className="text-sm font-semibold text-stone-900">{r.price}</span>
                       <button type="submit" name="intent" value={`join:${r.kind}:${r.id}`} disabled={pending} className="btn-primary px-4 py-2">
@@ -379,20 +413,6 @@ export function TripForm({
       {/* ── The rest: only once you're posting your own ride ── */}
       <div className={showDetails ? "space-y-6" : "hidden"}>
 
-      {/* ── Terminal (airports with terminals only) ── */}
-      {isAirport && terminals.length > 0 && (
-        <div>
-          <label className="label" htmlFor="airportTerminal">
-            {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}{" "}
-            <span className="font-normal text-stone-600">(optional)</span>
-          </label>
-          {/* key: reset the choice if the airport changes */}
-          <select key={destination?.kind === "hotspot" ? destination.hotspot.id : ""} id="airportTerminal" name="airportTerminal" defaultValue={initial?.airportTerminal ?? ""} className="input">
-            <option value="">Not sure yet</option>
-            {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
-        </div>
-      )}
 
       {/* ── Where on campus (private) ── */}
       {campusSpots.length > 0 && (
