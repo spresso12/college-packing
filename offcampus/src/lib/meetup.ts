@@ -216,4 +216,4 @@ export function meetingMapUrl(pool: {
 }
 
 /** How riders find each other once they're at the meeting spot. */
-export const FIND_EACH_OTHER = "When you get there, tap “I've arrived” on your ride. It tells your group in the chat and by email.";
+export const FIND_EACH_OTHER = "When you get there, tap “I've arrived” in the app. Your group gets a message in the chat and an email.";
