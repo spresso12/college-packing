@@ -6,7 +6,7 @@ import { checkRides, createTrip, type RideOption, type TripFormState } from "./a
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
-import { estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange, XL_PRICE_FACTOR } from "@/lib/cost";
+import { estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange } from "@/lib/cost";
 import { haversineKm, type LatLng } from "@/lib/geo";
 import { CARS } from "@/lib/vehicle";
 import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
@@ -293,25 +293,25 @@ export function TripForm({
       </fieldset>
 
       {/* ── Who & what ──
-          The number boxes are narrow (w-20) so the dropdown arrow sits right
+          The number boxes are narrow (w-24) so the dropdown arrow sits right
           next to the number instead of far off on the right. */}
       <fieldset className="grid grid-cols-3 gap-3">
         <legend className="label col-span-3">Who and what&apos;s coming?</legend>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="partySize">People</label>
-          <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input w-20">
+          <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input w-24">
             {Array.from({ length: car.passengers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="largeBags">Big suitcases</label>
-          <select id="largeBags" name="largeBags" defaultValue={String(initial?.largeBags ?? 0)} className="input w-20">
+          <select id="largeBags" name="largeBags" defaultValue={String(initial?.largeBags ?? 0)} className="input w-24">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="smallBags">Backpacks</label>
-          <select id="smallBags" name="smallBags" defaultValue={String(initial?.smallBags ?? 0)} className="input w-20">
+          <select id="smallBags" name="smallBags" defaultValue={String(initial?.smallBags ?? 0)} className="input w-24">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
@@ -458,7 +458,6 @@ export function TripForm({
           <p className="text-sm text-stone-700">
             <strong>{formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })}</strong> for the car ·{" "}
             <strong>{formatRange(perPersonRange(fare, car.passengers))}</strong> each with {car.passengers} riders
-            {wantsXl && " (UberXL)"}
           </p>
           <p className="hint">Estimate · check Uber/Lyft for the real price.</p>
         </div>

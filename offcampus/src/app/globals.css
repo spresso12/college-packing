@@ -71,6 +71,22 @@
   .input {
     @apply block w-full rounded-xl border-2 border-stone-900 bg-white px-3 py-2.5 text-base text-stone-900 placeholder:text-stone-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none;
   }
+  /* Dropdowns: hide the browser's tiny arrow and draw a clear one in a gray
+     "button" on the right, with a line between it and the value, so it's
+     obvious you can tap to pick something. Three background layers:
+     the arrow, the divider line, then the gray panel. */
+  select.input {
+    appearance: none;
+    cursor: pointer;
+    padding-right: 3rem;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231c1917' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"),
+      linear-gradient(var(--color-stone-300), var(--color-stone-300)),
+      linear-gradient(var(--color-stone-100), var(--color-stone-100));
+    background-repeat: no-repeat;
+    background-size: 1.1rem, 2px 100%, 2.25rem 100%;
+    background-position: right 0.55rem center, right 2.25rem top, right top;
+  }
   .btn-primary {
     @apply inline-flex items-center justify-center rounded-xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 active:bg-brand-800 disabled:opacity-50;
   }
