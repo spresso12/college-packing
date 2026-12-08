@@ -179,12 +179,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       {search.booked && isMember && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Booked. Your pool was told.</div>
       )}
-      {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Approved.</div>}
+      {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Accepted. They&apos;re in the ride.</div>}
 
       <div>
         <h1 className="text-2xl font-bold">
           <CategoryIcon category={pool.hotspot?.category} className="mr-1" />{from} → {to}
         </h1>
+        {/* The popular place's exact street address. */}
+        {pool.hotspot?.address && <p className="text-sm text-stone-600">{pool.hotspot.address}</p>}
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
             {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
@@ -292,6 +294,12 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     )}
                   </div>
                 </div>
+                {/* Their optional note, e.g. "I can only leave at 3:30". */}
+                {r.requestNote && (
+                  <p className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-stone-800">
+                    <span className="font-semibold">{r.user.firstName ?? "They"} wrote:</span> &ldquo;{r.requestNote}&rdquo;
+                  </p>
+                )}
                 {result.ok ? (
                   <p className="text-sm text-stone-600">
                     Shared window {formatWindow(result.window.start, result.window.end, tz)}
@@ -308,7 +316,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <form action={respondToRequest}>
                     <input type="hidden" name="memberId" value={r.id} />
                     <input type="hidden" name="decision" value="approve" />
-                    <button type="submit" disabled={!result.ok} className="btn-primary w-full py-2">Approve</button>
+                    <button type="submit" disabled={!result.ok} className="btn-primary w-full py-2">Accept</button>
                   </form>
                 </div>
               </div>
@@ -455,7 +463,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         </>
       ) : isRequested ? (
         <div className="card space-y-2 text-sm">
-          <p><Ico as={Hourglass} className="mr-1" />Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to approve.</p>
+          <p><Ico as={Hourglass} className="mr-1" />Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to accept or decline.</p>
           <form action={leavePool}>
             <input type="hidden" name="poolId" value={pool.id} />
             <button type="submit" className="btn-secondary w-full py-2">Withdraw request</button>

@@ -11,7 +11,7 @@ export const POOL_ERRORS: Record<string, string> = {
   already: "You've already asked to join (or you're in) this pool.",
   declined: "The organizer declined your request.",
   pool_closed: "This pool isn't taking new riders.",
-  not_organizer: "Only the organizer can approve requests.",
+  not_organizer: "Only the organizer can accept or decline requests.",
   stale: "That request was already handled.",
   pickup_spot: "Choose a pickup spot from the list, or type one in.",
   pickup_time: "The pickup time has to be inside the shared window.",

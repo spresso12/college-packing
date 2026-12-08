@@ -67,6 +67,8 @@ model Hotspot {
   category        HotspotCategory @default(OTHER)
   lat             Float
   lng             Float
+  // The exact street address, e.g. "221 University Ave, Palo Alto, CA 94301".
+  address         String?
   // True if a free campus shuttle (e.g. Stanford's Marguerite) already goes there.
   // The UI uses this to gently point students to the free shuttle.
   servedByShuttle Boolean         @default(false)

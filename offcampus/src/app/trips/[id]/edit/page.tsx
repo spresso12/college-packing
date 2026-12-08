@@ -40,6 +40,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
   const options: HotspotOption[] = hotspots.map((h) => ({
     id: h.id,
     name: h.name,
+    address: h.address,
     category: h.category,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,

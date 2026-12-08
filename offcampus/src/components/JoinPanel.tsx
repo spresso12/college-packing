@@ -5,6 +5,7 @@ import { intersectWindows, windowOf } from "@/lib/matching";
 
 import { seatsLeft, type CarSize } from "@/lib/vehicle";
 import { JoinNowForm } from "@/components/JoinNowForm";
+import { RequestNoteField } from "@/components/RequestNoteField";
 
 type Props = {
   /** Trips already in the group (one trip, or a pool's approved trips). */
@@ -53,6 +54,7 @@ export function JoinPanel({ groupTrips, carSize = "STANDARD", myTrips, target, t
                       You&apos;d all leave between <strong>{formatWindow(shared.start, shared.end, timeZone)}</strong>
                     </p>
                   )}
+                  <RequestNoteField />
                   <button type="submit" className="btn-secondary w-full py-2">Request with this trip</button>
                 </form>
               );

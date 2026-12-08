@@ -29,6 +29,7 @@ export async function NewRideForm({ user, params }: { user: Awaited<ReturnType<t
   const options: HotspotOption[] = hotspots.map((h) => ({
     id: h.id,
     name: h.name,
+    address: h.address,
     category: h.category,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,

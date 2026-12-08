@@ -9,10 +9,12 @@ import type { PlaceResult } from "@/lib/geocode";
 import { MAX_PARTY } from "@/lib/vehicle";
 import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
+import { RequestNoteField } from "@/components/RequestNoteField";
 
 export type HotspotOption = {
   id: string;
   name: string;
+  address: string | null; // exact street address, e.g. "221 University Ave, Palo Alto, CA 94301"
   category: HotspotCategory;
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
@@ -190,7 +192,12 @@ export function TripForm({
           <div className="flex items-center justify-between rounded-xl border border-brand-600 bg-brand-50 px-3 py-2.5">
             <span className="text-sm font-medium">
               {destination.kind === "hotspot" ? (
-                <><CategoryIcon category={destination.hotspot.category} className="mr-1" />{destination.hotspot.name}</>
+                <>
+                  <CategoryIcon category={destination.hotspot.category} className="mr-1" />{destination.hotspot.name}
+                  {destination.hotspot.address && (
+                    <span className="mt-0.5 block font-normal text-stone-600">{destination.hotspot.address}</span>
+                  )}
+                </>
               ) : (
                 <><Ico as={MapPin} className="mr-1" />{destination.place.address || destination.place.publicName}</>
               )}
@@ -325,8 +332,7 @@ export function TripForm({
           seem to stop here. (The meeting spot and Post button come after.) */}
       {!editing && !destination && (
         <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-700">
-          <strong>Pick where you&apos;re going above.</strong> We&apos;ll show rides you can join. If there aren&apos;t any,
-          you&apos;ll choose a meeting spot and post yours.
+          Complete the above to see if there&apos;s a match.
         </p>
       )}
 
@@ -384,7 +390,8 @@ export function TripForm({
                   </li>
                 ))}
               </ul>
-              <p className="text-sm text-stone-600">They&apos;ll get your request and can say yes.</p>
+              <RequestNoteField />
+              <p className="text-sm text-stone-600">They&apos;ll get your request (and your note) and can accept or decline.</p>
               {!postOwn && (
                 <button type="button" onClick={() => setPostOwn(true)} className="text-sm font-semibold text-brand-600 underline">
                   No thanks, post my own ride

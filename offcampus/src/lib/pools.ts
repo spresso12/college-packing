@@ -45,7 +45,7 @@ export const poolInclude = {
     include: { user: { select: publicUserSelect }, trip: { include: { campusSpot: { select: { id: true, name: true } } } } },
     orderBy: { joinedAt: "asc" },
   },
-  hotspot: { select: { category: true, slug: true, terminals: true } },
+  hotspot: { select: { category: true, slug: true, terminals: true, address: true } },
 } satisfies Prisma.PoolInclude;
 
 export type PoolWithMembers = Prisma.PoolGetPayload<{ include: typeof poolInclude }>;

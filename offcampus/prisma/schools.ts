@@ -9,6 +9,7 @@ import type { HotspotCategory } from "@prisma/client";
 export type HotspotConfig = {
   slug: string; // stable id, lowercase-with-dashes
   name: string;
+  address: string; // exact street address, shown under the name
   category: HotspotCategory;
   lat: number;
   lng: number;
@@ -73,20 +74,20 @@ export const SCHOOLS: SchoolConfig[] = [
     hotspots: [
       // Airports first: they're the main reason students need to split a ride.
       {
-        slug: "sfo", name: "San Francisco International Airport", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
+        slug: "sfo", name: "San Francisco International Airport", address: "780 S Airport Blvd, San Francisco, CA 94128", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
         terminals: ["Terminal 1", "Terminal 2", "Terminal 3", "International"],
       },
       {
-        slug: "sjc", name: "San José Mineta International Airport", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
+        slug: "sjc", name: "San José Mineta International Airport", address: "1701 Airport Blvd, San Jose, CA 95110", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
         terminals: ["Terminal A", "Terminal B"],
       },
       // Every place is ONE exact spot, never a whole city or neighborhood, so two
       // students who match are really going to the same door. (San Francisco and
       // Santa Cruz were removed for that reason; add exact spots there later.)
       // Places the free Marguerite shuttle serves are still listed, but flagged.
-      { slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20 },
+      { slug: "palo-alto-caltrain", name: "Palo Alto Caltrain station", address: "95 University Ave, Palo Alto, CA 94301", category: "TRANSIT", lat: 37.443, lng: -122.165, servedByShuttle: true, sortOrder: 20 },
       {
-        slug: "downtown-palo-alto", name: "Stanford Theatre (downtown Palo Alto)", category: "CITY", lat: 37.448, lng: -122.1598, servedByShuttle: true, sortOrder: 21,
+        slug: "downtown-palo-alto", name: "Stanford Theatre (downtown Palo Alto)", address: "221 University Ave, Palo Alto, CA 94301", category: "CITY", lat: 37.448, lng: -122.1598, servedByShuttle: true, sortOrder: 21,
         meetingSpots: [
           {
             slug: "pa-transit-center", name: "Palo Alto Transit Center (Caltrain)", street: "University Ave",
@@ -105,11 +106,11 @@ export const SCHOOLS: SchoolConfig[] = [
           },
         ],
       },
-      { slug: "stanford-shopping-center", name: "Stanford Shopping Center", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22 },
-      { slug: "california-ave", name: "California Ave Caltrain station", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23 },
-      { slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24 },
-      { slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25 },
-      { slug: "costco-mountain-view", name: "Costco (Mountain View)", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26 },
+      { slug: "stanford-shopping-center", name: "Stanford Shopping Center", address: "180 El Camino Real, Palo Alto, CA 94304", category: "SHOPPING", lat: 37.443, lng: -122.1715, servedByShuttle: true, sortOrder: 22 },
+      { slug: "california-ave", name: "California Ave Caltrain station", address: "101 California Ave, Palo Alto, CA 94306", category: "TRANSIT", lat: 37.4293, lng: -122.1421, sortOrder: 23 },
+      { slug: "town-and-country", name: "Trader Joe's (Town & Country Village)", address: "855 El Camino Real, Palo Alto, CA 94301", category: "SHOPPING", lat: 37.4383, lng: -122.159, servedByShuttle: true, sortOrder: 24 },
+      { slug: "san-antonio-target", name: "Target (San Antonio Center, Mountain View)", address: "555 Showers Dr, Mountain View, CA 94040", category: "SHOPPING", lat: 37.4032, lng: -122.108, servedByShuttle: true, sortOrder: 25 },
+      { slug: "costco-mountain-view", name: "Costco (Mountain View)", address: "1000 N Rengstorff Ave, Mountain View, CA 94043", category: "SHOPPING", lat: 37.4206, lng: -122.0959, sortOrder: 26 },
     ],
     // Campus meeting spots. Riders meet here in person BEFORE one of them
     // books the car, so each one is on a real road where Uber/Lyft can stop.

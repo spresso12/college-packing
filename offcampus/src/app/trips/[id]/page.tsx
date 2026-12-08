@@ -12,6 +12,7 @@ import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } fr
 import { PoolCard } from "@/components/PoolCard";
 import { TripCard } from "@/components/TripCard";
 import { JoinPanel } from "@/components/JoinPanel";
+import { RequestNoteField } from "@/components/RequestNoteField";
 import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
@@ -37,7 +38,7 @@ export default async function TripPage({
     where: { id, schoolId: user.schoolId },
     include: {
       user: { select: { id: true, firstName: true, image: true, reliabilityScore: true, completedRides: true } },
-      hotspot: { select: { category: true, servedByShuttle: true, slug: true } },
+      hotspot: { select: { category: true, servedByShuttle: true, slug: true, address: true } },
       campusSpot: { select: { name: true } },
     },
   });
@@ -131,6 +132,7 @@ export default async function TripPage({
             ) : (
               <input type="hidden" name="targetTripId" value={offerTrip!.trip.id} />
             )}
+            <div className="col-span-2"><RequestNoteField /></div>
             <button type="submit" className="btn-primary">Yes, ask to join</button>
             <Link href={`/trips/${trip.id}`} scroll={false} className="btn-secondary">No thanks</Link>
           </form>
@@ -146,6 +148,7 @@ export default async function TripPage({
         <h1 className="mt-1 text-2xl font-bold">
           <CategoryIcon category={trip.hotspot?.category} className="mr-1" />{from} → {to}
         </h1>
+        {trip.hotspot?.address && <p className="text-sm text-stone-600">{trip.hotspot.address}</p>}
         <p className="text-stone-700">
           {formatDayLabel(trip.earliestDeparture, tz)} · leaving {formatWindow(trip.earliestDeparture, trip.latestDeparture, tz)}
         </p>

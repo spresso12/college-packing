@@ -20,7 +20,8 @@ import { AIRPORT_MEET_NOTE, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { hasUnsettledShare } from "@/lib/rides";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
-import { CARS, fitsInOneCar, type CarSize } from "@/lib/vehicle";
+import { CARS, fitsInOneCar, MAX_PARTY, type CarSize } from "@/lib/vehicle";
+import { REQUEST_NOTE_MAX } from "@/components/RequestNoteField";
 
 // Anti-spam: how many join requests one student can have waiting at once.
 const MAX_PENDING_REQUESTS = 5;
@@ -54,6 +55,8 @@ export async function requestToJoin(formData: FormData) {
   const myTripId = String(formData.get("myTripId") ?? "");
   const poolIdInput = String(formData.get("poolId") ?? "");
   const targetTripId = String(formData.get("targetTripId") ?? "");
+  // Optional note for the organizer ("I can only leave at 3:30"). Short, one paragraph.
+  const requestNote = String(formData.get("requestNote") ?? "").replace(/\s+/g, " ").trim().slice(0, REQUEST_NOTE_MAX) || null;
   const backTo = poolIdInput ? `/pools/${poolIdInput}` : `/trips/${targetTripId}`;
 
   // Owe a booker money from an earlier ride? Settle up before joining another.
@@ -102,7 +105,7 @@ export async function requestToJoin(formData: FormData) {
     // No trip posted: copy the ride. Only people and suitcases come from the form.
     const partySize = Math.round(Number(formData.get("partySize") ?? 1));
     const largeBags = Math.round(Number(formData.get("largeBags") ?? 0));
-    if (!(partySize >= 1 && partySize <= 4) || !(largeBags >= 0 && largeBags <= 6)) fail(backTo, "join_details");
+    if (!(partySize >= 1 && partySize <= MAX_PARTY) || !(largeBags >= 0 && largeBags <= 6)) fail(backTo, "join_details");
     if (user.payApps.length === 0) fail(backTo, "pay_apps");
     const base = groupTrips[0];
     const window = intersectWindows(groupTrips.map(windowOf)) ?? windowOf(base);
@@ -181,8 +184,8 @@ export async function requestToJoin(formData: FormData) {
 
   await prisma.poolMember.upsert({
     where: { poolId_userId: { poolId: pool.id, userId: user.id } },
-    update: { status: "REQUESTED", tripId: myTrip.id, leftAt: null },
-    create: { poolId: pool.id, userId: user.id, tripId: myTrip.id, status: "REQUESTED" },
+    update: { status: "REQUESTED", tripId: myTrip.id, leftAt: null, requestNote },
+    create: { poolId: pool.id, userId: user.id, tripId: myTrip.id, status: "REQUESTED", requestNote },
   });
 
   const tz = user.school.timezone;
@@ -191,7 +194,7 @@ export async function requestToJoin(formData: FormData) {
       userId: pool.creatorId,
       type: "JOIN_REQUEST",
       title: `${user.firstName} wants to join your ride to ${pool.placeName}`,
-      body: `${formatDayLabel(myTrip.earliestDeparture, tz)}, ${formatWindow(myTrip.earliestDeparture, myTrip.latestDeparture, tz)}. Approve or decline in OffCampus.`,
+      body: `${formatDayLabel(myTrip.earliestDeparture, tz)}, ${formatWindow(myTrip.earliestDeparture, myTrip.latestDeparture, tz)}.${requestNote ? ` Their note: "${requestNote}".` : ""} Accept or decline in OffCampus.`,
       url: poolPath,
     },
   ]);
@@ -199,7 +202,7 @@ export async function requestToJoin(formData: FormData) {
   redirect(`${poolPath}?requested=1`);
 }
 
-/** The organizer approves or declines a join request. */
+/** The organizer accepts or declines a join request. */
 export async function respondToRequest(formData: FormData) {
   const user = await requireProfile();
   const memberId = String(formData.get("memberId") ?? "");
@@ -263,7 +266,7 @@ export async function respondToRequest(formData: FormData) {
       userId: member.userId,
       type: "JOIN_APPROVED",
       title: `You're in! Ride to ${pool.placeName}`,
-      body: `${user.firstName} approved your request. Say hi in the pool chat.`,
+      body: `${user.firstName} accepted your request. Say hi in the pool chat.`,
       url: poolPath,
     },
     ...forMembers(othersInPool, user.id, {

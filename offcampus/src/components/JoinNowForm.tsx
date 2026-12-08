@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { requestToJoin } from "@/app/pools/actions";
 import { MAX_PARTY } from "@/lib/vehicle";
+import { RequestNoteField } from "@/components/RequestNoteField";
 
 type Props = {
   target: { poolId: string } | { targetTripId: string };
@@ -41,6 +42,7 @@ export function JoinNowForm({ target, seatsLeft }: Props) {
           </select>
         </label>
       </div>
+      <RequestNoteField />
       <button type="submit" className="btn-primary w-full">Request to join</button>
     </form>
   );

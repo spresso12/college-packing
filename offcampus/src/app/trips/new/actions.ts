@@ -96,6 +96,7 @@ export async function createTrip(
     const ask = new FormData();
     ask.set("myTripId", trip.id);
     ask.set(join[1] === "pool" ? "poolId" : "targetTripId", join[2]);
+    ask.set("requestNote", String(formData.get("requestNote") ?? ""));
     await requestToJoin(ask);
   }
 
