@@ -318,8 +318,20 @@ export function TripForm({
 
       {/* ── When ── */}
       <fieldset className="space-y-3">
-        <legend className="label">When do you want to leave?</legend>
-        <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label="Date" />
+        {/* The question depends on the trip, so nobody thinks they'd wait at
+            the airport overnight: coming back, it's the day you land and when
+            you're ready to go (bags in hand). */}
+        <legend className="label">
+          {direction === "FROM_CAMPUS"
+            ? "When do you want to leave campus?"
+            : isAirport
+              ? "When will you be ready to leave the airport?"
+              : `When do you want to head back to ${campusLabel}?`}
+        </legend>
+        {direction === "TO_CAMPUS" && isAirport && (
+          <p className="hint -mt-1">The day you land, and the time range you&apos;ll be off the plane with your bags.</p>
+        )}
+        <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label={direction === "TO_CAMPUS" && isAirport ? "Day you land" : "Date"} />
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-sm font-medium text-stone-600" htmlFor="earliest">Earliest</label>
