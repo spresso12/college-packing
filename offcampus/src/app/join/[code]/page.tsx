@@ -75,7 +75,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
       <Link href={`/signin?invite=${code}`} className="btn-primary w-full text-base">
         Join with your @{school.emailDomain} email
       </Link>
-      <p className="text-center text-xs text-stone-500">Verified students only. 18+.</p>
+      <p className="text-center text-sm text-stone-600">Verified students only. 18+.</p>
     </div>
   );
 }

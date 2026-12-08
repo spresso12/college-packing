@@ -1,15 +1,20 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
-import { tripCardInclude } from "@/lib/trips";
+import { routeLabel, tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
 import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
-import { formatDayLabel } from "@/lib/time";
+import { formatDayLabel, formatTime } from "@/lib/time";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
-import { Bell, Flag, Hourglass, UserPlus } from "lucide-react";
-import { Ico } from "@/components/icons";
+import { Bell, Car, ChevronRight, Star, UserPlus } from "lucide-react";
+import { CategoryIcon, HeroIcon, Ico } from "@/components/icons";
+import { StatusChip } from "@/components/RideBits";
+import type { HotspotCategory, TripDirection } from "@prisma/client";
 
+// "My trips": everything coming up in ONE list, sorted by time, one card per
+// ride. A trip that's already in a pool shows only as that pool (not twice).
+// Things that need you (rate riders, answer join requests) come first.
 export default async function MyTripsPage({ searchParams }: { searchParams: Promise<{ cancelled?: string }> }) {
   const user = await requireProfile();
   const { cancelled } = await searchParams;
@@ -44,7 +49,9 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
     // Requests I've sent that are still waiting.
     prisma.poolMember.findMany({
       where: { userId: user.id, status: "REQUESTED", pool: { status: { in: [...ACTIVE_POOL_STATUSES] }, windowEnd: { gte: now } } },
-      include: { pool: { select: { id: true, placeName: true, windowStart: true } } },
+      include: {
+        pool: { select: { id: true, placeName: true, direction: true, windowStart: true, pickupTime: true, hotspot: { select: { category: true } } } },
+      },
     }),
     // Recently finished rides I haven't rated anyone in yet.
     prisma.pool.findMany({
@@ -63,81 +70,152 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   // Requests waiting for MY answer (I'm the organizer).
   const needsAnswer = myPools.filter((p) => p.creatorId === user.id && p.members.some((m) => m.status === "REQUESTED"));
   const realPools = myPools.filter((p) => approvedMembers(p).length >= 2);
+  // Trips already riding in one of those pools: shown as the pool only.
+  const inPool = new Set(realPools.flatMap((p) => approvedMembers(p).map((m) => m.tripId)));
+
+  // One list, soonest first.
+  type Item = { at: Date; key: string; card: React.ReactNode };
+  const items: Item[] = [
+    ...realPools.map((p) => ({
+      at: p.pickupTime ?? p.windowStart,
+      key: `pool-${p.id}`,
+      card: <PoolCard pool={p} timeZone={tz} campus={campus} showDay isMember meId={user.id} />,
+    })),
+    ...sentRequests.map((r) => ({
+      at: r.pool.pickupTime ?? r.pool.windowStart,
+      key: `req-${r.id}`,
+      card: <RequestCard pool={r.pool} tz={tz} />,
+    })),
+    ...upcoming
+      .filter((t) => !inPool.has(t.id))
+      .map((t) => ({ at: t.earliestDeparture, key: `trip-${t.id}`, card: <TripCard trip={t} timeZone={tz} isMine showDay /> })),
+  ].sort((a, b) => a.at.getTime() - b.at.getTime());
 
   return (
-    <div className="space-y-5 pt-4">
-      <div className="flex items-end justify-between">
+    <div className="space-y-7 pt-4">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">My trips</h1>
-        <Link href="/trips/new" className="btn-primary px-3 py-2">+ Post trip</Link>
+        <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
       </div>
 
-      {cancelled && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Trip cancelled.</div>}
+      {cancelled && <div className="rounded-2xl bg-stone-100 p-3 text-sm text-stone-700">Trip cancelled.</div>}
 
-      {toRate.map((p) => (
-        <Link key={p.id} href={`/pools/${p.id}#rate`} className="card block border-emerald-300 bg-emerald-50 text-sm">
-          <Ico as={Flag} className="mr-1" />How was your ride to {p.placeName}? <span className="font-semibold text-emerald-800">Rate your riders →</span>
-        </Link>
-      ))}
-
-      {needsAnswer.map((p) => {
-        const n = p.members.filter((m) => m.status === "REQUESTED").length;
-        return (
-          <Link key={p.id} href={`/pools/${p.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
-            <Ico as={UserPlus} className="mr-1" />{n} student{n === 1 ? " wants" : "s want"} to join your ride to {p.placeName} ({formatDayLabel(p.windowStart, tz)}).{" "}
-            <span className="font-semibold text-amber-800">Review →</span>
-          </Link>
-        );
-      })}
-
-      {realPools.length > 0 && (
+      {/* ── Things that need you, first ── */}
+      {(toRate.length > 0 || needsAnswer.length > 0) && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-stone-500">My pools</h2>
-          {realPools.map((p) => (
-            <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} showDay isMember />
+          <h2 className="section-title">Needs you</h2>
+          {needsAnswer.map((p) => {
+            const n = p.members.filter((m) => m.status === "REQUESTED").length;
+            return (
+              <ActionRow key={p.id} href={`/pools/${p.id}`} icon={<Ico as={UserPlus} />}>
+                <strong>
+                  {n} student{n === 1 ? " wants" : "s want"} to join
+                </strong>{" "}
+                your ride to {p.placeName}, {formatDayLabel(p.windowStart, tz).toLowerCase()}
+              </ActionRow>
+            );
+          })}
+          {toRate.map((p) => (
+            <ActionRow key={p.id} href={`/pools/${p.id}#rate`} icon={<Ico as={Star} />}>
+              <strong>Rate your riders</strong> from your ride to {p.placeName}
+            </ActionRow>
           ))}
         </section>
       )}
 
-      {sentRequests.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-stone-500">Waiting for approval</h2>
-          {sentRequests.map((r) => (
-            <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-              <Ico as={Hourglass} className="mr-1" />Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-brand-600">View →</span>
-            </Link>
-          ))}
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-stone-500">Upcoming trips</h2>
-        {upcoming.length === 0 ? (
-          <div className="card text-sm text-stone-600">
-            No upcoming trips. <Link href="/trips/new" className="font-semibold text-brand-600">Post one</Link>
+      {/* ── Everything coming up ── */}
+      <section className="space-y-3">
+        <h2 className="section-title">Coming up</h2>
+        {items.length === 0 ? (
+          <div className="card space-y-3 py-8 text-center">
+            <HeroIcon as={Car} className="text-stone-300" />
+            <p className="font-semibold text-stone-800">No rides coming up</p>
+            <p className="text-sm text-stone-600">Post where you&apos;re going and we&apos;ll find people to ride with.</p>
+            <Link href="/trips/new" className="btn-primary">Post a trip</Link>
           </div>
         ) : (
-          upcoming.map((t) => <TripCard key={t.id} trip={t} timeZone={tz} isMine showDay />)
+          items.map((item) => <div key={item.key}>{item.card}</div>)
         )}
       </section>
 
-      <Link href="/alerts" className="card flex items-center justify-between text-sm">
-        <span>
-          <span className="block font-semibold"><Ico as={Bell} className="mr-1" />Ride alerts</span>
+      <Link href="/alerts" className="card flex items-center gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600">
+          <Bell aria-hidden strokeWidth={1.75} className="size-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-stone-900">Ride alerts</span>
           <span className="text-stone-600">
             {alertCount > 0 ? `${alertCount} active` : "Get told when someone posts a ride you want."}
           </span>
         </span>
-        <span aria-hidden>→</span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-stone-600" />
       </Link>
 
+      {/* ── Past rides: a short, quiet list ── */}
       {past.length > 0 && (
-        <section className="space-y-2 opacity-70">
-          <h2 className="text-sm font-semibold text-stone-500">Past &amp; cancelled</h2>
-          {past.map((t) => (
-            <TripCard key={t.id} trip={t} timeZone={tz} isMine showDay />
-          ))}
+        <section className="space-y-2">
+          <h2 className="section-title text-stone-600">Past &amp; cancelled</h2>
+          <ul className="card divide-y divide-stone-100 p-0">
+            {past.map((t) => {
+              const { from, to } = routeLabel(t.direction, t.placeName);
+              const status = t.status === "CANCELLED" ? "Cancelled" : t.status === "COMPLETED" ? "Done" : "Ended";
+              return (
+                <li key={t.id}>
+                  <Link href={`/trips/${t.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-stone-50">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-stone-900">
+                        {from} → {to}
+                      </span>
+                      <span className="text-sm text-stone-600">
+                        {formatDayLabel(t.earliestDeparture, tz)} · {formatTime(t.earliestDeparture, tz)}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-sm text-stone-600">{status}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
     </div>
+  );
+}
+
+/** A tappable row for something that needs you: icon, sentence, arrow. */
+function ActionRow({ href, icon, children }: { href: string; icon: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Link href={href} className="card flex items-center gap-3 border-amber-200 bg-amber-50/70 text-stone-900">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-amber-800">{icon}</span>
+      <span className="min-w-0 flex-1">{children}</span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-amber-800/60" />
+    </Link>
+  );
+}
+
+/** A pool I asked to join, still waiting for the organizer. */
+function RequestCard({
+  pool,
+  tz,
+}: {
+  pool: { id: string; placeName: string; direction: TripDirection; windowStart: Date; pickupTime: Date | null; hotspot: { category: HotspotCategory } | null };
+  tz: string;
+}) {
+  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const at = pool.pickupTime ?? pool.windowStart;
+  return (
+    <Link href={`/pools/${pool.id}`} className="card block transition hover:border-brand-300">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xl font-bold text-stone-900">
+          {formatDayLabel(at, tz)} · {formatTime(at, tz)}
+        </p>
+        <StatusChip tone="waiting">Waiting for approval</StatusChip>
+      </div>
+      <p className="mt-1 text-stone-900">
+        <CategoryIcon category={pool.hotspot?.category} className="mr-1.5 text-stone-600" />
+        {from} → {to}
+      </p>
+      <p className="mt-3 border-t border-stone-100 pt-3 text-stone-600">You asked to join. The organizer will let you know.</p>
+    </Link>
   );
 }

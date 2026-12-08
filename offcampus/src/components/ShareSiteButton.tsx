@@ -33,7 +33,7 @@ export function ShareSiteButton({ url }: { url: string }) {
       onClick={share}
       aria-label={copied ? "Link copied" : "Share OffCampus"}
       // Icon only on phones (the top bar is tight); the word "Share" on wider screens.
-      className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 text-xs font-semibold hover:bg-white/25 sm:px-2.5"
+      className="flex h-8 shrink-0 items-center gap-1 rounded-full bg-white/15 px-2 text-sm font-semibold hover:bg-white/25 sm:px-2.5"
     >
       {copied ? (
         <>

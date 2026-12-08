@@ -137,9 +137,9 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <section className="grid grid-cols-2 gap-2">
         {tiles.map((t) => (
           <div key={t.label} className="card p-3">
-            <p className="text-xs font-medium text-stone-500">{t.label}</p>
+            <p className="text-sm font-medium text-stone-600">{t.label}</p>
             <p className="text-2xl font-bold tabular-nums text-stone-900">{t.value}</p>
-            <p className="text-xs text-stone-500">{t.detail}</p>
+            <p className="text-sm text-stone-600">{t.detail}</p>
           </div>
         ))}
       </section>
@@ -149,17 +149,17 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <section className="card space-y-2 text-sm">
         <div>
           <h2 className="font-semibold">Top destinations by week</h2>
-          <p className="text-xs text-stone-500">
+          <p className="text-sm text-stone-600">
             Trips posted per week (weeks start Monday). Typed-in places within 500 m are grouped together.
           </p>
         </div>
         {destinations.length === 0 ? (
-          <p className="text-stone-500">No trips in the last {WEEKS_SHOWN} weeks.</p>
+          <p className="text-stone-600">No trips in the last {WEEKS_SHOWN} weeks.</p>
         ) : (
           <div className="-mx-1 overflow-x-auto">
-            <table className="w-full text-xs tabular-nums">
+            <table className="w-full text-sm tabular-nums">
               <thead>
-                <tr className="text-stone-500">
+                <tr className="text-stone-600">
                   <th className="px-1 py-1 text-left font-medium">Destination</th>
                   {weeks.map((w) => (
                     <th key={w} className="px-1 py-1 text-right font-medium">{shortDate(w)}</th>
@@ -184,28 +184,28 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
       <section className="card space-y-2 text-sm">
         <div>
           <h2 className="font-semibold">Suggested hotspots</h2>
-          <p className="text-xs text-stone-500">
+          <p className="text-sm text-stone-600">
             When {PROMOTE_MIN_STUDENTS} different students type in the same place, it becomes a shortcut for everyone. Hide or
             rename them on the <Link href="/admin/hotspots" className="text-brand-600 underline">Hotspots</Link> page.
           </p>
         </div>
         {suggested.length === 0 ? (
-          <p className="text-stone-500">None yet.</p>
+          <p className="text-stone-600">None yet.</p>
         ) : (
           <ul className="space-y-0.5">
             {suggested.map((h) => (
-              <li key={h.id}><Ico as={Sparkles} className="mr-1" />{h.name}{!h.isActive && <span className="text-stone-400"> (hidden)</span>}</li>
+              <li key={h.id}><Ico as={Sparkles} className="mr-1" />{h.name}{!h.isActive && <span className="text-stone-600"> (hidden)</span>}</li>
             ))}
           </ul>
         )}
         {clusters.length > 0 && (
           <>
-            <p className="pt-1 text-xs font-medium text-stone-500">Getting close</p>
-            <ul className="space-y-0.5 text-xs">
+            <p className="pt-1 text-sm font-medium text-stone-600">Getting close</p>
+            <ul className="space-y-0.5 text-sm">
               {clusters.map((c) => (
                 <li key={c.id} className="flex justify-between">
                   <span className="truncate"><Ico as={MapPin} className="mr-1" />{c.label}</span>
-                  <span className="shrink-0 tabular-nums text-stone-500">
+                  <span className="shrink-0 tabular-nums text-stone-600">
                     {c.trips.length} of {PROMOTE_MIN_STUDENTS} students · {c.requestCount} trip{c.requestCount === 1 ? "" : "s"}
                   </span>
                 </li>
@@ -215,7 +215,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         )}
       </section>
 
-      <p className="text-center text-xs text-stone-400">
+      <p className="text-center text-sm text-stone-600">
         Match rate counts trips whose departure window ended in the period, not counting cancelled ones. Savings compare each
         rider&apos;s share with paying the whole fare alone, using the booked fare (or the middle of the estimate).
       </p>
@@ -249,7 +249,7 @@ function HourChart({ hours }: { hours: number[] }) {
     <section className="card space-y-3 text-sm">
       <div>
         <h2 className="font-semibold">When students want to leave</h2>
-        <p className="text-xs text-stone-500">
+        <p className="text-sm text-stone-600">
           {total === 0 ? "No trips in this period." : `Trips by earliest departure time. Busiest: ${hourLabel(peak)}–${hourLabel((peak + 1) % 24)}.`}
         </p>
       </div>
@@ -258,7 +258,7 @@ function HourChart({ hours }: { hours: number[] }) {
           <div className="relative h-32 border-b border-stone-300" role="img" aria-label={`Bar chart of trips by hour. Busiest hour ${hourLabel(peak)}.`}>
             {/* Recessive gridline at the top value */}
             <div className="absolute inset-x-0 top-0 border-t border-dashed border-stone-200" />
-            <span className="absolute -top-2 right-0 bg-white pl-1 text-[10px] tabular-nums text-stone-400">{max}</span>
+            <span className="absolute -top-2 right-0 bg-white pl-1 text-[10px] tabular-nums text-stone-600">{max}</span>
             <div className="absolute inset-0 flex items-end gap-[2px]">
               {hours.map((n, h) => (
                 <div key={h} className="group relative flex h-full flex-1 items-end" tabIndex={0} aria-label={`${hourLabel(h)}: ${n} trips`}>
@@ -275,13 +275,13 @@ function HourChart({ hours }: { hours: number[] }) {
             </div>
           </div>
           {/* Axis labels sit under the middle of their bar. */}
-          <div className="relative h-3 text-[10px] text-stone-500">
+          <div className="relative h-3 text-[10px] text-stone-600">
             {[0, 6, 12, 18].map((h) => (
               <span key={h} className="absolute -translate-x-1/2" style={{ left: `${((h + 0.5) / 24) * 100}%` }}>{hourLabel(h)}</span>
             ))}
           </div>
-          <details className="text-xs">
-            <summary className="cursor-pointer text-stone-500">Show as a table</summary>
+          <details className="text-sm">
+            <summary className="cursor-pointer text-stone-600">Show as a table</summary>
             <table className="mt-2 w-full tabular-nums">
               <tbody>
                 {hours.map((n, h) => (

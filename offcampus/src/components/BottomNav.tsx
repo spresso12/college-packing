@@ -29,8 +29,8 @@ export function BottomNav() {
             <Link
               href={tab.href}
               aria-current={active === tab.href ? "page" : undefined}
-              className={`relative flex flex-col items-center gap-0.5 py-2 text-xs ${
-                active === tab.href ? "font-semibold text-brand-700" : "text-stone-500"
+              className={`relative flex flex-col items-center gap-0.5 py-2 text-sm ${
+                active === tab.href ? "font-semibold text-brand-700" : "text-stone-600"
               }`}
             >
               {/* A short bar in the school color marks the current tab. */}

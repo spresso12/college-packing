@@ -81,7 +81,7 @@ export default async function ProfilePage({
             finished ride adds +2. Other students see it.
           </p>
           {events.length > 0 && (
-            <ul className="mt-2 space-y-0.5 text-xs">
+            <ul className="mt-2 space-y-0.5 text-sm">
               {events.map((e) => (
                 <li key={e.id}>
                   {e.delta > 0 ? `+${e.delta}` : e.delta} · {EVENT_LABELS[e.type]}
@@ -103,7 +103,7 @@ export default async function ProfilePage({
           <form action={setEmailNotifications} className="flex items-center justify-between gap-3">
             <div>
               <p className="font-medium">Email</p>
-              <p className="text-xs text-stone-500">
+              <p className="text-sm text-stone-600">
                 {user.emailNotifications ? `On: sent to ${user.email}` : "Off. You'll still get sign-in emails."}
               </p>
             </div>
@@ -114,7 +114,7 @@ export default async function ProfilePage({
           </form>
           {pushEnabled() && <PushToggle publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!} />}
           <form action={sendTestNotification}>
-            <button type="submit" className="text-xs text-brand-600 underline">Send me a test notification</button>
+            <button type="submit" className="text-sm text-brand-600 underline">Send me a test notification</button>
           </form>
         </section>
       )}
@@ -137,7 +137,7 @@ export default async function ProfilePage({
               <form key={b.id} action={unblockUser} className="flex items-center justify-between">
                 <input type="hidden" name="userId" value={b.blocked.id} />
                 <span>{b.blocked.firstName}</span>
-                <button type="submit" className="btn-secondary px-3 py-1 text-xs">Unblock</button>
+                <button type="submit" className="btn-secondary px-3 py-1 text-sm">Unblock</button>
               </form>
             ))
           )}

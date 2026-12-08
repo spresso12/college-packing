@@ -105,7 +105,7 @@ export default async function TripPage({
           {formatDayLabel(trip.earliestDeparture, tz)} · leaving {formatWindow(trip.earliestDeparture, trip.latestDeparture, tz)}
         </p>
         {trip.status !== "OPEN" && (
-          <p className="mt-1 inline-block rounded-full bg-stone-200 px-2 py-0.5 text-xs font-semibold text-stone-700">
+          <p className="mt-1 inline-block rounded-full bg-stone-200 px-2 py-0.5 text-sm font-semibold text-stone-700">
             {trip.status.toLowerCase()}
           </p>
         )}
@@ -128,10 +128,10 @@ export default async function TripPage({
         )}
         {canSeeSpot && campusSpot && (
           <Row label={trip.direction === "FROM_CAMPUS" ? "Campus pickup" : "Campus drop-off"}>
-            {campusSpot} <span className="text-xs text-stone-400">({isMine ? "only you and your pool" : "pool only"})</span>
+            {campusSpot} <span className="text-sm text-stone-600">({isMine ? "only you and your pool" : "pool only"})</span>
           </Row>
         )}
-        {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-xs text-stone-400">(only you)</span></Row>}
+        {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-sm text-stone-600">(only you)</span></Row>}
         {trip.costEstimateCents != null && <Row label="Fare estimate">{formatDollars(trip.costEstimateCents)} for the car</Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
         {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
@@ -146,14 +146,14 @@ export default async function TripPage({
         <div className="text-sm">
           <p className="font-semibold">
             {isMine ? "You" : trip.user.firstName}
-            {trip.user.classYear && <span className="font-normal text-stone-500"> · {trip.user.classYear}</span>}
+            {trip.user.classYear && <span className="font-normal text-stone-600"> · {trip.user.classYear}</span>}
           </p>
           {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}
-          <p className="mt-1 text-xs text-stone-500">
+          <p className="mt-1 text-sm text-stone-600">
             Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
           </p>
-          <p className="text-xs text-stone-500">{trackRecord}</p>
-          {rideAgain && <p className="text-xs text-stone-500">{rideAgain}</p>}
+          <p className="text-sm text-stone-600">{trackRecord}</p>
+          {rideAgain && <p className="text-sm text-stone-600">{rideAgain}</p>}
         </div>
       </section>
 
@@ -197,10 +197,10 @@ export default async function TripPage({
                     <form action={requestToJoin} className="flex items-center justify-between gap-2 px-1">
                       <input type="hidden" name="myTripId" value={trip.id} />
                       <input type="hidden" name="targetTripId" value={m.trip.id} />
-                      <span className="text-xs text-stone-600">
+                      <span className="text-sm text-stone-600">
                         ~{formatRange(share)} each together
                       </span>
-                      <button type="submit" className="btn-primary px-3 py-1.5 text-xs">Request to join</button>
+                      <button type="submit" className="btn-primary px-3 py-1.5 text-sm">Request to join</button>
                     </form>
                   </div>
                 );
@@ -229,7 +229,7 @@ export default async function TripPage({
       {/* ── Visitor: report or block ── */}
       {!isMine && (
         <details className="card text-sm">
-          <summary className="cursor-pointer text-stone-500">Report or block {trip.user.firstName}</summary>
+          <summary className="cursor-pointer text-stone-600">Report or block {trip.user.firstName}</summary>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Link href={`/report?user=${trip.userId}`} className="btn-secondary py-2">Report</Link>
             <form action={blockUser}>
@@ -271,7 +271,7 @@ export default async function TripPage({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="w-28 shrink-0 text-stone-500">{label}</span>
+      <span className="w-28 shrink-0 text-stone-600">{label}</span>
       <span className="text-stone-900">{children}</span>
     </div>
   );

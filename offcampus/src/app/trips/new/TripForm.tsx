@@ -137,7 +137,7 @@ export function TripForm({
               }`}
             >
               <span className="block text-sm font-semibold">{title}</span>
-              <span className="block truncate text-xs text-stone-500">{sub}</span>
+              <span className="block truncate text-sm text-stone-600">{sub}</span>
             </button>
           ))}
         </div>
@@ -220,11 +220,11 @@ export function TripForm({
         <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label="Date" />
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-medium text-stone-600" htmlFor="earliest">Earliest</label>
+            <label className="text-sm font-medium text-stone-600" htmlFor="earliest">Earliest</label>
             <input id="earliest" name="earliest" type="time" step={900} min="00:00" required defaultValue={initial?.earliest} className="input" />
           </div>
           <div>
-            <label className="text-xs font-medium text-stone-600" htmlFor="latest">Latest</label>
+            <label className="text-sm font-medium text-stone-600" htmlFor="latest">Latest</label>
             <input id="latest" name="latest" type="time" step={900} min="00:00" required defaultValue={initial?.latest} className="input" />
           </div>
         </div>
@@ -235,19 +235,19 @@ export function TripForm({
       <fieldset className="grid grid-cols-3 gap-3">
         <legend className="label col-span-3">Who and what&apos;s coming?</legend>
         <div>
-          <label className="text-xs font-medium text-stone-600" htmlFor="partySize">People</label>
+          <label className="text-sm font-medium text-stone-600" htmlFor="partySize">People</label>
           <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input">
             {Array.from({ length: car.passengers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium text-stone-600" htmlFor="largeBags">Big suitcases</label>
+          <label className="text-sm font-medium text-stone-600" htmlFor="largeBags">Big suitcases</label>
           <select id="largeBags" name="largeBags" defaultValue={String(initial?.largeBags ?? 0)} className="input">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
-          <label className="text-xs font-medium text-stone-600" htmlFor="smallBags">Backpacks</label>
+          <label className="text-sm font-medium text-stone-600" htmlFor="smallBags">Backpacks</label>
           <select id="smallBags" name="smallBags" defaultValue={String(initial?.smallBags ?? 0)} className="input">
             {[0, 1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
@@ -263,7 +263,7 @@ export function TripForm({
           />
           <span>
             <strong>We want an UberXL</strong>
-            <span className="block text-xs text-stone-500">
+            <span className="block text-sm text-stone-600">
               Room for up to {CARS.XL.passengers} riders and more suitcases. It costs about {XL_PRICE_FACTOR}× more, but is
               split more ways.
             </span>
@@ -276,7 +276,7 @@ export function TripForm({
         <div>
           <label className="label" htmlFor="airportTerminal">
             {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}{" "}
-            <span className="font-normal text-stone-400">(optional)</span>
+            <span className="font-normal text-stone-600">(optional)</span>
           </label>
           {/* key: reset the choice if the airport changes */}
           <select key={destination?.kind === "hotspot" ? destination.hotspot.id : ""} id="airportTerminal" name="airportTerminal" defaultValue={initial?.airportTerminal ?? ""} className="input">
@@ -291,7 +291,7 @@ export function TripForm({
         <fieldset className="space-y-2">
           <legend className="label">
             {direction === "FROM_CAMPUS" ? "Meeting spot on campus" : "Drop-off spot on campus"}{" "}
-            <span className="font-normal text-stone-400">(optional)</span>
+            <span className="font-normal text-stone-600">(optional)</span>
           </legend>
           <select
             name="campusSpotId"
@@ -308,7 +308,7 @@ export function TripForm({
           {(() => {
             const chosen = campusSpots.find((s) => s.id === campusSpotId);
             return chosen?.meetNote ? (
-              <p className="rounded-xl bg-stone-50 p-2 text-xs text-stone-600">
+              <p className="rounded-xl bg-stone-50 p-2 text-sm text-stone-600">
                 <Ico as={MapPin} className="mr-1" />{chosen.meetNote}
                 {chosen.street && <> The car picks you up on <strong>{chosen.street}</strong>.</>}
               </p>
@@ -344,7 +344,7 @@ export function TripForm({
 
       <div>
         <label className="label" htmlFor="notes">
-          Notes <span className="font-normal text-stone-400">(optional)</span>
+          Notes <span className="font-normal text-stone-600">(optional)</span>
         </label>
         <textarea id="notes" name="notes" rows={2} maxLength={300} className="input" placeholder="e.g. Flexible by 30 min, quiet ride preferred" defaultValue={initial?.notes} />
         <p className="hint">Every student at your school sees this. No phone numbers or addresses.</p>
@@ -360,7 +360,7 @@ export function TripForm({
         </div>
       ) : (
         !hasGender && (
-          <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-500">
+          <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
             Want a women-only ride? Add your gender (private) in your <a href="/profile" className="text-brand-600 underline">profile</a>.
           </p>
         )
@@ -375,7 +375,7 @@ export function TripForm({
         ) : (
           <p className="text-stone-700">
             Apps you can pay with: <strong>{payAppsText}</strong>{" "}
-            <a href="/profile#pay" className="text-xs text-brand-600 underline">change</a>
+            <a href="/profile#pay" className="text-sm text-brand-600 underline">change</a>
           </p>
         )}
         {payApps.includes("UBER") ? (
@@ -383,7 +383,7 @@ export function TripForm({
             <input type="checkbox" name="appSplitOnly" defaultChecked={initial?.appSplitOnly} className="mt-0.5" />
             <span>
               Only ride with people splitting in the Uber app
-              <span className="block text-xs text-stone-500">
+              <span className="block text-sm text-stone-600">
                 Uber charges everyone&apos;s share, so nobody has to pay you back. Fewer matches, and Lyft-only riders
                 won&apos;t match.
               </span>
@@ -391,7 +391,7 @@ export function TripForm({
           </label>
         ) : (
           payApps.length > 0 && (
-            <p className="text-xs text-stone-500">
+            <p className="text-sm text-stone-600">
               Have the Uber app? Add it in your profile to split the fare in Uber.
             </p>
           )

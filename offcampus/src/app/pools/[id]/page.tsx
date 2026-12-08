@@ -142,14 +142,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       <Link href="/board" className="text-sm text-brand-600">← Rides</Link>
       {/* ── The leave time: the most important thing on this page, so it's first and big ── */}
       <section className="rounded-3xl bg-brand-700 px-5 py-6 text-center text-white shadow-md" aria-label="Leave time">
-        <p className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">Leave at</p>
+        <p className="text-sm font-semibold tracking-[0.2em] text-white/80 uppercase">Leave at</p>
         <p className="mt-1 text-6xl leading-none font-bold tracking-tight">{formatTime(leaveAt, tz)}</p>
         <p className="mt-2 text-xl font-semibold">{formatDayLabel(leaveAt, tz)}</p>
         {/* Add to calendar: small "+" buttons right under the date. Members only,
             because the event has the meeting spot. The event's length is the
             estimated drive time at that hour (lib/ride-event.ts). */}
         {isMember && (isLive || isDone) && (
-          <div className="mt-3 flex flex-wrap justify-center gap-2 text-xs font-semibold" aria-label="Add to calendar">
+          <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm font-semibold" aria-label="Add to calendar">
             <a href={googleCalendarLink(rideEvent)} target="_blank" rel="noreferrer" className="rounded-full bg-white/15 px-3 py-1.5 hover:bg-white/25">
               + Google Calendar
             </a>
@@ -162,7 +162,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           </div>
         )}
         {/* Only say who picked the time when a person did (not OffCampus). */}
-        {!pool.pickupTimeAuto && <p className="mt-3 text-xs text-white/75">Set by {organizerName}.</p>}
+        {!pool.pickupTimeAuto && <p className="mt-3 text-sm text-white/75">Set by {organizerName}.</p>}
       </section>
 
       {search.error && (
@@ -183,11 +183,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           <CategoryIcon category={pool.hotspot?.category} className="mr-1" />{from} → {to}
         </h1>
         <p className="mt-1 text-sm">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
+          <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
             {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
           </span>
           {isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, tz) && (
-            <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-xs text-sandstone-light"><Ico as={Moon} className="mr-1" />Late night</span>
+            <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-sm text-sandstone-light"><Ico as={Moon} className="mr-1" />Late night</span>
           )}
         </p>
       </div>
@@ -209,7 +209,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <form action={setCarSize}>
               <input type="hidden" name="poolId" value={pool.id} />
               <input type="hidden" name="size" value={pool.carSize === "XL" ? "STANDARD" : "XL"} />
-              <button type="submit" className="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap">
+              <button type="submit" className="btn-secondary px-3 py-1.5 text-sm whitespace-nowrap">
                 {pool.carSize === "XL" ? "Switch to regular car" : "Switch to UberXL"}
               </button>
             </form>
@@ -232,24 +232,24 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <div className="flex-1">
               <p className="font-medium">
                 {m.userId === user.id ? "You" : m.user.firstName}
-                {m.user.classYear && <span className="font-normal text-stone-500"> · {m.user.classYear}</span>}
+                {m.user.classYear && <span className="font-normal text-stone-600"> · {m.user.classYear}</span>}
                 {m.userId === pool.creatorId && (
-                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Organizer</span>
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-800">Organizer</span>
                 )}
               </p>
-              <p className="text-xs text-stone-500">
+              <p className="text-sm text-stone-600">
                 {m.trip!.partySize} {m.trip!.partySize === 1 ? "person" : "people"} · {m.trip!.largeBags} suitcase
                 {m.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(m.trip!.earliestDeparture, m.trip!.latestDeparture, tz)} ·
                 reliability {m.user.reliabilityScore}
                 {m.trip!.airportTerminal && ` · ${m.trip!.airportTerminal}`}
               </p>
-              <p className="text-xs text-stone-500">{trackRecordLabel(records.get(m.userId))}</p>
-              {rideAgainLabel(stats.get(m.userId)) && <p className="text-xs text-stone-500">{rideAgainLabel(stats.get(m.userId))}</p>}
-              {m.noShowAt && <p className="text-xs font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
+              <p className="text-sm text-stone-600">{trackRecordLabel(records.get(m.userId))}</p>
+              {rideAgainLabel(stats.get(m.userId)) && <p className="text-sm text-stone-600">{rideAgainLabel(stats.get(m.userId))}</p>}
+              {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
               {/* Other members: report, or say they never showed up */}
               {isMember && m.userId !== user.id && (
-                <div className="mt-1 flex flex-wrap gap-3 text-xs">
-                  <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="text-stone-500 underline">Report or block</Link>
+                <div className="mt-1 flex flex-wrap gap-3 text-sm">
+                  <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="text-stone-600 underline">Report or block</Link>
                   {/* Hidden once they've checked in at the meeting spot or confirmed pickup. */}
                   {(isLive || isDone) && started && !m.noShowAt && !m.pickupConfirmedAt && !m.atMeetingSpotAt && (
                     <details className="w-full">
@@ -266,7 +266,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                           aria-label="What happened"
                         />
                         <p className="hint">Only moderators see this note. Others see the no-show count.</p>
-                        <button type="submit" className="btn-secondary py-1.5 text-xs text-red-700">Report no-show</button>
+                        <button type="submit" className="btn-secondary py-1.5 text-sm text-red-700">Report no-show</button>
                       </form>
                     </details>
                   )}
@@ -290,28 +290,28 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <Avatar src={r.user.image} name={r.user.firstName} size={36} />
                   <div>
                     <p className="font-medium">
-                      {r.user.firstName} <span className="font-normal text-stone-500">· {r.user.classYear} · reliability {r.user.reliabilityScore}</span>
+                      {r.user.firstName} <span className="font-normal text-stone-600">· {r.user.classYear} · reliability {r.user.reliabilityScore}</span>
                     </p>
-                    <p className="text-xs text-stone-500">
+                    <p className="text-sm text-stone-600">
                       {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase
                       {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
                       {r.trip!.airportTerminal && ` · ${r.trip!.airportTerminal}`}
                     </p>
-                    <p className="text-xs text-stone-500">{trackRecordLabel(records.get(r.userId))}</p>
-                    {rideAgainLabel(stats.get(r.userId)) && <p className="text-xs text-stone-500">{rideAgainLabel(stats.get(r.userId))}</p>}
+                    <p className="text-sm text-stone-600">{trackRecordLabel(records.get(r.userId))}</p>
+                    {rideAgainLabel(stats.get(r.userId)) && <p className="text-sm text-stone-600">{rideAgainLabel(stats.get(r.userId))}</p>}
                     {spotLabel(r.trip!) && (
-                      <p className="text-xs text-stone-500">
+                      <p className="text-sm text-stone-600">
                         {pool.direction === "FROM_CAMPUS" ? "Pickup" : "Drop-off"} preference: {spotLabel(r.trip!)}
                       </p>
                     )}
                   </div>
                 </div>
                 {result.ok ? (
-                  <p className="text-xs text-stone-600">
+                  <p className="text-sm text-stone-600">
                     Shared window {formatWindow(result.window.start, result.window.end, tz)} · about {formatRange(after)} each
                   </p>
                 ) : (
-                  <p className="text-xs text-red-600">No longer fits: {POOL_ERRORS[result.reason]}</p>
+                  <p className="text-sm text-red-600">No longer fits: {POOL_ERRORS[result.reason]}</p>
                 )}
                 <div className="grid grid-cols-2 gap-2">
                   <form action={respondToRequest}>
@@ -341,7 +341,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Meeting spot</h2>
-              <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
+              <span className="text-sm text-stone-600"><Ico as={Lock} className="mr-1" />Pool only</span>
             </div>
 
             {pool.pickupSpot ? (
@@ -349,7 +349,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 <p className="font-medium"><Ico as={MapPin} className="mr-1" />{pool.pickupSpot}</p>
                 {pool.pickupNote && <p className="text-stone-700">{pool.pickupNote}</p>}
                 {pool.pickupAuto && (
-                  <p className="text-xs text-stone-500">
+                  <p className="text-sm text-stone-600">
                     Picked from riders&apos; preferences.{isOrganizer ? " You can change it below." : ` ${organizerName} can change it.`}
                   </p>
                 )}
@@ -361,7 +361,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     href={`https://www.openstreetmap.org/?mlat=${pool.pickupLat}&mlon=${pool.pickupLng}#map=18/${pool.pickupLat}/${pool.pickupLng}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-xs font-semibold text-brand-600"
+                    className="text-sm font-semibold text-brand-600"
                   >
                     Open map ↗
                   </a>
@@ -374,7 +374,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             )}
 
             {/* Everyone's stops: pickup preferences when leaving, drop-offs when coming back */}
-            <ul className="space-y-1 text-xs text-stone-600">
+            <ul className="space-y-1 text-sm text-stone-600">
               {members.map((m) => {
                 const campusSpot = spotLabel(m.trip!);
                 const who = m.userId === user.id ? "You" : m.user.firstName;
@@ -399,14 +399,14 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 </summary>
                 <form action={setPickup} className="mt-3 space-y-2">
                   <input type="hidden" name="poolId" value={pool.id} />
-                  <label className="text-xs font-medium text-stone-600" htmlFor="spot">Where</label>
+                  <label className="text-sm font-medium text-stone-600" htmlFor="spot">Where</label>
                   <select id="spot" name="spot" required defaultValue={savedChoice} className="input">
                     <option value="" disabled>Choose a spot…</option>
                     {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
                   </select>
                   {/* "Somewhere specific" needs BOTH: what to stand in front of, and the street. */}
                   <fieldset className="space-y-2 rounded-xl bg-stone-50 p-2">
-                    <legend className="px-1 text-xs text-stone-500">Only for &ldquo;Somewhere specific&rdquo;</legend>
+                    <legend className="px-1 text-sm text-stone-600">Only for &ldquo;Somewhere specific&rdquo;</legend>
                     <input
                       name="spotOther"
                       maxLength={80}
@@ -423,7 +423,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                       aria-label="Street the car stops on"
                     />
                   </fieldset>
-                  <label className="text-xs font-medium text-stone-600" htmlFor="time">
+                  <label className="text-sm font-medium text-stone-600" htmlFor="time">
                     Leave time ({formatWindow(pool.windowStart, pool.windowEnd, tz)})
                   </label>
                   <input
@@ -482,7 +482,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 </p>
               )}
               {leaveCost === "ON_TIME_CANCEL" && (
-                <p className="text-xs text-emerald-700">Free to leave: more than {FREE_CANCEL_HOURS} hours to go.</p>
+                <p className="text-sm text-emerald-700">Free to leave: more than {FREE_CANCEL_HOURS} hours to go.</p>
               )}
               <p className="text-sm text-stone-600">
                 {pool.status === "BOOKED" && (

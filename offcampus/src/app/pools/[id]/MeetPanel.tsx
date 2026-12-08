@@ -32,7 +32,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
     <section id="meet" className="card scroll-mt-20 space-y-3 text-sm">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Find each other</h2>
-        <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
+        <span className="text-sm text-stone-600"><Ico as={Lock} className="mr-1" />Pool only</span>
       </div>
 
       <p className="text-stone-600">
@@ -54,15 +54,15 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
               <Avatar src={m.user.image} name={m.user.firstName} size={72} />
             </div>
             <p className="mt-1 font-medium">{m.userId === meId ? "You" : m.user.firstName}</p>
-            <p className={`text-xs ${m.atMeetingSpotAt ? "font-medium text-emerald-800" : "text-stone-500"}`}>
+            <p className={`text-sm ${m.atMeetingSpotAt ? "font-medium text-emerald-800" : "text-stone-600"}`}>
               {m.atMeetingSpotAt ? `Here since ${formatTime(m.atMeetingSpotAt, timeZone)}` : "On the way"}
             </p>
-            {m.findMeNote && <p className="mt-1 text-xs text-stone-700">&ldquo;{m.findMeNote}&rdquo;</p>}
+            {m.findMeNote && <p className="mt-1 text-sm text-stone-700">&ldquo;{m.findMeNote}&rdquo;</p>}
           </li>
         ))}
       </ul>
 
-      <p className={`rounded-xl p-2 text-xs ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
+      <p className={`rounded-xl p-2 text-sm ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
         {everyoneHere
           ? booked
             ? "Everyone's here and the car is booked. Pay or accept Split Fare before you get in."
@@ -74,13 +74,13 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       {booked && pool.carDescription && (
         <p className="rounded-xl bg-brand-50 p-3 text-brand-900">
           <Ico as={Car} className="mr-1" />Look for: <strong>{pool.carDescription}</strong>
-          <span className="block text-xs">Check the plate before you get in.</span>
+          <span className="block text-sm">Check the plate before you get in.</span>
         </p>
       )}
       {booked && isBooker && (
         <form action={setCarDescription} className="space-y-1">
           <input type="hidden" name="poolId" value={pool.id} />
-          <label htmlFor="car" className="text-xs font-medium text-stone-600">Your car (from the app)</label>
+          <label htmlFor="car" className="text-sm font-medium text-stone-600">Your car (from the app)</label>
           <div className="flex gap-2">
             <input
               id="car"
@@ -97,14 +97,14 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
 
       {/* My own check-in */}
       {!open ? (
-        <p className="text-xs text-stone-500">
+        <p className="text-sm text-stone-600">
           &ldquo;I&apos;m here&rdquo; opens at {formatTime(opensAt, timeZone)}.
         </p>
       ) : me.atMeetingSpotAt ? (
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
           <input type="hidden" name="step" value="undo" />
-          <button type="submit" className="text-xs text-stone-500 underline">I stepped away</button>
+          <button type="submit" className="text-sm text-stone-600 underline">I stepped away</button>
         </form>
       ) : (
         <form action={arriveAtSpot}>
@@ -116,7 +116,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       {/* How to find me */}
       <form action={setFindMeNote} className="space-y-1">
         <input type="hidden" name="poolId" value={pool.id} />
-        <label htmlFor="findMe" className="text-xs font-medium text-stone-600">How to find me</label>
+        <label htmlFor="findMe" className="text-sm font-medium text-stone-600">How to find me</label>
         <div className="flex gap-2">
           <input
             id="findMe"

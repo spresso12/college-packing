@@ -51,8 +51,8 @@ export default async function AlertsPage({
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-stone-500">Your alerts</h2>
-        {alerts.length === 0 && <p className="text-sm text-stone-500">None yet.</p>}
+        <h2 className="text-sm font-semibold text-stone-600">Your alerts</h2>
+        {alerts.length === 0 && <p className="text-sm text-stone-600">None yet.</p>}
         {alerts.map((a) => (
           <form key={a.id} action={deleteRideAlert} className="card flex items-center justify-between gap-2 text-sm">
             <input type="hidden" name="alertId" value={a.id} />
@@ -60,11 +60,11 @@ export default async function AlertsPage({
               <span className="font-medium">
                 {a.direction === "FROM_CAMPUS" ? `To ${a.placeName}` : `${a.placeName} → campus`}
               </span>
-              <span className="block text-xs text-stone-500">
+              <span className="block text-sm text-stone-600">
                 {formatDayLabel(a.date, tz)} · {a.notifiedAt ? "Someone posted this ride" : "Waiting for a ride"}
               </span>
             </span>
-            <button type="submit" className="btn-secondary px-3 py-1 text-xs">Delete</button>
+            <button type="submit" className="btn-secondary px-3 py-1 text-sm">Delete</button>
           </form>
         ))}
       </section>

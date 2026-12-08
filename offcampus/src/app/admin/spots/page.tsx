@@ -36,7 +36,7 @@ export default async function AdminSpotsPage() {
   return (
     <div className="space-y-6 pt-4">
       <div>
-        <Link href="/admin" className="text-sm text-stone-500">← Admin</Link>
+        <Link href="/admin" className="text-sm text-stone-600">← Admin</Link>
         <h1 className="text-2xl font-bold">Meeting spots</h1>
         <p className="text-sm text-stone-600">
           Where riders meet before booking: on campus for rides out, at destinations for rides back. Be specific: in
@@ -64,18 +64,18 @@ export default async function AdminSpotsPage() {
 
       {groups.map((g) => (
       <section key={g.id ?? "campus"} className="space-y-2">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{g.title}</h2>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-600">{g.title}</h2>
       <ul className="space-y-3">
         {g.spots.map((s) => (
           <li key={s.id}>
             <details className={`card ${s.isActive ? "" : "opacity-60"}`}>
               <summary className="cursor-pointer">
                 <span className="font-medium">{s.name}</span>
-                <span className="ml-2 text-xs text-stone-500">
+                <span className="ml-2 text-sm text-stone-600">
                   {s.street ?? "no street"} · order {s.sortOrder}
                   {!s.isActive && " · hidden"}
                 </span>
-                <span className={`ml-2 text-xs ${stale(s) ? "text-amber-700" : "text-green-700"}`}>
+                <span className={`ml-2 text-sm ${stale(s) ? "text-amber-700" : "text-green-700"}`}>
                   {s.checkedAt ? `checked ${formatDayLabel(s.checkedAt, tz)}` : "not checked"}
                 </span>
               </summary>
@@ -96,14 +96,14 @@ export default async function AdminSpotsPage() {
                   <form action={markSpotChecked}>
                     <input type="hidden" name="id" value={s.id} />
                     <input type="hidden" name="clear" value="1" />
-                    <button type="submit" className="py-1.5 text-stone-500 underline">Clear check</button>
+                    <button type="submit" className="py-1.5 text-stone-600 underline">Clear check</button>
                   </form>
                 )}
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${s.lat},${s.lng}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="py-1.5 text-stone-500 underline"
+                  className="py-1.5 text-stone-600 underline"
                 >
                   Map
                 </a>

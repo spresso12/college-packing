@@ -119,17 +119,17 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
     <section id="chat" className="card scroll-mt-20 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Group chat</h2>
-        <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
+        <span className="text-sm text-stone-600"><Ico as={Lock} className="mr-1" />Pool only</span>
       </div>
-      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-xs text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
+      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-sm text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
 
       <div ref={listRef} className="max-h-80 space-y-2 overflow-y-auto pr-1" aria-live="polite">
         {shown.length === 0 && (
-          <p className="py-4 text-center text-sm text-stone-500">Say hi</p>
+          <p className="py-4 text-center text-sm text-stone-600">Say hi</p>
         )}
         {shown.map((m) =>
           m.kind === "SYSTEM" ? (
-            <p key={m.id} className="text-center text-xs text-stone-500">
+            <p key={m.id} className="text-center text-sm text-stone-600">
               {plain(m.body)} · {time(m.createdAt)}
             </p>
           ) : (
@@ -139,9 +139,9 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
                   m.senderId === meId ? "bg-brand-600 text-white" : "bg-stone-100 text-stone-900"
                 }`}
               >
-                {m.senderId !== meId && <p className="text-xs font-semibold text-stone-600">{m.senderName}</p>}
+                {m.senderId !== meId && <p className="text-sm font-semibold text-stone-600">{m.senderName}</p>}
                 <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                <p className={`mt-0.5 text-right text-[10px] ${m.senderId === meId ? "text-brand-200" : "text-stone-400"}`}>
+                <p className={`mt-0.5 text-right text-sm ${m.senderId === meId ? "text-brand-100" : "text-stone-600"}`}>
                   {m.senderId !== meId && (
                     <a href={`/report?message=${m.id}`} className="mr-2 underline">Report</a>
                   )}
@@ -161,7 +161,7 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
               type="button"
               disabled={sending}
               onClick={() => sendText(text)}
-              className="rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-700 hover:bg-stone-50"
+              className="rounded-full border border-stone-300 px-3 py-1 text-sm text-stone-700 hover:bg-stone-50"
             >
               {text}
             </button>
@@ -183,7 +183,7 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
           </button>
         </form>
       ) : (
-        <p className="text-center text-xs text-stone-500">This pool is over. Chat is read-only.</p>
+        <p className="text-center text-sm text-stone-600">This pool is over. Chat is read-only.</p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <p className="hint">No need to swap phone numbers. Don&apos;t share your room number.</p>

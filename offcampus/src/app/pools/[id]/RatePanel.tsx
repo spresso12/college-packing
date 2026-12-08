@@ -51,7 +51,7 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
                 </button>
               </form>
             ) : (
-              <span className="text-xs text-stone-500">{current === undefined ? "Not rated" : <Ico as={current ? ThumbsUp : ThumbsDown} />}</span>
+              <span className="text-sm text-stone-600">{current === undefined ? "Not rated" : <Ico as={current ? ThumbsUp : ThumbsDown} />}</span>
             )}
           </div>
         );

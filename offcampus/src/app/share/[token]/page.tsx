@@ -51,7 +51,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   return (
     <div className="space-y-4 pt-4">
       <div>
-        <p className="text-sm text-stone-500">Trip status</p>
+        <p className="text-sm text-stone-600">Trip status</p>
         <h1 className="text-2xl font-bold">{name}&apos;s ride</h1>
         <p className="text-stone-700">
           {from === "Campus" ? pool.school.campusLabel : from} → {to === "Campus" ? pool.school.campusLabel : to}
@@ -75,7 +75,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         <h2 className="font-semibold">Check-ins</h2>
         <ol className="space-y-1">
           {steps.map((s) => (
-            <li key={s.label} className={s.done ? "text-emerald-700" : "text-stone-500"}>
+            <li key={s.label} className={s.done ? "text-emerald-700" : "text-stone-600"}>
               <Ico as={s.done ? SquareCheck : Square} className="mr-1" />{s.label}
             </li>
           ))}
@@ -86,7 +86,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">
         Worried? Call {name} first. If you think they&apos;re in danger, call <a href="tel:911" className="font-semibold underline">911</a>.
       </p>
-      <p className="text-center text-xs text-stone-400">OffCampus helps students share rides. It doesn&apos;t provide transportation.</p>
+      <p className="text-center text-sm text-stone-600">OffCampus helps students share rides. It doesn&apos;t provide transportation.</p>
     </div>
   );
 }

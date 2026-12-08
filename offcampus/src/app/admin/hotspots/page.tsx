@@ -36,7 +36,7 @@ export default async function AdminHotspotsPage() {
               <summary className="cursor-pointer">
                 <CategoryIcon category={h.category} className="mr-2" />
                 <span className="font-medium">{h.name}</span>
-                <span className="ml-2 text-xs text-stone-500">
+                <span className="ml-2 text-sm text-stone-600">
                   {h.source.toLowerCase()} · order {h.sortOrder}
                   {!h.isActive && " · hidden"}
                 </span>

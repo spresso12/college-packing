@@ -49,7 +49,7 @@ export function JoinNowForm({ target, fare, ridersNow, seatsLeft }: Props) {
       </div>
       <p className="rounded-xl bg-stone-50 p-3">
         About <strong className="text-base">{each} each</strong>
-        <span className="block text-xs text-stone-500">
+        <span className="block text-sm text-stone-600">
           Est. {formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })} for the car, split {total} ways · check Uber/Lyft
         </span>
       </p>

@@ -52,12 +52,12 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
       </div>
 
       <div>
-        <label className="label" htmlFor="bio">Short bio <span className="font-normal text-stone-400">(optional)</span></label>
+        <label className="label" htmlFor="bio">Short bio <span className="font-normal text-stone-600">(optional)</span></label>
         <textarea id="bio" name="bio" rows={3} maxLength={BIO_MAX} defaultValue={initial.bio} className="input" placeholder="Major, dorm, where you usually travel…" />
       </div>
 
       <div>
-        <label className="label" htmlFor="gender">Gender <span className="font-normal text-stone-400">(optional)</span></label>
+        <label className="label" htmlFor="gender">Gender <span className="font-normal text-stone-600">(optional)</span></label>
         <select id="gender" name="gender" defaultValue={initial.gender} className="input">
           {GENDER_OPTIONS.map((g) => (
             <option key={g.value} value={g.value}>{g.label}</option>
@@ -74,8 +74,8 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
               <input type="checkbox" name="payApps" value={o.value} defaultChecked={initial.payApps.includes(o.value)} className="mt-0.5" />
               <span>
                 <span className="font-medium">{o.label}</span>
-                {o.inApp && <span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">most reliable</span>}
-                {o.hint && <span className="block text-xs text-stone-500">{o.hint}</span>}
+                {o.inApp && <span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-sm font-semibold text-emerald-800">most reliable</span>}
+                {o.hint && <span className="block text-sm text-stone-600">{o.hint}</span>}
               </span>
             </label>
           ))}

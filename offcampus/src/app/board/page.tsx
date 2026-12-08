@@ -10,9 +10,11 @@ import { PoolCard } from "@/components/PoolCard";
 import type { CarSize } from "@/lib/vehicle";
 import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
+import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
 import { Bell, Car, Plane } from "lucide-react";
 import { Ico, HeroIcon } from "@/components/icons";
+import { NearbyRides } from "./NearbyRides";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
@@ -32,20 +34,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   ]);
 
   // ── Build the database filter from the URL ──
-  const where: Prisma.TripWhereInput = {
-    schoolId: user.schoolId, // never show other schools' trips
-    status: "OPEN",
-    listed: true, // "joined someone's ride" trips aren't shown (see Trip.listed)
-    latestDeparture: { gte: now }, // hide trips whose window has passed
-    userId: { notIn: blocked },
-    user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
-    // Women-only rides only show to women.
-    AND: [
-      { OR: user.gender === "WOMAN" ? [{ sameGenderOnly: false }, { riderGender: "WOMAN" }] : [{ sameGenderOnly: false }] },
-      // "Uber Split Fare only" trips only show to students who'll split in Uber.
-      ...(user.payApps.includes("UBER") ? [] : [{ appSplitOnly: false }]),
-    ],
-  };
+  // Who may see what (blocks, women-only, Uber-only): see lib/visibility.ts.
+  const where: Prisma.TripWhereInput = visibleTripsWhere(user, blocked, now);
   if (filters.to === "other") {
     where.hotspotId = null;
   } else if (filters.to) {
@@ -76,8 +66,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       : null;
   const pools = sortForBoard(
     (await openPools(user.schoolId, user.id))
-      .filter((p) => !p.sameGenderOnly || (user.gender === "WOMAN" && approvedTrips(p).every((t) => t.riderGender === "WOMAN")))
-      .filter((p) => !p.appSplitOnly || user.payApps.includes("UBER"))
+      .filter((p) => poolVisibleTo(user, p))
       .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
       .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
@@ -115,8 +104,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const alertLink = `/alerts${alertParams.size ? `?${alertParams}` : ""}`;
 
   return (
-    <div className="space-y-5 pt-4">
-      <div className="flex items-end justify-between gap-3">
+    <div className="space-y-7 pt-4">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Find a ride</h1>
         <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
       </div>
@@ -152,6 +141,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
+      {/* Rides leaving from where you are, soon (asks for location first). */}
+      {!hasFilters && <NearbyRides />}
+
       {/* Filters: a plain GET form, so they show up in the URL */}
       <form className="card grid grid-cols-2 gap-2 p-3" method="get">
         <select name="to" defaultValue={filters.to ?? ""} className="input col-span-2 py-2 text-sm" aria-label="Destination">
@@ -176,13 +168,16 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </select>
         <button type="submit" className="btn-secondary col-span-2 py-2">Filter</button>
         {hasFilters && (
-          <Link href="/board" className="col-span-2 text-center text-xs text-stone-500 underline">Clear filters</Link>
+          <Link href="/board" className="col-span-2 text-center text-sm text-stone-600 underline">Clear filters</Link>
         )}
       </form>
 
       {pools.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-stone-500"><Ico as={Car} className="mr-1" />Open pools</h2>
+        <section className="space-y-3">
+          <div>
+            <h2 className="section-title">Groups you can join</h2>
+            <p className="text-sm text-stone-600">Students already riding together, with room for you.</p>
+          </div>
           {pools.map((p) => (
             <PoolCard
               key={p.id}
@@ -191,6 +186,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               campus={{ lat: school.campusLat, lng: school.campusLng }}
               showDay
               isMember={p.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
+              meId={user.id}
               note={!p.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(p), p.carSize) ? "Fits your trip" : undefined}
             />
           ))}
@@ -199,7 +195,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {groups.length === 0 && pools.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">
-          <HeroIcon as={Car} className="text-stone-400" />
+          <HeroIcon as={Car} className="text-stone-600" />
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
           <Link href="/trips/new" className="btn-primary">Post a trip</Link>
           <p className="text-sm">
@@ -208,8 +204,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </div>
       ) : (
         groups.map((group) => (
-          <section key={group.title} className="space-y-2">
-            <h2 className="text-sm font-semibold text-stone-500">{group.title}</h2>
+          <section key={group.title} className="space-y-3">
+            <h2 className="section-title">{group.title}</h2>
             {group.trips.map((trip) => (
               <TripCard
                 key={trip.id}

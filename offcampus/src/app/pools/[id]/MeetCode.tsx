@@ -11,10 +11,10 @@ export function MeetCode({ label, hex, names }: { label: string; hex: string; na
     <>
       <div className="flex items-center justify-between gap-3 rounded-xl p-3 text-white" style={{ backgroundColor: hex }}>
         <div>
-          <p className="text-xs opacity-80">Meet code</p>
+          <p className="text-sm opacity-80">Meet code</p>
           <p className="text-xl font-bold">{label}</p>
         </div>
-        <button type="button" onClick={() => setBig(true)} className="rounded-full bg-white/20 px-3 py-1.5 text-xs font-semibold">
+        <button type="button" onClick={() => setBig(true)} className="rounded-full bg-white/20 px-3 py-1.5 text-sm font-semibold">
           Hold up my screen
         </button>
       </div>

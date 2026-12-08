@@ -36,7 +36,7 @@ export function JoinPanel({ groupTrips, carSize = "STANDARD", myTrips, target, t
       <JoinNowForm target={target} fare={fare} ridersNow={ridersNow} seatsLeft={seats} />
       {myTrips.length > 0 && (
         <details className="text-sm">
-          <summary className="cursor-pointer text-stone-500">Or join with a trip you posted</summary>
+          <summary className="cursor-pointer text-stone-600">Or join with a trip you posted</summary>
           <div className="mt-2 space-y-2">
             {myTrips.map((mine) => {
               const shared = intersectWindows([...groupTrips, mine].map(windowOf));

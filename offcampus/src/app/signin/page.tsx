@@ -37,7 +37,7 @@ export default async function SignInPage({
         <SignInForm invite={invite ?? ""} />
       </div>
 
-      <p className="text-xs text-stone-500">
+      <p className="text-sm text-stone-600">
         By continuing you agree to the <Link href="/terms" className="underline">Terms</Link>,{" "}
         <Link href="/privacy" className="underline">Privacy Policy</Link> and{" "}
         <Link href="/guidelines" className="underline">Community Guidelines</Link>. You must be 18 or older.

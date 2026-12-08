@@ -50,7 +50,7 @@ export default function PrivacyPage() {
         <li>Students at your school see your first name, photo, class year, bio, payment apps, reliability score and track record, and each trip&apos;s general destination and time window.</li>
         <li>Only members of a pool see its exact meeting spot, pickup time, chat, check-ins, &ldquo;how to find me&rdquo; notes and car description.</li>
         <li>If you share a &ldquo;follow my trip&rdquo; link, whoever has the link sees your ride&apos;s status until you turn it off or 12 hours after the ride.</li>
-        <li>People who open an invite link see only totals (like &ldquo;6 rides to SFO&rdquo;), never names or trip details. Your personal invite link shows your first name as the inviter.</li>
+        <li>People who open an invite link see only totals (like &ldquo;6 rides to San Francisco International Airport&rdquo;), never names or trip details. Your personal invite link shows your first name as the inviter.</li>
         <li>Places many students type in can become shared shortcuts (&ldquo;suggested places&rdquo;). Street addresses never do.</li>
         <li>Our moderators can see reports, the content involved, and account details needed to act on them.</li>
       </ul>

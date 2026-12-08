@@ -45,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh">
         <Header />
         <main className="mx-auto max-w-md px-4 pb-16">{children}</main>
-        <footer className={`mx-auto max-w-md px-4 text-center text-xs text-stone-500 ${showNav ? "pb-24" : "pb-10"}`}>
+        <footer className={`mx-auto max-w-md px-4 text-center text-sm text-stone-600 ${showNav ? "pb-24" : "pb-10"}`}>
           <p>
             OffCampus helps students coordinate shared rides. It does not provide transportation and is not
             affiliated with any university.

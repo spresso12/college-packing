@@ -1,0 +1,50 @@
+// Small shared pieces for ride cards (PoolCard, TripCard), so every ride in
+// the app reads the same way, top to bottom:
+//
+//   Today · 12:45 AM                        [Matched]   <- when (big) + status
+//   Campus → San Francisco International Airport        <- where
+//   ───────────────────────────────────────────
+//   (T)(S) You and Sia · 2 seats left    ~$23–34 each   <- who + price
+//   [Women only] [UberXL]                               <- only tags that matter
+//
+// Readable on purpose: three text sizes (big for when, normal for the rest,
+// small only for tags), two text colors (dark for what matters, grey for
+// details). Color is used only for status (green = all set, amber = waiting).
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Ico } from "@/components/icons";
+
+export type Tone = "good" | "waiting" | "brand" | "quiet";
+
+const TONES: Record<Tone, string> = {
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-200", // matched, booked
+  waiting: "bg-amber-50 text-amber-900 ring-amber-200", // looking, requested
+  brand: "bg-brand-50 text-brand-800 ring-brand-200", // an open group you can join
+  quiet: "bg-stone-100 text-stone-600 ring-stone-200", // cancelled, done
+};
+
+/** The ride's status in plain words, top right of a card. */
+export function StatusChip({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return (
+    <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${TONES[tone]}`}>
+      {children}
+    </span>
+  );
+}
+
+/** A quiet grey tag ("Women only", "UberXL"). */
+export function Chip({ icon, children }: { icon?: LucideIcon; children: ReactNode }) {
+  return (
+    <span className="chip">
+      {icon && <Ico as={icon} />}
+      {children}
+    </span>
+  );
+}
+
+/** "You and Sia", "You, Sia and Maya", "Sia". Me first, as "You". */
+export function peopleLabel(names: (string | null | undefined)[], includesMe: boolean): string {
+  const list = [...(includesMe ? ["You"] : []), ...names.map((n) => n || "A student")];
+  if (list.length <= 1) return list[0] ?? "";
+  return `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+}

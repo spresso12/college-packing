@@ -27,7 +27,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <circle cx="260" cy="230" r="6" fill="white" />
         </svg>
         <div className="relative space-y-4">
-          <p className="text-xs font-semibold tracking-[0.18em] text-white/75 uppercase">Now at {where}</p>
+          <p className="text-sm font-semibold tracking-[0.18em] text-white/75 uppercase">Now at {where}</p>
           <h1 className="text-[2.6rem] leading-[1.05] font-semibold">
             Split the ride.
             <br />
@@ -50,7 +50,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
         <p className="eyebrow">How it works</p>
         <ol className="space-y-3">
           {[
-            ["Post your trip", "Where you're going and when you can leave, e.g. SFO, Friday 5–7am."],
+            ["Post your trip", "Where you're going and when you can leave, e.g. San Francisco International Airport, Friday 5–7am."],
             ["Get matched", "We find students leaving at the same time. You approve who rides with you."],
             ["Meet, then book", "Meet at a roadside spot on campus, then one of you books the car and the fare is split."],
           ].map(([title, body], i) => (
@@ -78,7 +78,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
           <div key={title} className="rounded-2xl border border-stone-200/80 bg-sandstone-light/60 px-2 py-3">
             <Icon aria-hidden strokeWidth={1.5} className="mx-auto size-6 text-brand-600" />
             <p className="mt-1 text-sm font-semibold">{title}</p>
-            <p className="text-xs text-stone-600">{body}</p>
+            <p className="text-sm text-stone-600">{body}</p>
           </div>
         ))}
       </section>

@@ -76,7 +76,7 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
     <div className="flex items-center justify-between gap-3">
       <div>
         <p className="font-medium">Push on this device</p>
-        <p className="text-xs text-stone-500">{messages[status] ?? "Alerts even when the app is closed."}</p>
+        <p className="text-sm text-stone-600">{messages[status] ?? "Alerts even when the app is closed."}</p>
       </div>
       {(status === "on" || status === "off" || status === "working") && (
         <button

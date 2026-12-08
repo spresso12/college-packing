@@ -49,21 +49,21 @@ export default async function AdminInvitesPage() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="font-semibold">{i.label}</h2>
-              <p className="text-xs text-stone-500">
+              <p className="text-sm text-stone-600">
                 {openCount.get(i.id) ?? 0} opened · {i._count.signups} signed up{!i.isActive && " · turned off"}
               </p>
             </div>
             <form action={setInviteActive}>
               <input type="hidden" name="inviteId" value={i.id} />
               <input type="hidden" name="active" value={i.isActive ? "false" : "true"} />
-              <button type="submit" className="btn-secondary px-2 py-1 text-xs">{i.isActive ? "Turn off" : "Turn on"}</button>
+              <button type="submit" className="btn-secondary px-2 py-1 text-sm">{i.isActive ? "Turn off" : "Turn on"}</button>
             </form>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-24 shrink-0" dangerouslySetInnerHTML={{ __html: i.svg }} />
             <div className="min-w-0 space-y-2">
-              <p className="break-all font-mono text-xs">{i.url}</p>
-              <a href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(i.svg)}`} download={`offcampus-${i.code}.svg`} className="text-xs text-brand-600 underline">
+              <p className="break-all font-mono text-sm">{i.url}</p>
+              <a href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(i.svg)}`} download={`offcampus-${i.code}.svg`} className="text-sm text-brand-600 underline">
                 Download QR code
               </a>
             </div>

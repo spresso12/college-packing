@@ -44,7 +44,7 @@ export default async function NotificationsPage() {
 
       {notifications.length === 0 ? (
         <div className="card space-y-2 py-8 text-center">
-          <HeroIcon as={Bell} className="text-stone-400" />
+          <HeroIcon as={Bell} className="text-stone-600" />
           <p className="font-semibold">Nothing yet</p>
         </div>
       ) : (
@@ -56,7 +56,7 @@ export default async function NotificationsPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{n.title}</span>
                   <span className="block text-stone-600">{n.body}</span>
-                  <span className="mt-1 block text-xs text-stone-400">
+                  <span className="mt-1 block text-sm text-stone-600">
                     {formatDayLabel(n.createdAt, tz)} {formatTime(n.createdAt, tz)}
                     {!n.readAt && <span className="ml-2 font-semibold text-brand-600">New</span>}
                   </span>

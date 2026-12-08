@@ -24,9 +24,9 @@ export default async function InvitePage() {
       <div className="card space-y-4 text-center">
         {/* The QR code is generated on our server from your link: safe to show as-is. */}
         <div className="mx-auto w-48" aria-label="QR code for your invite link" dangerouslySetInnerHTML={{ __html: svg }} />
-        <p className="break-all rounded-xl bg-stone-50 p-2 font-mono text-xs">{url}</p>
+        <p className="break-all rounded-xl bg-stone-50 p-2 font-mono text-sm">{url}</p>
         <ShareButtons url={url} text={text} />
-        <p className="text-xs text-stone-500">
+        <p className="text-sm text-stone-600">
           {joined === 0 ? "Nobody has joined with your link yet." : `${joined} student${joined === 1 ? "" : "s"} joined with your link`}
         </p>
       </div>

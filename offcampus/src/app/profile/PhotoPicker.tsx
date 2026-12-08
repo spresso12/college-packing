@@ -43,7 +43,7 @@ export function PhotoPicker({ current }: { current: string | null }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="Your profile photo" className="h-full w-full object-cover" />
         ) : (
-          <Camera aria-hidden strokeWidth={1.5} className="size-6 text-stone-500" />
+          <Camera aria-hidden strokeWidth={1.5} className="size-6 text-stone-600" />
         )}
       </button>
       <div className="text-sm">
@@ -57,12 +57,12 @@ export function PhotoPicker({ current }: { current: string | null }) {
               setPreview(null);
               setValue("remove"); // tells the server to delete the photo
             }}
-            className="ml-3 text-stone-500 underline"
+            className="ml-3 text-stone-600 underline"
           >
             Remove
           </button>
         )}
-        <p className="text-stone-500">Optional. Helps your pool find you.</p>
+        <p className="text-stone-600">Optional. Helps your pool find you.</p>
         {error && <p className="text-red-600">{error}</p>}
       </div>
       <input

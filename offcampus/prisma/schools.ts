@@ -69,11 +69,11 @@ export const SCHOOLS: SchoolConfig[] = [
     hotspots: [
       // Airports first: they're the main reason students need to split a ride.
       {
-        slug: "sfo", name: "SFO (San Francisco Airport)", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
+        slug: "sfo", name: "San Francisco International Airport", category: "AIRPORT", lat: 37.6213, lng: -122.379, sortOrder: 1,
         terminals: ["Terminal 1", "Terminal 2", "Terminal 3", "International"],
       },
       {
-        slug: "sjc", name: "SJC (San José Airport)", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
+        slug: "sjc", name: "San José Mineta International Airport", category: "AIRPORT", lat: 37.3639, lng: -121.9289, sortOrder: 2,
         terminals: ["Terminal A", "Terminal B"],
       },
       {

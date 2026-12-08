@@ -26,6 +26,8 @@
 	<string>Take a profile photo so your pool can recognize you at the meeting spot.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a profile photo so your pool can recognize you at the meeting spot.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Find students leaving from near you, like at the airport. Your location is never saved or shown to anyone.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIApplicationSceneManifest</key>

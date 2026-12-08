@@ -48,7 +48,7 @@ export function PayHandleField({
         href={handle ? app.profile(handle) : app.home}
         target="_blank"
         rel="noreferrer"
-        className="text-xs font-semibold whitespace-nowrap text-brand-600"
+        className="text-sm font-semibold whitespace-nowrap text-brand-600"
       >
         {handle ? `Find in ${app.label} ↗` : `Open ${app.label} ↗`}
       </a>

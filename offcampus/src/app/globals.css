@@ -66,7 +66,7 @@
     @apply mb-1 block text-sm font-semibold text-stone-800;
   }
   .hint {
-    @apply mt-1 text-xs text-stone-500;
+    @apply mt-1 text-sm text-stone-600;
   }
   .input {
     @apply block w-full rounded-xl border-2 border-stone-900 bg-white px-3 py-2.5 text-base text-stone-900 placeholder:text-stone-500 focus:border-brand-500 focus:ring-2 focus:ring-brand-200 focus:outline-none;
@@ -80,5 +80,14 @@
   /* Small uppercase label above a heading ("STANFORD · RIDE BOARD"). */
   .eyebrow {
     @apply text-xs font-semibold tracking-[0.14em] text-brand-600 uppercase;
+  }
+  /* A section heading on a page ("Coming up", "Past rides"): calm and clear. */
+  .section-title {
+    @apply text-base font-semibold text-stone-800;
+  }
+  /* A small quiet tag on a card ("Women only", "UberXL"). Calm grey on
+     purpose: only status labels (StatusChip) use color. */
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full bg-stone-100 px-2.5 py-0.5 text-sm font-medium text-stone-700;
   }
 }

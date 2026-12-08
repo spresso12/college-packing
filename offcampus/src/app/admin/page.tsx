@@ -24,7 +24,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           </p>
         </div>
         <form action={setBreakMode} className="flex items-center justify-between">
-          <span className={`text-sm font-semibold ${school.breakModeOn ? "text-emerald-700" : "text-stone-500"}`}>
+          <span className={`text-sm font-semibold ${school.breakModeOn ? "text-emerald-700" : "text-stone-600"}`}>
             {school.breakModeOn ? "● On" : "○ Off"}
           </span>
           <input type="hidden" name="on" value={school.breakModeOn ? "false" : "true"} />
@@ -43,7 +43,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <Link href="/admin/reports" className={`card flex items-center justify-between ${openReports > 0 ? "border-red-300" : ""}`}>
         <div>
-          <h2 className="font-semibold">Reports {openReports > 0 && <span className="ml-1 rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">{openReports}</span>}</h2>
+          <h2 className="font-semibold">Reports {openReports > 0 && <span className="ml-1 rounded-full bg-red-600 px-2 py-0.5 text-sm text-white">{openReports}</span>}</h2>
           <p className="text-sm text-stone-600">Moderation queue and flagged accounts</p>
         </div>
         <span aria-hidden>→</span>
