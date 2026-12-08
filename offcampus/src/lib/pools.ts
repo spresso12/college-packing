@@ -1,0 +1,150 @@
+// Pools: groups of compatible trips riding in one car.
+//
+// How a pool forms:
+//   1. Jordan sees Maya's trip to SFO and taps "Request to join" with his own trip.
+//   2. If Maya's trip isn't in a pool yet, we create one with Maya as the organizer.
+//   3. Maya approves Jordan. Both trips are now "POOLED".
+//   4. More students can request to join until the car is full.
+//
+// `syncPool` is the one place that recalculates a pool after anything changes
+// (approve, leave, cancel), so the rules live in one spot.
+import type { Prisma, PrismaClient, Trip } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { checkGroup, intersectWindows, windowOf, type MatchableTrip } from "@/lib/matching";
+import { seatsLeft } from "@/lib/vehicle";
+import { estimateFare, perPersonRange } from "@/lib/cost";
+import { haversineKm } from "@/lib/geo";
+import { pickupOutsideWindow } from "@/lib/pickup";
+
+type Db = PrismaClient | Prisma.TransactionClient;
+
+/** Pools that are still "live" (not completed or cancelled). */
+export const ACTIVE_POOL_STATUSES = ["OPEN", "FULL", "BOOKED"] as const;
+
+/** Public profile fields that other pool members may see. */
+export const publicUserSelect = {
+  id: true,
+  firstName: true,
+  image: true,
+  classYear: true,
+  reliabilityScore: true,
+} satisfies Prisma.UserSelect;
+
+/** Everything needed to show a pool. */
+export const poolInclude = {
+  members: {
+    // campusSpot is private: only show it to members of this pool.
+    include: { user: { select: publicUserSelect }, trip: { include: { campusSpot: { select: { id: true, name: true } } } } },
+    orderBy: { joinedAt: "asc" },
+  },
+  hotspot: { select: { category: true, slug: true, terminals: true } },
+} satisfies Prisma.PoolInclude;
+
+export type PoolWithMembers = Prisma.PoolGetPayload<{ include: typeof poolInclude }>;
+
+export function approvedMembers(pool: PoolWithMembers) {
+  return pool.members.filter((m) => m.status === "APPROVED" && m.trip);
+}
+
+export function approvedTrips(pool: PoolWithMembers): Trip[] {
+  return approvedMembers(pool).map((m) => m.trip!);
+}
+
+export function ridersIn(trips: { partySize: number }[]): number {
+  return trips.reduce((sum, t) => sum + t.partySize, 0);
+}
+
+/** Fare estimate for a set of trips going to the same place. */
+export function fareFor(
+  trips: { costEstimateCents: number | null; placeLat: number; placeLng: number }[],
+  campus: { lat: number; lng: number },
+) {
+  const first = trips[0];
+  const km = first ? haversineKm(campus, { lat: first.placeLat, lng: first.placeLng }) : 0;
+  return estimateFare(trips.map((t) => t.costEstimateCents ?? 0), km);
+}
+
+/** Per-person range for these trips riding together. */
+export function shareFor(
+  trips: { costEstimateCents: number | null; placeLat: number; placeLng: number; partySize: number }[],
+  campus: { lat: number; lng: number },
+) {
+  const fare = fareFor(trips, campus);
+  return { fare, perPerson: perPersonRange(fare, ridersIn(trips)) };
+}
+
+/** The live pool where this trip is an approved member, if any. */
+export async function findPoolForTrip(tripId: string, db: Db = prisma) {
+  return db.pool.findFirst({
+    where: { status: { in: [...ACTIVE_POOL_STATUSES] }, members: { some: { tripId, status: "APPROVED" } } },
+    include: poolInclude,
+  });
+}
+
+/**
+ * Recalculates a pool after members change:
+ *   - shared window = overlap of approved members' windows
+ *   - status FULL when no seats are left, otherwise OPEN
+ *   - trips are POOLED while 2+ people are approved, otherwise back to OPEN
+ *   - the organizer moves to the next member if they left
+ *   - a pool with nobody left is cancelled (pending requests declined)
+ */
+export async function syncPool(db: Db, poolId: string) {
+  const pool = await db.pool.findUniqueOrThrow({ where: { id: poolId }, include: { ...poolInclude, school: true } });
+  const approved = approvedMembers(pool);
+
+  if (approved.length === 0) {
+    await db.poolMember.updateMany({ where: { poolId, status: "REQUESTED" }, data: { status: "DECLINED" } });
+    await db.pool.update({ where: { id: poolId }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    return;
+  }
+
+  const trips = approved.map((m) => m.trip!);
+  const window = intersectWindows(trips.map(windowOf)) ?? windowOf(trips[0]);
+  const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng });
+  const organizerStillIn = approved.some((m) => m.userId === pool.creatorId);
+
+  await db.pool.update({
+    where: { id: poolId },
+    data: {
+      windowStart: window.start,
+      windowEnd: window.end,
+      creatorId: organizerStillIn ? pool.creatorId : approved[0].userId,
+      estFareLowCents: fare.lowCents,
+      estFareHighCents: fare.highCents,
+      // If the shared window moved, a pickup time outside it no longer works.
+      ...(pickupOutsideWindow(pool.pickupTime, window) ? { pickupTime: null } : {}),
+      // Once booked (Milestone 4), the status stays BOOKED.
+      status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips) === 0 ? "FULL" : "OPEN",
+    },
+  });
+
+  await db.trip.updateMany({
+    where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },
+    data: { status: approved.length >= 2 ? "POOLED" : "OPEN" },
+  });
+}
+
+/**
+ * Takes a trip out of every pool it's part of (approved -> LEFT,
+ * requested -> WITHDRAWN), except `keepPoolId`. Used when a trip joins a
+ * different pool or is cancelled.
+ */
+export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: string) {
+  const memberships = await db.poolMember.findMany({
+    where: { tripId, status: { in: ["APPROVED", "REQUESTED"] }, ...(keepPoolId ? { poolId: { not: keepPoolId } } : {}) },
+  });
+  for (const m of memberships) {
+    await db.poolMember.update({
+      where: { id: m.id },
+      data: m.status === "APPROVED" ? { status: "LEFT", leftAt: new Date() } : { status: "WITHDRAWN" },
+    });
+    if (m.status === "APPROVED") await syncPool(db, m.poolId);
+  }
+}
+
+/** Can `trip` join this pool right now? */
+export function canJoin(pool: PoolWithMembers, trip: MatchableTrip) {
+  if (pool.status !== "OPEN") return { ok: false as const, reason: "pool_closed" as const };
+  return checkGroup([...approvedTrips(pool), trip]);
+}

@@ -7,6 +7,9 @@
 import { PrismaClient, type TripDirection } from "@prisma/client";
 import { SCHOOLS } from "./schools";
 import { addDays, localDateString, zonedToUtc } from "../src/lib/time";
+import { intersectWindows, windowOf } from "../src/lib/matching";
+import { estimateFare } from "../src/lib/cost";
+import { haversineKm } from "../src/lib/geo";
 
 const prisma = new PrismaClient();
 
@@ -33,7 +36,7 @@ function avatarDataUrl(letter: string, color: string): string {
 
 async function seedSchools() {
   for (const cfg of SCHOOLS) {
-    const { hotspots, ...schoolFields } = cfg;
+    const { hotspots, campusSpots, ...schoolFields } = cfg;
 
     const school = await prisma.school.upsert({
       where: { slug: cfg.slug },
@@ -50,15 +53,28 @@ async function seedSchools() {
         servedByShuttle: h.servedByShuttle ?? false,
         sortOrder: h.sortOrder ?? 100,
       };
-      await prisma.hotspot.upsert({
+      const hotspot = await prisma.hotspot.upsert({
         where: { schoolId_slug: { schoolId: school.id, slug: h.slug } },
         // Don't overwrite edits an admin made in the app; only fill in new hotspots.
         update: {},
-        create: { ...data, slug: h.slug, schoolId: school.id, source: "SEEDED" },
+        create: { ...data, terminals: h.terminals ?? [], slug: h.slug, schoolId: school.id, source: "SEEDED" },
+      });
+      // Older databases: add terminals to airports that don't have any yet.
+      if (h.terminals?.length && hotspot.terminals.length === 0) {
+        await prisma.hotspot.update({ where: { id: hotspot.id }, data: { terminals: h.terminals } });
+      }
+    }
+
+    for (const spot of campusSpots) {
+      const { slug, ...fields } = spot;
+      await prisma.campusSpot.upsert({
+        where: { schoolId_slug: { schoolId: school.id, slug } },
+        update: {},
+        create: { ...fields, sortOrder: spot.sortOrder ?? 100, slug, schoolId: school.id },
       });
     }
 
-    console.log(`✓ ${school.name}: ${hotspots.length} hotspots`);
+    console.log(`✓ ${school.name}: ${hotspots.length} hotspots, ${campusSpots.length} campus spots`);
   }
 }
 
@@ -102,15 +118,17 @@ type SampleTrip = {
   smallBags?: number;
   flight?: { number: string; time: string };
   notes?: string;
+  terminal?: string; // airports only
+  campusSpot?: string; // campus spot slug (private: pool only)
 };
 
 const SAMPLE_TRIPS: SampleTrip[] = [
-  { who: "Maya", direction: "FROM_CAMPUS", hotspot: "sfo", inDays: 1, earliest: "06:00", latest: "07:30", largeBags: 1, smallBags: 1, flight: { number: "UA 1520", time: "10:05" } },
-  { who: "Jordan", direction: "FROM_CAMPUS", hotspot: "sfo", inDays: 1, earliest: "06:30", latest: "08:00", largeBags: 1, flight: { number: "AS 331", time: "10:40" }, notes: "Flexible by 30 min" },
+  { who: "Maya", direction: "FROM_CAMPUS", hotspot: "sfo", inDays: 1, earliest: "06:00", latest: "07:30", largeBags: 1, smallBags: 1, flight: { number: "UA 1520", time: "10:05" }, terminal: "Terminal 3", campusSpot: "tresidder" },
+  { who: "Jordan", direction: "FROM_CAMPUS", hotspot: "sfo", inDays: 1, earliest: "06:30", latest: "08:00", largeBags: 1, flight: { number: "AS 331", time: "10:40" }, notes: "Flexible by 30 min", terminal: "Terminal 2", campusSpot: "stern" },
   { who: "Jordan", direction: "FROM_CAMPUS", hotspot: "san-francisco", inDays: 2, earliest: "18:00", latest: "19:00", partySize: 2, notes: "Concert at Chase Center" },
   { who: "Diego", direction: "FROM_CAMPUS", hotspot: "sjc", inDays: 3, earliest: "13:00", latest: "15:00", largeBags: 2 },
   { who: "Priya", direction: "FROM_CAMPUS", hotspot: "santa-cruz", inDays: 4, earliest: "09:00", latest: "11:00", partySize: 2, smallBags: 2, notes: "Beach day, back around 6pm" },
-  { who: "Sam", direction: "TO_CAMPUS", hotspot: "sfo", inDays: 5, earliest: "22:30", latest: "23:59", largeBags: 1, flight: { number: "DL 2218", time: "22:05" } },
+  { who: "Sam", direction: "TO_CAMPUS", hotspot: "sfo", inDays: 5, earliest: "22:30", latest: "23:59", largeBags: 1, flight: { number: "DL 2218", time: "22:05" }, terminal: "International", campusSpot: "escondido-village" },
 ];
 
 async function seedSampleTrips() {
@@ -119,12 +137,25 @@ async function seedSampleTrips() {
   const today = localDateString(new Date(), tz);
 
   // Start fresh each time so dates stay relative to today.
+  // First remove pools that sample students are in. Real students' trips in
+  // those pools go back to OPEN so they show up on the board again.
+  const sampleWhere = { email: { endsWith: `@${SAMPLE_EMAIL_DOMAIN}` } };
+  const samplePools = await prisma.pool.findMany({ where: { members: { some: { user: sampleWhere } } }, select: { id: true } });
+  const poolIds = samplePools.map((p) => p.id);
+  await prisma.trip.updateMany({
+    where: { status: "POOLED", memberships: { some: { poolId: { in: poolIds } } }, user: { NOT: sampleWhere } },
+    data: { status: "OPEN" },
+  });
+  await prisma.pool.deleteMany({ where: { id: { in: poolIds } } });
   await prisma.trip.deleteMany({ where: { user: { email: { endsWith: `@${SAMPLE_EMAIL_DOMAIN}` } } } });
 
   for (const t of SAMPLE_TRIPS) {
     const user = await prisma.user.findUniqueOrThrow({ where: { email: `${t.who.toLowerCase()}.sample@${SAMPLE_EMAIL_DOMAIN}` } });
     const hotspot = await prisma.hotspot.findUniqueOrThrow({ where: { schoolId_slug: { schoolId: stanford.id, slug: t.hotspot } } });
     const date = addDays(today, t.inDays);
+    const spot = t.campusSpot
+      ? await prisma.campusSpot.findUniqueOrThrow({ where: { schoolId_slug: { schoolId: stanford.id, slug: t.campusSpot } } })
+      : null;
     await prisma.trip.create({
       data: {
         userId: user.id,
@@ -142,10 +173,61 @@ async function seedSampleTrips() {
         notes: t.notes,
         flightNumber: t.flight?.number,
         flightTime: t.flight ? zonedToUtc(date, t.flight.time, tz) : undefined,
+        airportTerminal: t.terminal,
+        campusSpotId: spot?.id,
       },
     });
   }
   console.log(`✓ ${SAMPLE_TRIPS.length} sample trips`);
+
+  await seedSamplePool(stanford);
+}
+
+// A ready-made pool: Maya (organizer) and Jordan, both to SFO tomorrow morning.
+// It shows up under "Open pools" on the board, with seats left for you to join.
+async function seedSamplePool(school: { id: string; campusLat: number; campusLng: number }) {
+  const trips = await prisma.trip.findMany({
+    where: {
+      schoolId: school.id,
+      hotspot: { slug: "sfo" },
+      direction: "FROM_CAMPUS",
+      user: { email: { in: [`maya.sample@${SAMPLE_EMAIL_DOMAIN}`, `jordan.sample@${SAMPLE_EMAIL_DOMAIN}`] } },
+    },
+    include: { user: { select: { firstName: true } } },
+  });
+  const maya = trips.find((t) => t.user.firstName === "Maya");
+  const jordan = trips.find((t) => t.user.firstName === "Jordan");
+  if (!maya || !jordan) return;
+
+  const window = intersectWindows([windowOf(maya), windowOf(jordan)]);
+  if (!window) return;
+  const km = haversineKm({ lat: school.campusLat, lng: school.campusLng }, { lat: maya.placeLat, lng: maya.placeLng });
+  const fare = estimateFare([], km);
+
+  await prisma.pool.create({
+    data: {
+      schoolId: school.id,
+      creatorId: maya.userId,
+      bookerId: maya.userId,
+      direction: maya.direction,
+      hotspotId: maya.hotspotId,
+      placeName: maya.placeName,
+      placeLat: maya.placeLat,
+      placeLng: maya.placeLng,
+      windowStart: window.start,
+      windowEnd: window.end,
+      estFareLowCents: fare.lowCents,
+      estFareHighCents: fare.highCents,
+      members: {
+        create: [
+          { userId: maya.userId, tripId: maya.id, status: "APPROVED" },
+          { userId: jordan.userId, tripId: jordan.id, status: "APPROVED" },
+        ],
+      },
+    },
+  });
+  await prisma.trip.updateMany({ where: { id: { in: [maya.id, jordan.id] } }, data: { status: "POOLED" } });
+  console.log("✓ 1 sample pool (Maya + Jordan → SFO tomorrow)");
 }
 
 async function main() {

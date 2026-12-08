@@ -41,8 +41,9 @@ model School {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  hotspots Hotspot[]
-  users    User[]
+  hotspots    Hotspot[]
+  campusSpots CampusSpot[]
+  users       User[]
   trips    Trip[]
   pools    Pool[]
   reports  Report[]
@@ -66,6 +67,8 @@ model Hotspot {
   // True if a free campus shuttle (e.g. Stanford's Marguerite) already goes there.
   // The UI uses this to gently point students to the free shuttle.
   servedByShuttle Boolean         @default(false)
+  // Airports only: terminal names students can choose, e.g. ["Terminal 1", "International"].
+  terminals       String[]        @default([])
   sortOrder       Int             @default(100) // lower = shown first
   isActive        Boolean         @default(true)
   source          HotspotSource   @default(SEEDED)
@@ -87,6 +90,24 @@ enum HotspotCategory {
   CITY
   BEACH
   OTHER
+}
+
+// Named pickup / drop-off spots on campus (e.g. "Tresidder Union").
+// Configured per school in prisma/schools.ts, like hotspots.
+model CampusSpot {
+  id        String  @id @default(cuid())
+  schoolId  String
+  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  slug      String
+  name      String
+  lat       Float
+  lng       Float
+  sortOrder Int     @default(100)
+  isActive  Boolean @default(true)
+
+  trips Trip[]
+
+  @@unique([schoolId, slug])
 }
 
 enum HotspotSource {
@@ -243,6 +264,16 @@ model Trip {
   clusterId    String?
   cluster      DestinationCluster? @relation(fields: [clusterId], references: [id])
 
+  // Airports only (optional). Drop-off terminal when leaving campus, pickup
+  // (arrivals) terminal when coming back. Shown publicly: it helps riders plan.
+  airportTerminal String?
+
+  // Where on campus they'd like to be picked up (leaving) or dropped off (coming
+  // back). PRIVATE: only the trip owner and their pool members can see these.
+  campusSpotId   String?
+  campusSpot     CampusSpot? @relation(fields: [campusSpotId], references: [id])
+  campusSpotNote String? // free text, e.g. "outside Lantana Hall"
+
   // The departure window, stored in UTC.
   earliestDeparture DateTime
   latestDeparture   DateTime
@@ -325,9 +356,12 @@ model Pool {
   windowStart DateTime
   windowEnd   DateTime
 
-  // Agreed details. Only pool members can see these.
+  // Agreed pickup, set by the organizer. Only approved members can see these.
   pickupTime DateTime?
-  pickupSpot String?
+  pickupSpot String? // e.g. "Tresidder Union" or "SFO Terminal 2 (arrivals)"
+  pickupNote String? // e.g. "by the bike racks"
+  pickupLat  Float? // used for the Uber/Lyft "Book it" links (Milestone 4)
+  pickupLng  Float?
 
   estFareLowCents  Int?
   estFareHighCents Int?
@@ -397,8 +431,9 @@ enum PoolMemberStatus {
   REQUESTED // asked to join, waiting for the creator
   APPROVED
   DECLINED
-  LEFT
+  LEFT // was approved, then left
   REMOVED
+  WITHDRAWN // request pulled back (by the student, or because they joined another pool)
 }
 
 model Message {

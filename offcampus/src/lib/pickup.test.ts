@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { pickupChoices, pickupOutsideWindow, pickupTimeInWindow } from "./pickup";
+import { zonedToUtc } from "./time";
+
+const TZ = "America/Los_Angeles";
+const spots = [
+  { id: "a", name: "Tresidder" },
+  { id: "b", name: "The Oval" },
+];
+
+describe("pickupChoices", () => {
+  it("offers campus spots when leaving campus, riders' picks first", () => {
+    const choices = pickupChoices({ direction: "FROM_CAMPUS", placeName: "SFO", terminals: ["T1"], campusSpots: spots, suggestedSpotIds: ["b"] });
+    expect(choices.map((c) => c.value)).toEqual(["campus:b", "campus:a", "other"]);
+    expect(choices[0].label).toContain("rider's pick");
+  });
+
+  it("offers terminals when coming back from an airport", () => {
+    const choices = pickupChoices({ direction: "TO_CAMPUS", placeName: "SFO", terminals: ["Terminal 1", "Terminal 2"], campusSpots: spots });
+    expect(choices.map((c) => c.value)).toEqual(["terminal:Terminal 1", "terminal:Terminal 2", "other"]);
+  });
+
+  it("offers the place itself when coming back from a non-airport", () => {
+    const choices = pickupChoices({ direction: "TO_CAMPUS", placeName: "Santa Cruz", terminals: [], campusSpots: spots });
+    expect(choices.map((c) => c.value)).toEqual(["place", "other"]);
+  });
+});
+
+describe("pickupTimeInWindow", () => {
+  const window = { start: zonedToUtc("2026-12-12", "09:00", TZ), end: zonedToUtc("2026-12-12", "11:00", TZ) };
+
+  it("accepts a time inside the window", () => {
+    expect(pickupTimeInWindow("10:15", window, TZ)).toEqual(zonedToUtc("2026-12-12", "10:15", TZ));
+  });
+
+  it("accepts the window edges", () => {
+    expect(pickupTimeInWindow("09:00", window, TZ)).toEqual(window.start);
+    expect(pickupTimeInWindow("11:00", window, TZ)).toEqual(window.end);
+  });
+
+  it("rejects times outside the window or badly formatted", () => {
+    expect(pickupTimeInWindow("08:59", window, TZ)).toBeNull();
+    expect(pickupTimeInWindow("12:00", window, TZ)).toBeNull();
+    expect(pickupTimeInWindow("9am", window, TZ)).toBeNull();
+  });
+
+  it("handles windows that cross midnight", () => {
+    const late = { start: zonedToUtc("2026-12-12", "22:00", TZ), end: zonedToUtc("2026-12-13", "01:00", TZ) };
+    expect(pickupTimeInWindow("00:30", late, TZ)).toEqual(zonedToUtc("2026-12-13", "00:30", TZ));
+    expect(pickupTimeInWindow("23:00", late, TZ)).toEqual(zonedToUtc("2026-12-12", "23:00", TZ));
+  });
+});
+
+describe("pickupOutsideWindow", () => {
+  const window = { start: new Date("2026-12-12T17:00:00Z"), end: new Date("2026-12-12T19:00:00Z") };
+  it("is false when no time is set or it fits", () => {
+    expect(pickupOutsideWindow(null, window)).toBe(false);
+    expect(pickupOutsideWindow(new Date("2026-12-12T18:00:00Z"), window)).toBe(false);
+  });
+  it("is true when the window moved away from it", () => {
+    expect(pickupOutsideWindow(new Date("2026-12-12T16:00:00Z"), window)).toBe(true);
+  });
+});

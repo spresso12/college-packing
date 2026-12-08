@@ -3,6 +3,9 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
+import { PoolCard } from "@/components/PoolCard";
+import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
+import { formatDayLabel } from "@/lib/time";
 
 export default async function MyTripsPage({ searchParams }: { searchParams: Promise<{ cancelled?: string }> }) {
   const user = await requireProfile();
@@ -10,7 +13,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   const now = new Date();
   const tz = user.school.timezone;
 
-  const [upcoming, past] = await Promise.all([
+  const [upcoming, past, myPools, sentRequests] = await Promise.all([
     prisma.trip.findMany({
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: now } },
       include: tripCardInclude,
@@ -22,7 +25,27 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
       orderBy: { earliestDeparture: "desc" },
       take: 20,
     }),
+    // Live pools I'm an approved member of.
+    prisma.pool.findMany({
+      where: {
+        status: { in: [...ACTIVE_POOL_STATUSES] },
+        windowEnd: { gte: now },
+        members: { some: { userId: user.id, status: "APPROVED" } },
+      },
+      include: poolInclude,
+      orderBy: { windowStart: "asc" },
+    }),
+    // Requests I've sent that are still waiting.
+    prisma.poolMember.findMany({
+      where: { userId: user.id, status: "REQUESTED", pool: { status: { in: [...ACTIVE_POOL_STATUSES] }, windowEnd: { gte: now } } },
+      include: { pool: { select: { id: true, placeName: true, windowStart: true } } },
+    }),
   ]);
+
+  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
+  // Requests waiting for MY answer (I'm the organizer).
+  const needsAnswer = myPools.filter((p) => p.creatorId === user.id && p.members.some((m) => m.status === "REQUESTED"));
+  const realPools = myPools.filter((p) => approvedMembers(p).length >= 2);
 
   return (
     <div className="space-y-5 pt-4">
@@ -33,8 +56,38 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
 
       {cancelled && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Trip cancelled.</div>}
 
+      {needsAnswer.map((p) => {
+        const n = p.members.filter((m) => m.status === "REQUESTED").length;
+        return (
+          <Link key={p.id} href={`/pools/${p.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
+            🙋 {n} student{n === 1 ? " wants" : "s want"} to join your ride to {p.placeName} ({formatDayLabel(p.windowStart, tz)}).{" "}
+            <span className="font-semibold text-amber-800">Review →</span>
+          </Link>
+        );
+      })}
+
+      {realPools.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-500">My pools</h2>
+          {realPools.map((p) => (
+            <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} showDay isMember />
+          ))}
+        </section>
+      )}
+
+      {sentRequests.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-500">Waiting for approval</h2>
+          {sentRequests.map((r) => (
+            <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
+              ⏳ Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-indigo-600">View →</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-500">Upcoming</h2>
+        <h2 className="text-sm font-semibold text-slate-500">Upcoming trips</h2>
         {upcoming.length === 0 ? (
           <div className="card text-sm text-slate-600">
             No upcoming trips. <Link href="/trips/new" className="font-semibold text-indigo-600">Post one</Link>

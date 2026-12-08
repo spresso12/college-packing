@@ -8,10 +8,11 @@ type Props = {
   timeZone: string;
   isMine: boolean;
   showDay?: boolean; // the board shows the day in a heading instead
+  note?: string; // green badge, e.g. "Fits your trip"
 };
 
 /** One trip on the ride board or in "My trips". */
-export function TripCard({ trip, timeZone, isMine, showDay = false }: Props) {
+export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Props) {
   const { from, to } = routeLabel(trip.direction, trip.placeName);
   const icon = trip.hotspot ? CATEGORY_LABELS[trip.hotspot.category].icon : "📍";
   const bags = [
@@ -39,6 +40,7 @@ export function TripCard({ trip, timeZone, isMine, showDay = false }: Props) {
             {bags.length > 0 && ` · ${bags.join(", ")}`}
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+            {note && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
             {isMine && <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-medium text-indigo-700">Your trip</span>}
             {trip.status !== "OPEN" && (
               <span className="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-700">{trip.status.toLowerCase()}</span>
@@ -47,6 +49,9 @@ export function TripCard({ trip, timeZone, isMine, showDay = false }: Props) {
               <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
                 ✈️ Flight {formatTime(trip.flightTime, timeZone)}
               </span>
+            )}
+            {trip.airportTerminal && (
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">🛄 {trip.airportTerminal}</span>
             )}
             {isLateNight(trip, timeZone) && (
               <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">🌙 Late night</span>

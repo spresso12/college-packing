@@ -32,6 +32,9 @@ const TripSchema = z.object({
   flightNumber: z.string().trim().max(10),
   flightTime: z.string(),
   fareEstimate: z.string().trim(),
+  airportTerminal: z.string().trim().max(40),
+  campusSpotId: z.string(),
+  campusSpotNote: z.string().trim().max(80, "Keep the campus spot short (80 characters)."),
 });
 
 export async function createTrip(_prev: TripFormState, formData: FormData): Promise<TripFormState> {
@@ -48,12 +51,18 @@ export async function createTrip(_prev: TripFormState, formData: FormData): Prom
   // If a hotspot was picked, read it from the database: never trust
   // coordinates sent by the browser for a hotspot.
   let destination: { hotspotId: string | null; placeName: string; placeAddress: string | null; placeLat: number; placeLng: number };
+  let airportTerminal: string | null = null;
   if (input.hotspotId) {
     const hotspot = await prisma.hotspot.findFirst({
       where: { id: input.hotspotId, schoolId: user.schoolId, isActive: true },
     });
     if (!hotspot) return { error: "That destination isn't available. Pick another." };
     destination = { hotspotId: hotspot.id, placeName: hotspot.name, placeAddress: null, placeLat: hotspot.lat, placeLng: hotspot.lng };
+    // The terminal must be one of this airport's terminals.
+    if (input.airportTerminal) {
+      if (!hotspot.terminals.includes(input.airportTerminal)) return { error: "Pick a terminal from the list." };
+      airportTerminal = input.airportTerminal;
+    }
   } else {
     const lat = Number(input.placeLat);
     const lng = Number(input.placeLng);
@@ -92,6 +101,21 @@ export async function createTrip(_prev: TripFormState, formData: FormData): Prom
     costEstimateCents = Math.round(dollars * 100);
   }
 
+  // ── Pickup / drop-off spot on campus (private: only the pool sees it) ──
+  let campusSpotId: string | null = null;
+  if (input.campusSpotId && input.campusSpotId !== "other") {
+    const spot = await prisma.campusSpot.findFirst({
+      where: { id: input.campusSpotId, schoolId: user.schoolId, isActive: true },
+      select: { id: true },
+    });
+    if (!spot) return { error: "That campus spot isn't available. Pick another." };
+    campusSpotId = spot.id;
+  }
+  if (input.campusSpotId === "other" && !input.campusSpotNote) {
+    return { error: "Say where on campus, or choose \"Decide later\"." };
+  }
+  const campusSpotNote = input.campusSpotId ? input.campusSpotNote || null : null;
+
   // ── Anti-spam ──
   const activeTrips = await prisma.trip.count({
     where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: new Date() } },
@@ -115,6 +139,9 @@ export async function createTrip(_prev: TripFormState, formData: FormData): Prom
       flightNumber: input.flightNumber.toUpperCase() || null,
       flightTime,
       costEstimateCents,
+      airportTerminal,
+      campusSpotId,
+      campusSpotNote,
     },
   });
 

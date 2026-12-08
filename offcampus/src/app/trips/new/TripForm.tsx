@@ -12,7 +12,10 @@ export type HotspotOption = {
   category: HotspotCategory;
   icon: string;
   servedByShuttle: boolean;
+  terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
 };
+
+export type CampusSpotOption = { id: string; name: string };
 
 type Destination =
   | { kind: "hotspot"; hotspot: HotspotOption }
@@ -21,22 +24,27 @@ type Destination =
 
 type Props = {
   hotspots: HotspotOption[];
+  campusSpots: CampusSpotOption[];
   campusLabel: string;
   today: string; // YYYY-MM-DD in the school's timezone
   maxDate: string;
   initialHotspotId?: string;
+  // Prefill from a "Post a matching trip" link
+  initial?: { direction?: "FROM_CAMPUS" | "TO_CAMPUS"; date?: string; earliest?: string; latest?: string };
 };
 
-export function TripForm({ hotspots, campusLabel, today, maxDate, initialHotspotId }: Props) {
+export function TripForm({ hotspots, campusSpots, campusLabel, today, maxDate, initialHotspotId, initial }: Props) {
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(createTrip, undefined);
-  const [direction, setDirection] = useState<"FROM_CAMPUS" | "TO_CAMPUS">("FROM_CAMPUS");
+  const [direction, setDirection] = useState<"FROM_CAMPUS" | "TO_CAMPUS">(initial?.direction ?? "FROM_CAMPUS");
   const [destination, setDestination] = useState<Destination>(() => {
     const h = hotspots.find((x) => x.id === initialHotspotId);
     return h ? { kind: "hotspot", hotspot: h } : null;
   });
   const [searching, setSearching] = useState(false);
+  const [campusSpotId, setCampusSpotId] = useState(""); // "" = decide later, "other" = type it
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
+  const terminals = destination?.kind === "hotspot" ? destination.hotspot.terminals : [];
   const placeLabel =
     destination?.kind === "hotspot" ? destination.hotspot.name : destination?.kind === "place" ? destination.place.publicName : "…";
 
@@ -143,15 +151,15 @@ export function TripForm({ hotspots, campusLabel, today, maxDate, initialHotspot
       {/* ── When ── */}
       <fieldset className="space-y-3">
         <legend className="label">When can you leave?</legend>
-        <input name="date" type="date" required min={today} max={maxDate} className="input" aria-label="Date" />
+        <input name="date" type="date" required min={today} max={maxDate} defaultValue={initial?.date} className="input" aria-label="Date" />
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="text-xs font-medium text-slate-600" htmlFor="earliest">Earliest</label>
-            <input id="earliest" name="earliest" type="time" step={900} required className="input" />
+            <input id="earliest" name="earliest" type="time" step={900} required defaultValue={initial?.earliest} className="input" />
           </div>
           <div>
             <label className="text-xs font-medium text-slate-600" htmlFor="latest">Latest</label>
-            <input id="latest" name="latest" type="time" step={900} required className="input" />
+            <input id="latest" name="latest" type="time" step={900} required defaultValue={initial?.latest} className="input" />
           </div>
         </div>
         <p className="hint">A wider window (up to 6 hours) means more matches.</p>
@@ -197,7 +205,53 @@ export function TripForm({ hotspots, campusLabel, today, maxDate, initialHotspot
             </label>
             <input id="flightTime" name="flightTime" type="datetime-local" className="input" />
           </div>
-          <p className="hint col-span-2">Only you see the flight number. Others see the time, which helps match you.</p>
+          {terminals.length > 0 && (
+            <div className="col-span-2">
+              <label className="text-xs font-medium text-slate-600" htmlFor="airportTerminal">
+                {direction === "FROM_CAMPUS" ? "Drop-off terminal" : "Arriving at terminal"}
+              </label>
+              {/* key: reset the choice if the airport changes */}
+              <select key={destination?.kind === "hotspot" ? destination.hotspot.id : ""} id="airportTerminal" name="airportTerminal" defaultValue="" className="input">
+                <option value="">Not sure yet</option>
+                {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+          )}
+          <p className="hint col-span-2">
+            Only you see the flight number. Others see the time and terminal, which helps match you.
+          </p>
+        </fieldset>
+      )}
+
+      {/* ── Where on campus (private) ── */}
+      {campusSpots.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="label">
+            {direction === "FROM_CAMPUS" ? "Pickup spot on campus" : "Drop-off spot on campus"}{" "}
+            <span className="font-normal text-slate-400">(optional)</span>
+          </legend>
+          <select
+            name="campusSpotId"
+            value={campusSpotId}
+            onChange={(e) => setCampusSpotId(e.target.value)}
+            className="input"
+            aria-label="Campus spot"
+          >
+            <option value="">Decide later with my pool</option>
+            {campusSpots.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <option value="other">Somewhere else on campus…</option>
+          </select>
+          {campusSpotId && (
+            <input
+              name="campusSpotNote"
+              maxLength={80}
+              required={campusSpotId === "other"}
+              placeholder={campusSpotId === "other" ? "e.g. outside Lantana Hall" : "Extra detail, e.g. by the bike racks (optional)"}
+              className="input"
+              aria-label="Campus spot details"
+            />
+          )}
+          <p className="hint">🔒 Only people in your pool will see your pickup spot. Use a public place, not your room.</p>
         </fieldset>
       )}
 

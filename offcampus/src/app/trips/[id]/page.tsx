@@ -5,6 +5,15 @@ import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { blockedUserIds, formatDollars, isLateNight, routeLabel } from "@/lib/trips";
 import { CATEGORY_LABELS } from "@/lib/hotspots";
+import { approvedMembers, approvedTrips, findPoolForTrip } from "@/lib/pools";
+import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
+import { formatRange } from "@/lib/cost";
+import { shareFor } from "@/lib/pools";
+import { PoolCard } from "@/components/PoolCard";
+import { TripCard } from "@/components/TripCard";
+import { JoinPanel } from "@/components/JoinPanel";
+import { requestToJoin } from "@/app/pools/actions";
+import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
 
 export default async function TripPage({
@@ -12,11 +21,12 @@ export default async function TripPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ posted?: string }>;
+  searchParams: Promise<{ posted?: string; left?: string; withdrawn?: string; error?: string }>;
 }) {
   const user = await requireProfile();
   const { id } = await params;
-  const { posted } = await searchParams;
+  const { posted, left, withdrawn, error } = await searchParams;
+  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   const tz = user.school.timezone;
 
   const trip = await prisma.trip.findFirst({
@@ -24,7 +34,8 @@ export default async function TripPage({
     where: { id, schoolId: user.schoolId },
     include: {
       user: { select: { id: true, firstName: true, image: true, classYear: true, bio: true, reliabilityScore: true } },
-      hotspot: { select: { category: true, servedByShuttle: true } },
+      hotspot: { select: { category: true, servedByShuttle: true, slug: true } },
+      campusSpot: { select: { name: true } },
     },
   });
   if (!trip) notFound();
@@ -35,9 +46,34 @@ export default async function TripPage({
   const { from, to } = routeLabel(trip.direction, trip.placeName);
   const icon = trip.hotspot ? CATEGORY_LABELS[trip.hotspot.category].icon : "📍";
   const isPast = trip.latestDeparture < new Date();
+  const isActive = (trip.status === "OPEN" || trip.status === "POOLED") && !isPast;
+
+  // Is this trip in a pool? (A "pool of one" just means someone asked to join.)
+  const pool = await findPoolForTrip(trip.id);
+  const poolHasOthers = pool ? approvedMembers(pool).length >= 2 : false;
+  // The campus spot is private: only the owner and riders in the same pool see it.
+  const canSeeSpot = isMine || Boolean(pool?.members.some((m) => m.userId === user.id && m.status === "APPROVED"));
+  const campusSpot = trip.campusSpot ? trip.campusSpot.name + (trip.campusSpotNote ? ` (${trip.campusSpotNote})` : "") : trip.campusSpotNote;
+  const pendingForMe = pool && isMine ? pool.members.filter((m) => m.status === "REQUESTED").length : 0;
+
+  // Owner of an open trip: suggested matches + requests I've sent.
+  const matches = isMine && trip.status === "OPEN" && !isPast ? await findMatchesForTrip(trip, user.id) : null;
+  const myRequests = isMine
+    ? await prisma.poolMember.findMany({
+        where: { tripId: trip.id, userId: user.id, status: "REQUESTED" },
+        include: { pool: { select: { id: true, placeName: true } } },
+      })
+    : [];
+
+  // Someone else's trip that isn't in a full pool: can one of my trips join it?
+  const joinTrips = pool ? approvedTrips(pool) : [trip];
+  const myFitting = !isMine && isActive && !poolHasOthers ? compatibleTrips(await myOpenTrips(user.id), joinTrips) : [];
 
   return (
     <div className="space-y-4 pt-4">
+      {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
+      {left && <div className="rounded-2xl bg-slate-100 p-3 text-sm">You left the pool. Your trip is back on the ride board.</div>}
+      {withdrawn && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Request withdrawn.</div>}
       {posted && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
           ✅ <strong>Trip posted!</strong> Students at your school can see it on the ride board.
@@ -71,6 +107,14 @@ export default async function TripPage({
             {trip.direction === "FROM_CAMPUS" ? "departs" : "lands"} {formatDayLabel(trip.flightTime, tz)} {formatTime(trip.flightTime, tz)}
           </Row>
         )}
+        {trip.airportTerminal && (
+          <Row label={trip.direction === "FROM_CAMPUS" ? "Drop-off" : "Arriving at"}>{trip.airportTerminal}</Row>
+        )}
+        {canSeeSpot && campusSpot && (
+          <Row label={trip.direction === "FROM_CAMPUS" ? "Campus pickup" : "Campus drop-off"}>
+            {campusSpot} <span className="text-xs text-slate-400">({isMine ? "only you and your pool" : "pool only"})</span>
+          </Row>
+        )}
         {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-xs text-slate-400">(only you)</span></Row>}
         {trip.costEstimateCents != null && <Row label="Fare estimate">{formatDollars(trip.costEstimateCents)} for the car</Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
@@ -94,18 +138,87 @@ export default async function TripPage({
         </div>
       </section>
 
-      {isMine && trip.status === "OPEN" && !isPast ? (
+      {/* ── Pool status ── */}
+      {pool && poolHasOthers && (
+        <Link href={`/pools/${pool.id}`} className="card block border-indigo-300 bg-indigo-50 text-sm">
+          🚗 {isMine ? "Your trip is" : "This trip is"} part of a pool with {approvedMembers(pool).length} riders.{" "}
+          <span className="font-semibold text-indigo-700">View pool →</span>
+        </Link>
+      )}
+      {pendingForMe > 0 && (
+        <Link href={`/pools/${pool!.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
+          🙋 {pendingForMe} student{pendingForMe === 1 ? " wants" : "s want"} to join your ride.{" "}
+          <span className="font-semibold text-amber-800">Review →</span>
+        </Link>
+      )}
+      {myRequests.map((r) => (
+        <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
+          ⏳ Waiting for approval to join a pool to {r.pool.placeName}. <span className="text-indigo-600">View →</span>
+        </Link>
+      ))}
+
+      {/* ── Owner: suggested matches ── */}
+      {matches && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Suggested matches</h2>
+          {matches.pools.length === 0 && matches.trips.length === 0 ? (
+            <div className="card text-sm text-slate-600">
+              No matches yet. We&apos;ll show students going the same way here as they post. Widening your time window helps.
+            </div>
+          ) : (
+            <>
+              {matches.pools.map(({ pool: p }) => (
+                <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} note="Fits your trip" />
+              ))}
+              {matches.trips.map((m) => {
+                const share = shareFor([trip, m.trip], campus).perPerson;
+                return (
+                  <div key={m.trip.id} className="space-y-2">
+                    <TripCard trip={m.trip} timeZone={tz} isMine={false} note={`Overlap ${formatWindow(m.window.start, m.window.end, tz)}`} />
+                    <form action={requestToJoin} className="flex items-center justify-between gap-2 px-1">
+                      <input type="hidden" name="myTripId" value={trip.id} />
+                      <input type="hidden" name="targetTripId" value={m.trip.id} />
+                      <span className="text-xs text-slate-600">
+                        ~{formatRange(share)} each together <span className="text-slate-400">(estimate)</span>
+                      </span>
+                      <button type="submit" className="btn-primary px-3 py-1.5 text-xs">Request to join</button>
+                    </form>
+                  </div>
+                );
+              })}
+            </>
+          )}
+        </section>
+      )}
+
+      {/* ── Visitor: join this trip ── */}
+      {!isMine && isActive && !poolHasOthers && (
+        <JoinPanel
+          groupTrips={joinTrips}
+          myTrips={myFitting}
+          target={{ targetTripId: trip.id }}
+          postMatchingHref={matchingTripLink(
+            { direction: trip.direction, earliest: trip.earliestDeparture, latest: trip.latestDeparture, hotspotSlug: trip.hotspot?.slug },
+            tz,
+          )}
+          timeZone={tz}
+          campus={campus}
+        />
+      )}
+
+      {/* ── Owner: cancel ── */}
+      {isMine && isActive && (
         <details className="card">
           <summary className="cursor-pointer text-sm font-semibold text-red-600">Cancel this trip</summary>
           <form action={cancelTrip} className="mt-3 space-y-2">
             <input type="hidden" name="tripId" value={trip.id} />
-            <p className="text-sm text-slate-600">It will be removed from the ride board. You can always post a new one.</p>
+            <p className="text-sm text-slate-600">
+              It will be removed from the ride board{poolHasOthers ? " and you'll leave your pool" : ""}. You can always post a new one.
+            </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>
           </form>
         </details>
-      ) : !isMine ? (
-        <button type="button" disabled className="btn-primary w-full">Request to join (coming in Milestone 3)</button>
-      ) : null}
+      )}
     </div>
   );
 }

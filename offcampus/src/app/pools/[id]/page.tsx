@@ -1,0 +1,345 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/db";
+import { requireProfile } from "@/lib/session";
+import { formatDayLabel, formatTime, formatWindow, localTimeString } from "@/lib/time";
+import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
+import { CATEGORY_LABELS } from "@/lib/hotspots";
+import { approvedMembers, approvedTrips, poolInclude, ridersIn, shareFor } from "@/lib/pools";
+import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
+import { checkGroup } from "@/lib/matching";
+import { seatsLeft } from "@/lib/vehicle";
+import { formatRange } from "@/lib/cost";
+import { Avatar } from "@/components/Avatar";
+import { JoinPanel } from "@/components/JoinPanel";
+import { pickupChoices } from "@/lib/pickup";
+import { leavePool, respondToRequest, setPickup } from "../actions";
+import { POOL_ERRORS } from "../errors";
+
+type Search = { error?: string; requested?: string; approved?: string; pickup?: string };
+
+export default async function PoolPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
+  const user = await requireProfile();
+  const { id } = await params;
+  const search = await searchParams;
+  const tz = user.school.timezone;
+  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
+
+  const pool = await prisma.pool.findFirst({ where: { id, schoolId: user.schoolId }, include: poolInclude });
+  if (!pool) notFound();
+
+  const members = approvedMembers(pool);
+  const blocked = await blockedUserIds(user.id);
+  if (members.some((m) => blocked.includes(m.userId))) notFound();
+
+  const me = pool.members.find((m) => m.userId === user.id);
+  const isMember = me?.status === "APPROVED";
+  const isOrganizer = pool.creatorId === user.id && isMember;
+  const isRequested = me?.status === "REQUESTED";
+  const isLive = pool.status === "OPEN" || pool.status === "FULL" || pool.status === "BOOKED";
+  const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
+
+  const trips = approvedTrips(pool);
+  const seats = seatsLeft(trips);
+  const { perPerson, fare } = shareFor(trips, campus);
+  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const icon = pool.hotspot ? CATEGORY_LABELS[pool.hotspot.category].icon : "📍";
+
+  // Pickup spots the organizer can choose from (campus spots only matter when leaving campus).
+  const campusSpots =
+    isOrganizer && pool.direction === "FROM_CAMPUS"
+      ? await prisma.campusSpot.findMany({
+          where: { schoolId: user.schoolId, isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { id: true, name: true },
+        })
+      : [];
+  const choices = isOrganizer
+    ? pickupChoices({
+        direction: pool.direction,
+        placeName: pool.placeName,
+        terminals: pool.hotspot?.terminals ?? [],
+        campusSpots,
+        suggestedSpotIds: trips.flatMap((t) => (t.campusSpotId ? [t.campusSpotId] : [])),
+      })
+    : [];
+  // Which choice matches what's saved, so the form starts on it.
+  const savedChoice =
+    choices.find((c) => c.label.replace(" (a rider's pick)", "") === pool.pickupSpot)?.value ??
+    choices.find((c) => c.value.startsWith("terminal:") && pool.pickupSpot?.includes(c.value.slice(9)))?.value ??
+    (pool.pickupSpot === pool.placeName ? "place" : pool.pickupSpot ? "other" : "");
+  const organizerName = pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "The organizer";
+
+  // For visitors: which of my trips could join?
+  const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
+    ? compatibleTrips(await myOpenTrips(user.id), trips)
+    : [];
+
+  return (
+    <div className="space-y-4 pt-4">
+      {search.error && (
+        <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[search.error] ?? "Something went wrong."}</div>
+      )}
+      {search.requested && isRequested && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          ✅ Request sent! You&apos;ll be in the pool once the organizer approves.
+        </div>
+      )}
+      {search.pickup && isMember && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Pickup plan saved. Everyone in the pool can see it.</div>
+      )}
+      {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Approved and added to the pool.</div>}
+
+      <div>
+        <Link href="/board" className="text-sm text-indigo-600">← Ride board</Link>
+        <h1 className="mt-1 text-2xl font-bold">
+          {icon} {from} → {to}
+        </h1>
+        <p className="text-slate-700">
+          {formatDayLabel(pool.windowStart, tz)} · everyone can leave {formatWindow(pool.windowStart, pool.windowEnd, tz)}
+        </p>
+        <p className="mt-1 text-sm">
+          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isLive ? "bg-indigo-100 text-indigo-800" : "bg-slate-200 text-slate-700"}`}>
+            {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
+          </span>
+          {isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, tz) && (
+            <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800">🌙 Late night</span>
+          )}
+        </p>
+      </div>
+
+      {/* Cost */}
+      <section className="card text-sm">
+        <p>
+          Estimated <strong>{formatRange(perPerson)} per person</strong> for {ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}
+        </p>
+        <p className="hint">
+          {fare.source === "riders" ? "Based on fare quotes riders entered" : "Rough estimate based on distance"}. The real price
+          is whatever Uber/Lyft charges when you book. Split evenly per person.
+        </p>
+      </section>
+
+      {/* Members */}
+      <section className="card space-y-3">
+        <h2 className="font-semibold">Riders</h2>
+        {members.map((m) => (
+          <div key={m.id} className="flex items-center gap-3 text-sm">
+            <Avatar src={m.user.image} size={40} />
+            <div className="flex-1">
+              <p className="font-medium">
+                {m.userId === user.id ? "You" : m.user.firstName}
+                {m.user.classYear && <span className="font-normal text-slate-500"> · {m.user.classYear}</span>}
+                {m.userId === pool.creatorId && (
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">Organizer</span>
+                )}
+              </p>
+              <p className="text-xs text-slate-500">
+                {m.trip!.partySize} {m.trip!.partySize === 1 ? "person" : "people"} · {m.trip!.largeBags} suitcase
+                {m.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(m.trip!.earliestDeparture, m.trip!.latestDeparture, tz)} ·
+                reliability {m.user.reliabilityScore}
+                {m.trip!.airportTerminal && ` · 🛄 ${m.trip!.airportTerminal}`}
+              </p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Organizer: pending requests */}
+      {isOrganizer && requests.length > 0 && (
+        <section className="card space-y-3 border-amber-300">
+          <h2 className="font-semibold">Requests to join ({requests.length})</h2>
+          {requests.map((r) => {
+            const result = checkGroup([...trips, r.trip!]);
+            const after = shareFor([...trips, r.trip!], campus).perPerson;
+            return (
+              <div key={r.id} className="space-y-2 rounded-xl bg-slate-50 p-3 text-sm">
+                <div className="flex items-center gap-3">
+                  <Avatar src={r.user.image} size={36} />
+                  <div>
+                    <p className="font-medium">
+                      {r.user.firstName} <span className="font-normal text-slate-500">· {r.user.classYear} · reliability {r.user.reliabilityScore}</span>
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase
+                      {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
+                      {r.trip!.airportTerminal && ` · 🛄 ${r.trip!.airportTerminal}`}
+                    </p>
+                    {spotLabel(r.trip!) && (
+                      <p className="text-xs text-slate-500">
+                        {pool.direction === "FROM_CAMPUS" ? "Pickup" : "Drop-off"} preference: {spotLabel(r.trip!)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {result.ok ? (
+                  <p className="text-xs text-slate-600">
+                    Shared window would be {formatWindow(result.window.start, result.window.end, tz)}; cost about {formatRange(after)} each.
+                  </p>
+                ) : (
+                  <p className="text-xs text-red-600">No longer fits: {POOL_ERRORS[result.reason]}</p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <form action={respondToRequest}>
+                    <input type="hidden" name="memberId" value={r.id} />
+                    <input type="hidden" name="decision" value="decline" />
+                    <button type="submit" className="btn-secondary w-full py-2">Decline</button>
+                  </form>
+                  <form action={respondToRequest}>
+                    <input type="hidden" name="memberId" value={r.id} />
+                    <input type="hidden" name="decision" value="approve" />
+                    <button type="submit" disabled={!result.ok} className="btn-primary w-full py-2">Approve</button>
+                  </form>
+                </div>
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* What I can do here */}
+      {!isLive ? (
+        <div className="card text-sm text-slate-600">This pool is {pool.status.toLowerCase()}.</div>
+      ) : isMember ? (
+        <>
+          {/* ── Pickup plan: members only ── */}
+          <section className="card space-y-3 text-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold">Pickup plan</h2>
+              <span className="text-xs text-slate-400">🔒 Only riders in this pool see this</span>
+            </div>
+
+            {pool.pickupSpot ? (
+              <div className="space-y-1 rounded-xl bg-indigo-50 p-3">
+                <p className="font-medium">📍 {pool.pickupSpot}</p>
+                {pool.pickupNote && <p className="text-slate-700">{pool.pickupNote}</p>}
+                <p className="text-slate-700">
+                  🕒 {pool.pickupTime ? `${formatDayLabel(pool.pickupTime, tz)} at ${formatTime(pool.pickupTime, tz)}` : "Time not set yet"}
+                </p>
+                {pool.pickupLat != null && pool.pickupLng != null && (
+                  <a
+                    href={`https://www.openstreetmap.org/?mlat=${pool.pickupLat}&mlon=${pool.pickupLng}#map=18/${pool.pickupLat}/${pool.pickupLng}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs font-semibold text-indigo-600"
+                  >
+                    Open map ↗
+                  </a>
+                )}
+              </div>
+            ) : (
+              <p className="text-slate-600">
+                {isOrganizer ? "Choose where and when the car picks everyone up." : `${organizerName} will choose the pickup spot and time.`}
+              </p>
+            )}
+
+            {/* Everyone's stops: pickup preferences when leaving, drop-offs when coming back */}
+            <ul className="space-y-1 text-xs text-slate-600">
+              {members.map((m) => {
+                const campusSpot = spotLabel(m.trip!);
+                const who = m.userId === user.id ? "You" : m.user.firstName;
+                return pool.direction === "FROM_CAMPUS" ? (
+                  <li key={m.id}>
+                    <strong>{who}</strong>: pickup {campusSpot ?? "no preference"}
+                    {m.trip!.airportTerminal && ` → drop-off at ${m.trip!.airportTerminal}`}
+                  </li>
+                ) : (
+                  <li key={m.id}>
+                    <strong>{who}</strong>: {m.trip!.airportTerminal ? `arriving at ${m.trip!.airportTerminal}` : "arrival terminal not set"}
+                    {` → drop-off ${campusSpot ?? "anywhere on campus"}`}
+                  </li>
+                );
+              })}
+            </ul>
+
+            {isOrganizer && (
+              <details className="rounded-xl border border-slate-200 p-3" open={!pool.pickupSpot}>
+                <summary className="cursor-pointer font-semibold text-indigo-700">
+                  {pool.pickupSpot ? "Change pickup" : "Set pickup"}
+                </summary>
+                <form action={setPickup} className="mt-3 space-y-2">
+                  <input type="hidden" name="poolId" value={pool.id} />
+                  <label className="text-xs font-medium text-slate-600" htmlFor="spot">Where</label>
+                  <select id="spot" name="spot" required defaultValue={savedChoice} className="input">
+                    <option value="" disabled>Choose a spot…</option>
+                    {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                  </select>
+                  <input
+                    name="spotOther"
+                    maxLength={80}
+                    defaultValue={savedChoice === "other" ? pool.pickupSpot ?? "" : ""}
+                    placeholder="If “Somewhere else”: e.g. Lantana Hall, Campus Dr side"
+                    className="input"
+                    aria-label="Other pickup spot"
+                  />
+                  <label className="text-xs font-medium text-slate-600" htmlFor="time">
+                    When ({formatWindow(pool.windowStart, pool.windowEnd, tz)})
+                  </label>
+                  <input
+                    id="time"
+                    name="time"
+                    type="time"
+                    step={300}
+                    defaultValue={pool.pickupTime ? localTimeString(pool.pickupTime, tz) : ""}
+                    className="input"
+                  />
+                  <input
+                    name="note"
+                    maxLength={80}
+                    defaultValue={pool.pickupNote ?? ""}
+                    placeholder="Note (optional), e.g. by the bike racks"
+                    className="input"
+                    aria-label="Pickup note"
+                  />
+                  <p className="hint">Pick a public spot where a car can pull over. Don&apos;t share room numbers.</p>
+                  <button type="submit" className="btn-primary w-full py-2">Save pickup plan</button>
+                </form>
+              </details>
+            )}
+            <p className="text-xs text-slate-400">Group chat and &ldquo;Book it&rdquo; arrive in Milestone 4.</p>
+          </section>
+          <details className="card">
+            <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
+            <form action={leavePool} className="mt-3 space-y-2">
+              <input type="hidden" name="poolId" value={pool.id} />
+              <p className="text-sm text-slate-600">
+                Your trip goes back on the ride board.{" "}
+                {members.length > 1 ? "The others stay in the pool." : "The pool will close."}
+              </p>
+              <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>
+            </form>
+          </details>
+        </>
+      ) : isRequested ? (
+        <div className="card space-y-2 text-sm">
+          <p>⏳ Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to approve your request.</p>
+          <form action={leavePool}>
+            <input type="hidden" name="poolId" value={pool.id} />
+            <button type="submit" className="btn-secondary w-full py-2">Withdraw request</button>
+          </form>
+        </div>
+      ) : me?.status === "DECLINED" ? (
+        <div className="card text-sm text-slate-600">The organizer declined your request for this pool.</div>
+      ) : pool.status === "OPEN" ? (
+        <JoinPanel
+          groupTrips={trips}
+          myTrips={myFitting}
+          target={{ poolId: pool.id }}
+          postMatchingHref={matchingTripLink(
+            { direction: pool.direction, earliest: pool.windowStart, latest: pool.windowEnd, hotspotSlug: pool.hotspot?.slug },
+            tz,
+          )}
+          timeZone={tz}
+          campus={campus}
+        />
+      ) : (
+        <div className="card text-sm text-slate-600">This pool is full.</div>
+      )}
+    </div>
+  );
+}
+
+/** A member's private campus spot, e.g. "Tresidder Union (by the bike racks)". */
+function spotLabel(trip: { campusSpot: { name: string } | null; campusSpotNote: string | null }): string | null {
+  if (trip.campusSpot) return trip.campusSpotNote ? `${trip.campusSpot.name} (${trip.campusSpotNote})` : trip.campusSpot.name;
+  return trip.campusSpotNote;
+}

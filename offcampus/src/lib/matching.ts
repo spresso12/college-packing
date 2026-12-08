@@ -1,0 +1,124 @@
+// Matching: which trips can share one car?
+//
+// Trips are compatible when ALL of these are true:
+//   1. Different students, same school.
+//   2. Same direction (both leaving campus, or both coming back).
+//   3. Same destination: the same hotspot, or within DESTINATION_RADIUS_KM.
+//   4. Their departure windows overlap by at least MIN_OVERLAP_MINUTES.
+//   5. Everyone (people + luggage) fits in one car (see vehicle.ts).
+//
+// These are pure functions (no database), so they're fully covered by tests.
+// Imports are relative (not "@/...") so the seed script can use this file too.
+
+import { haversineKm } from "./geo";
+import { fitsInOneCar, type RiderGroup } from "./vehicle";
+
+export const DESTINATION_RADIUS_KM = 1.5;
+export const MIN_OVERLAP_MINUTES = 15;
+
+export type MatchableTrip = RiderGroup & {
+  id: string;
+  userId: string;
+  schoolId: string;
+  direction: "FROM_CAMPUS" | "TO_CAMPUS";
+  hotspotId: string | null;
+  placeLat: number;
+  placeLng: number;
+  earliestDeparture: Date;
+  latestDeparture: Date;
+};
+
+export type TimeWindow = { start: Date; end: Date };
+
+export function windowOf(trip: Pick<MatchableTrip, "earliestDeparture" | "latestDeparture">): TimeWindow {
+  return { start: trip.earliestDeparture, end: trip.latestDeparture };
+}
+
+export function minutesIn(window: TimeWindow): number {
+  return (window.end.getTime() - window.start.getTime()) / 60_000;
+}
+
+/**
+ * The time span that's inside every window, or null if they don't share
+ * at least MIN_OVERLAP_MINUTES.
+ *   [6:00–7:30] and [6:30–8:00]  ->  [6:30–7:30]
+ */
+export function intersectWindows(windows: TimeWindow[]): TimeWindow | null {
+  if (windows.length === 0) return null;
+  const start = new Date(Math.max(...windows.map((w) => w.start.getTime())));
+  const end = new Date(Math.min(...windows.map((w) => w.end.getTime())));
+  const overlap = { start, end };
+  return minutesIn(overlap) >= MIN_OVERLAP_MINUTES ? overlap : null;
+}
+
+/** Same hotspot, or two points close enough to share a drop-off. */
+export function sameDestination(
+  a: Pick<MatchableTrip, "hotspotId" | "placeLat" | "placeLng">,
+  b: Pick<MatchableTrip, "hotspotId" | "placeLat" | "placeLng">,
+): boolean {
+  if (a.hotspotId && a.hotspotId === b.hotspotId) return true;
+  return haversineKm({ lat: a.placeLat, lng: a.placeLng }, { lat: b.placeLat, lng: b.placeLng }) <= DESTINATION_RADIUS_KM;
+}
+
+export type MatchFailure =
+  | "same_person"
+  | "different_school"
+  | "different_direction"
+  | "different_destination"
+  | "no_time_overlap"
+  | "too_many_people"
+  | "too_much_luggage";
+
+export type GroupCheck = { ok: true; window: TimeWindow } | { ok: false; reason: MatchFailure };
+
+/** Can all of these trips ride together in one car? Works for 2 trips or a whole pool. */
+export function checkGroup(trips: MatchableTrip[]): GroupCheck {
+  if (new Set(trips.map((t) => t.userId)).size !== trips.length) return { ok: false, reason: "same_person" };
+
+  const [first] = trips;
+  if (trips.some((t) => t.schoolId !== first.schoolId)) return { ok: false, reason: "different_school" };
+  if (trips.some((t) => t.direction !== first.direction)) return { ok: false, reason: "different_direction" };
+
+  // Every pair must be close, so a chain of "nearby" places can't drift apart.
+  for (let i = 0; i < trips.length; i++) {
+    for (let j = i + 1; j < trips.length; j++) {
+      if (!sameDestination(trips[i], trips[j])) return { ok: false, reason: "different_destination" };
+    }
+  }
+
+  const window = intersectWindows(trips.map(windowOf));
+  if (!window) return { ok: false, reason: "no_time_overlap" };
+
+  const fit = fitsInOneCar(trips);
+  if (!fit.ok) return { ok: false, reason: fit.reason };
+
+  return { ok: true, window };
+}
+
+/** Friendly explanations for each failure, shown in the app. */
+export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
+  same_person: "That's your own trip.",
+  different_school: "That trip is at a different school.",
+  different_direction: "You're going in opposite directions.",
+  different_destination: "Your destinations are too far apart to share a ride.",
+  no_time_overlap: `Your departure windows don't overlap by at least ${MIN_OVERLAP_MINUTES} minutes.`,
+  too_many_people: "There wouldn't be enough seats for everyone.",
+  too_much_luggage: "All the luggage wouldn't fit in one car.",
+};
+
+export type Match<T> = { trip: T; window: TimeWindow; overlapMinutes: number };
+
+/**
+ * Compatible trips for `mine`, best first: the longest shared window wins,
+ * then the earliest departure.
+ */
+export function findMatches<T extends MatchableTrip>(mine: MatchableTrip, candidates: T[]): Match<T>[] {
+  const matches: Match<T>[] = [];
+  for (const trip of candidates) {
+    const result = checkGroup([mine, trip]);
+    if (result.ok) matches.push({ trip, window: result.window, overlapMinutes: minutesIn(result.window) });
+  }
+  return matches.sort(
+    (a, b) => b.overlapMinutes - a.overlapMinutes || a.window.start.getTime() - b.window.start.getTime(),
+  );
+}

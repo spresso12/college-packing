@@ -74,12 +74,30 @@ running `npm run dev`. Copy it into your browser.
 |---|---|
 | 1. Auth + schools | `/signin`, `/profile`, `/admin/hotspots`, `/terms`, `/privacy`, `/guidelines` |
 | 2. Trips + ride board | `/board` (filters, break mode), `/trips/new` (hotspots + place search), `/trips`, `/trips/[id]`, `/admin` |
+| 3. Matching + pools | Suggested matches on `/trips/[id]`, "Open pools" + "Fits your trip" on `/board`, `/pools/[id]` (request, approve, leave, pickup plan), "My pools" on `/trips` |
 
 Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ UTC), `geo.ts`
 (distances), `vehicle.ts` (who and what fits in one car), `trip-rules.ts` (valid departure windows),
-`geocode.ts` (place search).
+`geocode.ts` (place search), `matching.ts` (who can share a car), `cost.ts` (per-person estimate),
+`pickup.ts` (pickup spot choices and times), `pools.ts` (keeping a pool up to date).
 
-## Useful commands
+**Privacy:** the airport terminal is public. The campus pickup/drop-off spot and the pool's pickup plan
+are only shown to the trip owner and approved members of the same pool.
+
+## Coming in Milestone 4: "Book it" + Split Fare
+OffCampus never handles money. One rider (the booker) books the Uber and uses Uber's own
+**Split Fare**, which charges everyone's card equally. Uber has no public API for this, so
+OffCampus can't start the split or see who accepted it. Instead it makes skipping out hard:
+1. **Commit before booking.** Each rider taps "I'll accept the split ($X–$Y)". "Book it" unlocks
+   only when every rider has committed.
+2. **Book with a deep link.** The booker opens Uber with the pickup and destination filled in,
+   then sends Split Fare invites. Riders share their phone number with this pool only (opt-in),
+   so the booker can find them in Uber.
+3. **Confirm the split.** Each rider taps "I accepted in Uber". The booker sees who hasn't.
+4. **Consequences.** If someone never accepts, the booker can flag it after the ride. That lowers
+   the rider's reliability score (Milestone 5) and shows up for admins.
+
+
 | Command | What it does |
 |---|---|
 | `npm run dev` | Run the app locally with live reload |
@@ -90,8 +108,18 @@ Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ U
 | `npm run build` | Production build. **Stop `npm run dev` first**: both use the `.next` folder |
 | `npx prisma migrate dev --name <what-changed>` | Apply schema changes after editing `schema.prisma` |
 
+**If `migrate dev` fails with P3006** (a known problem with the local Prisma dev database's shadow
+database), create the migration by hand instead:
+```bash
+M=prisma/migrations/$(date +%Y%m%d%H%M%S)_what_changed && mkdir -p $M \
+  && npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --script > $M/migration.sql \
+  && npx prisma migrate deploy && npx prisma generate
+```
+Then restart `npm run dev` so it picks up the new Prisma client.
+
 ## Adding a new school
-Add an entry to `SCHOOLS` in `prisma/schools.ts` (name, email domain, campus coordinates, hotspots), then
+Add an entry to `SCHOOLS` in `prisma/schools.ts` (name, email domain, campus coordinates, hotspots with
+airport terminals, and campus pickup spots), then
 run `npm run db:seed`. Students with that email domain can sign up right away.
 
 ## Deploying to Vercel (later)

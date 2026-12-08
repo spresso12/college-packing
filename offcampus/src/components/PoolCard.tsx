@@ -1,0 +1,59 @@
+import Link from "next/link";
+import { formatDayLabel, formatWindow } from "@/lib/time";
+import { routeLabel } from "@/lib/trips";
+import { CATEGORY_LABELS } from "@/lib/hotspots";
+import { approvedMembers, approvedTrips, ridersIn, shareFor, type PoolWithMembers } from "@/lib/pools";
+import { seatsLeft } from "@/lib/vehicle";
+import { formatRange } from "@/lib/cost";
+import { Avatar } from "@/components/Avatar";
+
+type Props = {
+  pool: PoolWithMembers;
+  timeZone: string;
+  campus: { lat: number; lng: number };
+  showDay?: boolean;
+  note?: string; // e.g. "Fits your trip"
+  isMember?: boolean; // show "your share" instead of "if you join"
+};
+
+/** A pool (group ride) on the board or in suggestions. */
+export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMember = false }: Props) {
+  const members = approvedMembers(pool);
+  const trips = approvedTrips(pool);
+  const { from, to } = routeLabel(pool.direction, pool.placeName);
+  const icon = pool.hotspot ? CATEGORY_LABELS[pool.hotspot.category].icon : "📍";
+  const seats = seatsLeft(trips);
+  // Members see today's split; visitors see the split if one more person joined.
+  const share = isMember
+    ? shareFor(trips, campus).perPerson
+    : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus).perPerson;
+
+  return (
+    <Link href={`/pools/${pool.id}`} className="card block border-indigo-200 bg-indigo-50/40 transition hover:border-indigo-400">
+      <div className="flex items-start justify-between gap-2">
+        <p className="font-semibold">
+          {icon} {from} → {to}
+        </p>
+        <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">Pool</span>
+      </div>
+      <p className="text-sm text-slate-700">
+        {showDay && `${formatDayLabel(pool.windowStart, timeZone)} · `}
+        Everyone can leave {formatWindow(pool.windowStart, pool.windowEnd, timeZone)}
+      </p>
+      <div className="mt-2 flex items-center gap-2">
+        <div className="flex -space-x-2">
+          {members.map((m) => (
+            <Avatar key={m.id} src={m.user.image} size={28} ring />
+          ))}
+        </div>
+        <p className="text-xs text-slate-600">
+          {members.map((m) => m.user.firstName).join(", ")} · {ridersIn(trips)} riding · {seats} seat{seats === 1 ? "" : "s"} left
+        </p>
+      </div>
+      <p className="mt-2 text-xs text-slate-600">
+        ~{formatRange(share)} each{isMember ? "" : " if you join"} <span className="text-slate-400">(estimate)</span>
+        {note && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
+      </p>
+    </Link>
+  );
+}

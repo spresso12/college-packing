@@ -6,6 +6,10 @@ import { listHotspots } from "@/lib/hotspots";
 import { addDays, formatDayLabel, isDateString, localDateString, zonedToUtc } from "@/lib/time";
 import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
+import { PoolCard } from "@/components/PoolCard";
+import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
+import { approvedTrips } from "@/lib/pools";
+import type { Trip } from "@prisma/client";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
@@ -18,7 +22,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const filters = await searchParams;
   const now = new Date();
 
-  const [hotspots, blocked] = await Promise.all([listHotspots(user.schoolId), blockedUserIds(user.id)]);
+  const [hotspots, blocked, myTrips] = await Promise.all([
+    listHotspots(user.schoolId),
+    blockedUserIds(user.id),
+    myOpenTrips(user.id),
+  ]);
 
   // ── Build the database filter from the URL ──
   const where: Prisma.TripWhereInput = {
@@ -49,6 +57,24 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     await prisma.trip.findMany({ where, include: tripCardInclude, orderBy: { earliestDeparture: "asc" }, take: 100 }),
     school.breakModeOn,
   );
+
+  // Open pools (2+ riders, seats left), with the same filters applied.
+  const filterHotspotId = filters.to && filters.to !== "other" ? hotspots.find((h) => h.slug === filters.to)?.id : undefined;
+  const dayRange =
+    filters.date && isDateString(filters.date)
+      ? { start: zonedToUtc(filters.date, "00:00", tz), end: zonedToUtc(addDays(filters.date, 1), "00:00", tz) }
+      : null;
+  const pools = sortForBoard(
+    (await openPools(user.schoolId, user.id))
+      .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
+      .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
+      .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
+      .map((p) => ({ ...p, earliestDeparture: p.windowStart })),
+    school.breakModeOn,
+  );
+
+  // "Fits your trip": rides that one of my open trips could join.
+  const fitsMine = (groupTrips: Trip[]) => compatibleTrips(myTrips, groupTrips).length > 0;
 
   // Group trips under day headings ("Today", "Tomorrow", "Sat, Dec 12").
   // In break mode, airport trips come first in a group of their own.
@@ -109,7 +135,24 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         )}
       </form>
 
-      {groups.length === 0 ? (
+      {pools.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-sm font-semibold text-slate-500">🚗 Open pools: join a group that&apos;s already forming</h2>
+          {pools.map((p) => (
+            <PoolCard
+              key={p.id}
+              pool={p}
+              timeZone={tz}
+              campus={{ lat: school.campusLat, lng: school.campusLng }}
+              showDay
+              isMember={p.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
+              note={!p.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(p)) ? "Fits your trip" : undefined}
+            />
+          ))}
+        </section>
+      )}
+
+      {groups.length === 0 && pools.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">
           <p className="text-3xl">🚗</p>
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
@@ -121,13 +164,18 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
           <section key={group.title} className="space-y-2">
             <h2 className="text-sm font-semibold text-slate-500">{group.title}</h2>
             {group.trips.map((trip) => (
-              <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={trip.userId === user.id} />
+              <TripCard
+                key={trip.id}
+                trip={trip}
+                timeZone={tz}
+                isMine={trip.userId === user.id}
+                note={trip.userId !== user.id && fitsMine([trip]) ? "Fits your trip" : undefined}
+              />
             ))}
           </section>
         ))
       )}
 
-      <p className="text-center text-xs text-slate-400">Matching and ride pools arrive in Milestone 3.</p>
     </div>
   );
 }
