@@ -12,7 +12,7 @@ import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
 import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
-import { Bell, Car, Plane } from "lucide-react";
+import { Car, Plane, Plus } from "lucide-react";
 import { Ico, HeroIcon } from "@/components/icons";
 import { AirportPrompt } from "./AirportPrompt";
 
@@ -105,12 +105,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     : [];
 
   const hasFilters = Boolean(filters.to || filters.date || filters.dir);
-  // "Get a ride alert" keeps the current filters (place, day, direction).
-  const alertParams = new URLSearchParams();
-  if (filters.to && filters.to !== "other") alertParams.set("to", filters.to);
-  if (filters.date) alertParams.set("date", filters.date);
-  if (filters.dir) alertParams.set("dir", filters.dir);
-  const alertLink = `/alerts${alertParams.size ? `?${alertParams}` : ""}`;
+  // "Post it" keeps the place you filtered by, so the form starts filled in.
+  const postParams = new URLSearchParams();
+  if (filters.to && filters.to !== "other") postParams.set("to", filters.to);
+  const postLink = `/trips/new${postParams.size ? `?${postParams}` : ""}`;
 
   return (
     <div className="space-y-7 pt-4">
@@ -188,10 +186,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         <div className="card space-y-3 py-8 text-center">
           <HeroIcon as={Car} className="text-stone-600" />
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
-          <Link href="/trips/new" className="btn-primary">Post a trip</Link>
-          <p className="text-sm">
-            or <Link href={alertLink} className="font-semibold text-brand-600 underline">get a ride alert</Link> when someone does
-          </p>
+          <Link href={postLink} className="btn-primary">Post a trip</Link>
+          <p className="text-sm text-stone-600">We&apos;ll tell you when someone matches.</p>
         </div>
       ) : (
         groups.map((group) => (
@@ -230,10 +226,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       )}
 
       {groups.length > 0 && (
-        <Link href={alertLink} className="card flex items-center justify-between text-sm">
+        <Link href={postLink} className="card flex items-center justify-between text-sm">
           <span>
-            <span className="block font-semibold"><Ico as={Bell} className="mr-1" />Don&apos;t see your ride?</span>
-            <span className="text-stone-600">Get an alert when someone posts it.</span>
+            <span className="block font-semibold"><Ico as={Plus} className="mr-1" />Don&apos;t see your ride?</span>
+            <span className="text-stone-600">Post it. We&apos;ll tell you when someone matches.</span>
           </span>
           <span aria-hidden>→</span>
         </Link>

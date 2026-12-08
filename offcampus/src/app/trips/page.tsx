@@ -7,7 +7,7 @@ import { PoolCard } from "@/components/PoolCard";
 import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
-import { Bell, Car, ChevronRight, Star, UserPlus } from "lucide-react";
+import { Car, ChevronRight, Star, UserPlus } from "lucide-react";
 import { CategoryIcon, HeroIcon, Ico } from "@/components/icons";
 import { StatusChip } from "@/components/RideBits";
 import type { HotspotCategory, TripDirection } from "@prisma/client";
@@ -23,7 +23,6 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   // Close rides that have finished (gives +2 reliability, opens ratings).
   await completeFinishedPools(user.schoolId);
 
-  const alertCount = await prisma.waitlistRequest.count({ where: { userId: user.id, isActive: true, notifiedAt: null } });
   const [upcoming, past, myPools, sentRequests, toRate] = await Promise.all([
     prisma.trip.findMany({
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: now } },
@@ -137,19 +136,6 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
           items.map((item) => <div key={item.key}>{item.card}</div>)
         )}
       </section>
-
-      <Link href="/alerts" className="card flex items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600">
-          <Bell aria-hidden strokeWidth={1.75} className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-stone-900">Ride alerts</span>
-          <span className="text-stone-600">
-            {alertCount > 0 ? `${alertCount} active` : "Get told when someone posts a ride you want."}
-          </span>
-        </span>
-        <ChevronRight aria-hidden className="size-4 shrink-0 text-stone-600" />
-      </Link>
 
       {/* ── Past rides: a short, quiet list ── */}
       {past.length > 0 && (
