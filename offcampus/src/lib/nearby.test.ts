@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceLabel, isClose, isOnCampus, isValidLocation, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation } from "./nearby";
+import { distanceLabel, isClose, isOnCampus, isValidLocation, milesText, minutesLeft, parseRadiusKm, parseWait, placeAt, radiusMiles, roundLocation, waitText } from "./nearby";
 
 const campus = { lat: 37.4275, lng: -122.1697 };
 const sfo = { lat: 37.6213, lng: -122.379, name: "San Francisco International Airport" };
@@ -26,17 +26,31 @@ describe("near me (live)", () => {
     expect(isClose(me, { lat: 37.78, lng: -122.41 }, parseRadiusKm(5), parseRadiusKm(5))).toBe(false); // downtown SF
   });
 
-  it("only allows the radius choices", () => {
+  it("keeps the distance slider in range, on quarter miles", () => {
     expect(radiusMiles(parseRadiusKm(5))).toBe(5);
     expect(radiusMiles(parseRadiusKm(0.5))).toBe(0.5);
-    expect(radiusMiles(parseRadiusKm(99))).toBe(2);
+    expect(radiusMiles(parseRadiusKm(1.3))).toBe(1.25);
+    expect(radiusMiles(parseRadiusKm(99))).toBe(5);
+    expect(radiusMiles(parseRadiusKm(0))).toBe(0.25);
+    expect(radiusMiles(parseRadiusKm("abc"))).toBe(2);
   });
 
-  it("only allows the wait choices", () => {
+  it("keeps the wait slider in range, on 5 minutes", () => {
     expect(parseWait("45")).toBe(45);
-    expect(parseWait(60)).toBe(60);
-    expect(parseWait(600)).toBe(30);
+    expect(parseWait(47)).toBe(45);
+    expect(parseWait(600)).toBe(90);
+    expect(parseWait(1)).toBe(10);
     expect(parseWait("abc")).toBe(30);
+  });
+
+  it("writes times and distances plainly", () => {
+    expect(milesText(0.25)).toBe("¼ mi");
+    expect(milesText(0.5)).toBe("½ mi");
+    expect(milesText(1.75)).toBe("1¾ mi");
+    expect(milesText(5)).toBe("5 mi");
+    expect(waitText(30)).toBe("30 min");
+    expect(waitText(60)).toBe("1 hour");
+    expect(waitText(75)).toBe("1 hr 15 min");
   });
 
   it("never keeps an exact spot", () => {

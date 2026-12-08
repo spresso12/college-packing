@@ -31,7 +31,7 @@ export default async function NearbyPage() {
         <h2 className="section-title">How it works</h2>
         <ol className="card space-y-3">
           <Step n={1} title="Start looking">
-            Pick how long you&apos;ll wait (15 minutes to an hour) and how far you&apos;ll go to meet someone (half a mile to 5 miles), then tap Start looking. Your phone asks to share your location.
+            Drag to pick how long you&apos;ll wait (10 minutes to an hour and a half) and how far you&apos;ll go to meet someone (a quarter mile to 5 miles), then tap Start looking. Your phone asks to share your location.
           </Step>
           <Step n={2} title="See who's here">
             You see students within your distance who are also looking right now, and they see you. Everyone sees a first name and about how far away, never an exact spot. You also see rides already planned that leave from near you while you wait.

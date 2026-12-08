@@ -16,15 +16,21 @@ import { haversineKm, type LatLng } from "./geo";
 
 /** On campus (closer than this to the campus center) you don't need a ride back. */
 export const CAMPUS_RADIUS_KM = 4;
-/** How far you'll go to meet someone: you pick one (in miles). */
-export const RADIUS_CHOICES_MILES = [0.5, 1, 2, 5] as const;
-export const DEFAULT_RADIUS_MILES = 2;
+/** How far you'll go to meet someone, in miles (a slider). */
+export const RADIUS_MILES = { min: 0.25, max: 5, step: 0.25, default: 2 } as const;
 const KM_PER_MILE = 1.609344;
 /** A place (like an airport) counts as "where you are" within this distance. */
 export const PLACE_RADIUS_KM = 3;
-/** How long you can choose to wait, in minutes. */
-export const WAIT_CHOICES = [15, 30, 45, 60] as const;
-export const DEFAULT_WAIT = 30;
+/** How long you'll wait, in minutes (a slider). */
+export const WAIT_MINUTES = { min: 10, max: 90, step: 5, default: 30 } as const;
+
+/** Keep a slider value inside its range, on a step. Not a number: the default. */
+function onSlider(value: unknown, r: { min: number; max: number; step: number; default: number }): number {
+  const n = Number(value);
+  if (value === null || value === "" || !Number.isFinite(n)) return r.default;
+  const stepped = Math.round(n / r.step) * r.step;
+  return Math.min(r.max, Math.max(r.min, Number(stepped.toFixed(2))));
+}
 
 /** Is this a plausible location (not 0,0 or out of range)? */
 export function isValidLocation(p: { lat: unknown; lng: unknown }): p is LatLng {
@@ -36,22 +42,34 @@ export function isValidLocation(p: { lat: unknown; lng: unknown }): p is LatLng 
   );
 }
 
-/** One of the wait choices; anything else becomes the default. */
+/** Minutes you'll wait (10–90, in steps of 5). */
 export function parseWait(minutes: unknown): number {
-  const n = Number(minutes);
-  return (WAIT_CHOICES as readonly number[]).includes(n) ? n : DEFAULT_WAIT;
+  return onSlider(minutes, WAIT_MINUTES);
 }
 
-/** One of the radius choices, in km; anything else becomes the default. */
+/** How far you'll go (¼–5 miles, in steps of ¼), in km. */
 export function parseRadiusKm(miles: unknown): number {
-  const n = Number(miles);
-  const pick = (RADIUS_CHOICES_MILES as readonly number[]).includes(n) ? n : DEFAULT_RADIUS_MILES;
-  return pick * KM_PER_MILE;
+  return onSlider(miles, RADIUS_MILES) * KM_PER_MILE;
 }
 
-/** Back from km to the miles choice ("2"), for showing it. */
+/** Back from km to miles (on a ¼ step), for showing it. */
 export function radiusMiles(km: number): number {
-  return Math.round((km / KM_PER_MILE) * 2) / 2;
+  return onSlider(km / KM_PER_MILE, RADIUS_MILES);
+}
+
+/** "¼ mi", "½ mi", "1¾ mi", "5 mi". */
+export function milesText(miles: number): string {
+  const whole = Math.floor(miles);
+  const part = { 0: "", 0.25: "¼", 0.5: "½", 0.75: "¾" }[Number((miles - whole).toFixed(2))] ?? "";
+  return `${whole > 0 ? whole : ""}${part || (whole === 0 ? "0" : "")} mi`;
+}
+
+/** "30 min", "1 hour", "1 hr 15 min". */
+export function waitText(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return m === 0 ? `${h} hour${h === 1 ? "" : "s"}` : `${h} hr ${m} min`;
 }
 
 /** Rounded to 3 decimals (about 100 m), so we never keep an exact spot. */

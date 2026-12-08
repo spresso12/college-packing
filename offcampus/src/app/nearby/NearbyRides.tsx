@@ -12,7 +12,7 @@ import { requestToJoin } from "@/app/pools/actions";
 import { getLocation, LocateError, locationAllowed } from "@/lib/locate";
 import { Avatar } from "@/components/Avatar";
 import { Ico } from "@/components/icons";
-import { DEFAULT_RADIUS_MILES, DEFAULT_WAIT, RADIUS_CHOICES_MILES, WAIT_CHOICES } from "@/lib/nearby";
+import { milesText, RADIUS_MILES, WAIT_MINUTES, waitText } from "@/lib/nearby";
 
 type Looking = Extract<LiveState, { looking: true }>;
 
@@ -28,9 +28,9 @@ const LOCATE_ERRORS = {
 };
 
 export function NearbyRides({ home }: { home: string }) {
-  const [wait, setWait] = useState<number>(DEFAULT_WAIT);
+  const [wait, setWait] = useState<number>(WAIT_MINUTES.default);
   const [party, setParty] = useState(1);
-  const [radius, setRadiusChoice] = useState<number>(DEFAULT_RADIUS_MILES);
+  const [radius, setRadiusChoice] = useState<number>(RADIUS_MILES.default);
   const [live, setLive] = useState<Looking | null>(null);
   const [starting, setStarting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -43,6 +43,7 @@ export function NearbyRides({ home }: { home: string }) {
       return;
     }
     if (s.looking) {
+      if (!wasLooking.current) setRadiusChoice(s.radiusMiles); // show your saved distance
       setLive(s);
       wasLooking.current = true;
     } else {
@@ -128,13 +129,8 @@ export function NearbyRides({ home }: { home: string }) {
       {/* ── Not looking yet: choose, then start ── */}
       {!live && (
         <>
-          <Choice label="How long will you wait?" options={WAIT_CHOICES.map((m) => ({ value: m, text: `${m} min` }))} value={wait} onChange={setWait} />
-          <Choice
-            label="How far will you go to meet someone?"
-            options={RADIUS_CHOICES_MILES.map((m) => ({ value: m, text: milesText(m) }))}
-            value={radius}
-            onChange={setRadiusChoice}
-          />
+          <Slider label="How long will you wait?" range={WAIT_MINUTES} show={waitText} value={wait} onChange={setWait} />
+          <Slider label="How far will you go to meet someone?" range={RADIUS_MILES} show={milesText} value={radius} onChange={setRadiusChoice} />
           <Choice label="How many of you?" options={[1, 2, 3, 4].map((n) => ({ value: n, text: String(n) }))} value={party} onChange={setParty} />
           <button type="button" onClick={() => start()} disabled={starting} className="btn-primary w-full gap-2 text-base">
             <LocateFixed aria-hidden strokeWidth={1.75} className="size-5" />
@@ -243,25 +239,77 @@ export function NearbyRides({ home }: { home: string }) {
             </div>
           )}
 
-          <Choice
-            label="Change how far you'll go"
-            options={RADIUS_CHOICES_MILES.map((m) => ({ value: m, text: milesText(m) }))}
-            value={live.radiusMiles}
-            onChange={changeRadius}
+          <Slider
+            label="How far you'll go"
+            range={RADIUS_MILES}
+            show={milesText}
+            value={radius}
+            onChange={setRadiusChoice}
+            onDone={changeRadius}
           />
-          <Choice
-            label="Change how long you'll wait (from now)"
-            options={WAIT_CHOICES.map((m) => ({ value: m, text: `${m} min` }))}
-            value={null}
-            onChange={(m) => {
-              setWait(m);
-              start(m);
-            }}
+          <Slider
+            label="How long you'll wait, from now"
+            range={WAIT_MINUTES}
+            show={waitText}
+            value={wait}
+            onChange={setWait}
+            onDone={(m) => start(m)}
           />
           <button type="button" onClick={stop} className="btn-secondary w-full">Stop looking</button>
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * A line you drag. The big value above it updates while you drag; `onDone`
+ * runs once you stop (used while looking, to save the change).
+ */
+function Slider({
+  label,
+  range,
+  show,
+  value,
+  onChange,
+  onDone,
+}: {
+  label: string;
+  range: { min: number; max: number; step: number };
+  show: (v: number) => string;
+  value: number;
+  onChange: (v: number) => void;
+  onDone?: (v: number) => void;
+}) {
+  // Save shortly after you stop dragging (works the same for touch, mouse and keys).
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function changed(v: number) {
+    onChange(v);
+    if (!onDone) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => onDone(v), 700);
+  }
+  return (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="label mb-0">{label}</span>
+        <span className="text-lg font-bold text-stone-900">{show(value)}</span>
+      </span>
+      <input
+        type="range"
+        min={range.min}
+        max={range.max}
+        step={range.step}
+        value={value}
+        onChange={(e) => changed(Number(e.target.value))}
+        className="slider mt-2 w-full"
+        style={{ "--pct": `${((value - range.min) / (range.max - range.min)) * 100}%` } as React.CSSProperties}
+      />
+      <span className="flex justify-between text-sm text-stone-600">
+        <span>{show(range.min)}</span>
+        <span>{show(range.max)}</span>
+      </span>
+    </label>
   );
 }
 
@@ -323,9 +371,4 @@ function Radar({ active }: { active: boolean }) {
       </div>
     </div>
   );
-}
-
-/** "½ mi", "1 mi", "5 mi". */
-function milesText(miles: number) {
-  return miles === 0.5 ? "½ mi" : `${miles} mi`;
 }
