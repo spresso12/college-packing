@@ -141,19 +141,24 @@ describe("findMatches", () => {
   });
 });
 
-describe("same-gender rides", () => {
-  it("ignores gender when nobody asked for a same-gender ride", () => {
+describe("women-only rides", () => {
+  it("ignores gender when nobody asked for a women-only ride", () => {
     expect(checkGroup([trip({ riderGender: "WOMAN" }), trip({ riderGender: "MAN" })]).ok).toBe(true);
     expect(checkGroup([trip(), trip()]).ok).toBe(true);
   });
 
-  it("allows riders of the same gender", () => {
+  it("allows women together", () => {
     expect(checkGroup([trip({ sameGenderOnly: true, riderGender: "WOMAN" }), trip({ riderGender: "WOMAN" })]).ok).toBe(true);
   });
 
-  it("blocks a different gender when anyone asked for same-gender", () => {
+  it("blocks anyone who isn't a woman when someone asked for women-only", () => {
     const result = checkGroup([trip({ riderGender: "MAN" }), trip({ sameGenderOnly: true, riderGender: "WOMAN" })]);
     expect(result).toEqual({ ok: false, reason: "gender_mismatch" });
+  });
+
+  it("is only for women, never two men or two non-binary riders", () => {
+    expect(sameGenderOk([{ sameGenderOnly: true, riderGender: "MAN" }, { riderGender: "MAN" }])).toBe(false);
+    expect(sameGenderOk([{ sameGenderOnly: true, riderGender: "NONBINARY" }, { riderGender: "NONBINARY" }])).toBe(false);
   });
 
   it("blocks riders who didn't set a gender", () => {

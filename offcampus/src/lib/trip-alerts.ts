@@ -67,8 +67,8 @@ export async function alertsForNewTrip(
     const samePlace = trip.hotspotId
       ? w.hotspotId === trip.hotspotId
       : haversineKm({ lat: w.placeLat, lng: w.placeLng }, { lat: trip.placeLat, lng: trip.placeLng }) <= DESTINATION_RADIUS_KM;
-    // A same-gender trip only alerts students it could actually match with.
-    const genderOk = !trip.sameGenderOnly || (w.user.gender !== null && w.user.gender === trip.riderGender);
+    // A women-only trip only alerts women.
+    const genderOk = !trip.sameGenderOnly || w.user.gender === "WOMAN";
     // An "Uber Split Fare only" trip only alerts students who'll split in Uber.
     const payOk = !trip.appSplitOnly || w.user.payApps.includes("UBER");
     return samePlace && genderOk && payOk;

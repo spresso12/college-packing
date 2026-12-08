@@ -58,7 +58,7 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
         ~{formatRange(share)} each{isMember ? "" : " if you join"}
         {pool.carSize === "XL" && <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-sandstone-light">UberXL · 6 seats</span>}
         {pool.appSplitOnly && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800"><Ico as={CreditCard} className="mr-1" />Uber Split Fare only</span>}
-        {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender</span>}
+        {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Women only</span>}
         {note && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
       </p>
     </Link>

@@ -155,7 +155,7 @@ export async function syncPool(db: Db, poolId: string) {
       estFareHighCents: fare.highCents,
       // Late-night / early-morning rides get safe-ride check-ins.
       needsSafeRideCheckin: isLateNight({ earliestDeparture: window.start, latestDeparture: window.end }, pool.school.timezone),
-      // Same-gender rides: if any rider asked for it, the whole pool is restricted.
+      // Women-only rides: if any rider asked for it, the whole pool is restricted.
       sameGenderOnly: trips.some((t) => t.sameGenderOnly),
       // "Uber Split Fare only": remembered so the booker sees that a rider asked
       // for it. The booker can still switch to "pay me back" (everyone is told).

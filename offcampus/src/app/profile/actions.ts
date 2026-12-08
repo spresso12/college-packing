@@ -109,19 +109,23 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
       data: { payApps },
     });
+  }
+
+  // Upcoming trips keep a private copy of gender for women-only matching.
+  // Not a woman (any more)? Their trips stop being women-only.
+  if (gender !== user.gender) {
+    await prisma.trip.updateMany({
+      where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
+      data: { riderGender: gender, ...(gender === "WOMAN" ? {} : { sameGenderOnly: false }) },
+    });
+  }
+
+  if (appsChanged || gender !== user.gender) {
     const pools = await prisma.pool.findMany({
       where: { status: { in: ["OPEN", "FULL"] }, members: { some: { userId: user.id, status: "APPROVED" } } },
       select: { id: true },
     });
     for (const pool of pools) await syncPool(prisma, pool.id);
-  }
-
-  // Upcoming trips keep a private copy of gender for same-gender matching.
-  if (gender !== user.gender) {
-    await prisma.trip.updateMany({
-      where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
-      data: { riderGender: gender, ...(gender ? {} : { sameGenderOnly: false }) },
-    });
   }
 
   revalidatePath("/", "layout"); // refresh the header avatar everywhere

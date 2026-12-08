@@ -322,7 +322,7 @@ model Trip {
   notes          String?
   flightNumber   String? // manual entry in v1
   flightTime     DateTime?
-  sameGenderOnly Boolean   @default(false)
+  sameGenderOnly Boolean   @default(false) // "Women only" ride: only women can set it (lib/matching.ts)
   // PRIVATE copy of the poster's (optional) gender, so matching can honor
   // same-gender rides without extra lookups. Never shown to anyone.
   riderGender    Gender?
@@ -431,7 +431,7 @@ model Pool {
   estFareLowCents  Int?
   estFareHighCents Int?
 
-  sameGenderOnly    Boolean @default(false)
+  sameGenderOnly    Boolean @default(false) // women-only pool (a rider asked for it)
   genderRestriction Gender?
   // A rider asked to split only in the Uber app, so "pay me back" isn't allowed.
   appSplitOnly      Boolean @default(false)

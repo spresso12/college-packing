@@ -63,7 +63,7 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
             <option key={g.value} value={g.value}>{g.label}</option>
           ))}
         </select>
-        <p className="hint">Only used for same-gender rides. Never shown.</p>
+        <p className="hint">Only used for women-only rides. Never shown.</p>
       </div>
 
       <fieldset id="pay" className="scroll-mt-20 space-y-2">

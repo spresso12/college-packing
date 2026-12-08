@@ -104,9 +104,11 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
   }
   const campusSpotNote = input.campusSpotId ? input.campusSpotNote || null : null;
 
-  // ── Same-gender ride (needs a gender in the profile) ──
+  // ── Women-only ride (only women can ask for one; gender is in the profile) ──
   const sameGenderOnly = input.sameGenderOnly === "on";
-  if (sameGenderOnly && !user.gender) return { error: "Add your gender in your profile to post a same-gender ride." };
+  if (sameGenderOnly && user.gender !== "WOMAN") {
+    return { error: "Women-only rides are for women. If that's you, add your gender (private) in your profile." };
+  }
 
   // ── Paying: they must say how they'll pay their share ──
   if (user.payApps.length === 0) return { error: "Add how you'll pay your share in your profile first." };

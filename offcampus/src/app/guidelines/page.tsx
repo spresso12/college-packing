@@ -26,7 +26,7 @@ export default function GuidelinesPage() {
         <li>Keep conversations about the trip. No spam, selling, or recruiting.</li>
         <li>Check that the car and driver match what Uber/Lyft shows before getting in.</li>
         <li>Late-night and early-morning rides use safe-ride check-ins: tap &ldquo;picked up&rdquo; and &ldquo;arrived&rdquo;. You can also share a live status link with a friend.</li>
-        <li>You can choose a same-gender ride, block anyone, and report anything from their trip, the pool page or a chat message.</li>
+        <li>Women can choose a women-only ride. Anyone can block anyone, and report anything from their trip, the pool page or a chat message.</li>
         <li>If you ever feel unsafe, call 911 first, then report it in the app.</li>
       </ul>
       <h2>Enforcement</h2>

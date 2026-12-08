@@ -61,7 +61,7 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note, campus
               <span className="rounded-full bg-stone-800 px-2 py-0.5 text-sandstone-light"><Ico as={Car} className="mr-1" />Wants UberXL</span>
             )}
             {trip.sameGenderOnly && (
-              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender ride</span>
+              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Women only</span>
             )}
             {trip.airportTerminal && (
               <span className="rounded-full bg-sandstone-light px-2 py-0.5 text-stone-800"><Ico as={Luggage} className="mr-1" />{trip.airportTerminal}</span>

@@ -28,6 +28,7 @@ import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats, tra
 import { cancelType, departureOf, FREE_CANCEL_HOURS } from "@/lib/reliability";
 import { Car, CircleCheck, Clock, Flag, Hourglass, Lock, MapPin, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
+import { SaveButton } from "@/components/SaveButton";
 
 type Search = { car?: string; handles?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
@@ -174,16 +175,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
       {search.booked && isMember && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Marked as booked. Your pool was told.</div>
-      )}
-      {search.handles && (
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          <Ico as={CircleCheck} className="mr-1" />Saved. Riders paying you directly will see these.
-        </div>
-      )}
-      {search.car && (
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          <Ico as={CircleCheck} className="mr-1" />Car changed. Everyone in the pool chat was told.
-        </div>
       )}
       {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Approved.</div>}
 
@@ -452,7 +443,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     aria-label="Meeting spot note"
                   />
                   <p className="hint">A public spot where Uber and Lyft can pull over. No room numbers.</p>
-                  <button type="submit" className="btn-primary w-full py-2">Save meeting spot</button>
+                  <SaveButton className="btn-primary w-full py-2">Save meeting spot</SaveButton>
                 </form>
               </details>
             )}

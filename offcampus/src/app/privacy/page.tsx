@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><strong>Your school email address</strong>, to check that you&apos;re a student and to sign you in. Never shown to other users.</li>
-        <li><strong>Profile:</strong> first name, class year, optional photo, optional bio, and optional gender (only used for same-gender pools, never shown).</li>
+        <li><strong>Profile:</strong> first name, class year, optional photo, optional bio, and optional gender (only used for women-only rides, never shown).</li>
         <li><strong>Payment apps you can use</strong> (for example Uber, Venmo). Shown to riders you could match with, so a pool knows how you&apos;ll split. We never see your payment accounts or card details.</li>
         <li><strong>Trips you post:</strong> destination, date, time window, party size, luggage, preferred meeting spot, and optional notes and flight details.</li>
         <li><strong>Pools and ride day:</strong> pools you join, pool chat messages, your meeting-spot check-in and &ldquo;how to find me&rdquo; note, the car description the booker adds, and whether you marked your share paid.</li>

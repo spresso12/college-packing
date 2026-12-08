@@ -6,7 +6,7 @@
 //   3. Same destination: the same hotspot, or within DESTINATION_RADIUS_KM.
 //   4. Their departure windows overlap by at least MIN_OVERLAP_MINUTES.
 //   5. Everyone (people + luggage) fits in one car (see vehicle.ts).
-//   6. If anyone asked for a same-gender ride, everyone has the same gender.
+//   6. If anyone asked for a women-only ride, everyone is a woman.
 //   7. If anyone asked to split only in the Uber app, everyone will accept
 //      Uber Split Fare (so nobody has to be trusted to pay back by Venmo).
 //
@@ -30,7 +30,7 @@ export type MatchableTrip = RiderGroup & {
   placeLng: number;
   earliestDeparture: Date;
   latestDeparture: Date;
-  // Same-gender rides (optional; private, never shown).
+  // Women-only rides (optional; gender is private, never shown).
   sameGenderOnly?: boolean;
   riderGender?: "WOMAN" | "MAN" | "NONBINARY" | null;
   // Paying: will this rider accept Uber Split Fare? Does this rider insist everyone does?
@@ -131,13 +131,13 @@ export function checkGroup(trips: MatchableTrip[], size: CarSize = "STANDARD"): 
 }
 
 /**
- * Same-gender rides: if anyone in the group asked for one, every rider must
- * have told us the same gender. Riders who didn't set a gender can't join.
+ * Women-only rides (the `sameGenderOnly` box, which only women can tick): if
+ * anyone in the group asked for one, every rider must be a woman (from the
+ * private gender in their profile). Riders who didn't set a gender can't join.
  */
 export function sameGenderOk(trips: Pick<MatchableTrip, "sameGenderOnly" | "riderGender">[]): boolean {
   if (!trips.some((t) => t.sameGenderOnly)) return true;
-  const first = trips[0].riderGender;
-  return Boolean(first) && trips.every((t) => t.riderGender === first);
+  return trips.every((t) => t.riderGender === "WOMAN");
 }
 
 /**
@@ -158,7 +158,7 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   no_time_overlap: `Your departure windows don't overlap by at least ${MIN_OVERLAP_MINUTES} minutes.`,
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",
-  gender_mismatch: "This is a same-gender ride, so it can't be shared with you.",
+  gender_mismatch: "This is a women-only ride, so it can't be shared with you.",
   no_way_to_pay:
     "You couldn't pay each other: you don't share Uber or a payment app (Venmo, Cash App, Zelle). Add one in your profile.",
   app_split_required:

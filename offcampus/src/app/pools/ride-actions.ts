@@ -3,6 +3,7 @@
 // safe-ride check-ins, the share-status link, no-show reports and
 // "would ride again" ratings.
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
 import { postSystemMessage } from "@/lib/chat";
@@ -13,6 +14,15 @@ import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
 
 function back(poolId: string, hash = "", code?: string): never {
   redirect(`/pools/${poolId}${code ? `?error=${code}` : ""}${hash}`);
+}
+
+
+/**
+ * Done: refresh the pool page in place. No redirect, so the page doesn't jump
+ * back to the top and you stay where you clicked Save.
+ */
+function stay(poolId: string): void {
+  revalidatePath(`/pools/${poolId}`);
 }
 
 /** The pool and my approved membership in it. */
@@ -37,7 +47,7 @@ export async function arriveAtSpot(formData: FormData) {
   const undo = formData.get("step") === "undo";
   const member = await myMembership(user, poolId);
   const pool = member.pool;
-  if (!["OPEN", "FULL", "BOOKED"].includes(pool.status)) back(poolId, "#meet");
+  if (!["OPEN", "FULL", "BOOKED"].includes(pool.status)) return stay(poolId);
   if (Date.now() < meetOpensAt(pool).getTime()) back(poolId, "#meet", "not_here");
 
   if (undo) {
@@ -47,9 +57,9 @@ export async function arriveAtSpot(formData: FormData) {
         await postSystemMessage(tx, poolId, user.id, `${user.firstName} stepped away from the meeting spot`);
       });
     }
-    back(poolId, "#meet");
+    return stay(poolId);
   }
-  if (member.atMeetingSpotAt) back(poolId, "#meet");
+  if (member.atMeetingSpotAt) return stay(poolId);
 
   const { everyoneHere, memberIds } = await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: new Date() } });
@@ -74,7 +84,7 @@ export async function arriveAtSpot(formData: FormData) {
       }),
     );
   }
-  back(poolId, "#meet");
+  stay(poolId);
 }
 
 /**
@@ -87,8 +97,8 @@ export async function setCarDescription(formData: FormData) {
   const car = String(formData.get("car") ?? "").trim().slice(0, CAR_DESCRIPTION_MAX);
   const member = await myMembership(user, poolId);
   const pool = member.pool;
-  if (pool.bookerId !== user.id || pool.status !== "BOOKED") back(poolId, "#meet");
-  if (car === (pool.carDescription ?? "")) back(poolId, "#meet");
+  if (pool.bookerId !== user.id || pool.status !== "BOOKED") return stay(poolId);
+  if (car === (pool.carDescription ?? "")) return stay(poolId);
 
   const others = await prisma.$transaction(async (tx) => {
     await tx.pool.update({ where: { id: poolId }, data: { carDescription: car || null } });
@@ -106,7 +116,7 @@ export async function setCarDescription(formData: FormData) {
       }),
     );
   }
-  back(poolId, "#meet");
+  stay(poolId);
 }
 
 /** A short "how to find me" note for the pool, e.g. "red jacket, big blue suitcase". */
@@ -115,9 +125,9 @@ export async function setFindMeNote(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const note = String(formData.get("findMe") ?? "").trim().slice(0, FIND_ME_MAX);
   const member = await myMembership(user, poolId);
-  if (!["OPEN", "FULL", "BOOKED"].includes(member.pool.status)) back(poolId, "#meet"); // ride is over
+  if (!["OPEN", "FULL", "BOOKED"].includes(member.pool.status)) return stay(poolId); // ride is over
   await prisma.poolMember.update({ where: { id: member.id }, data: { findMeNote: note || null } });
-  back(poolId, "#meet");
+  stay(poolId);
 }
 /** Safe-ride check-in: "I've been picked up" / "I arrived safely". */
 export async function checkIn(formData: FormData) {
@@ -125,7 +135,7 @@ export async function checkIn(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const step = formData.get("step") === "arrived" ? "arrived" : "pickedUp";
   const member = await myMembership(user, poolId);
-  if (!["OPEN", "FULL", "BOOKED", "COMPLETED"].includes(member.pool.status)) back(poolId);
+  if (!["OPEN", "FULL", "BOOKED", "COMPLETED"].includes(member.pool.status)) return stay(poolId);
 
   // Check-ins only make sense on the day: from 1 hour before the window.
   if (member.pool.windowStart.getTime() - Date.now() > 3600_000) back(poolId, "#safety", "checkin_early");
@@ -143,7 +153,7 @@ export async function checkIn(formData: FormData) {
       await postSystemMessage(tx, poolId, user.id, `${user.firstName} checked in: arrived safely`);
     }
   });
-  back(poolId, "#safety");
+  stay(poolId);
 }
 
 /** Creates (or keeps) my secret share-status link for this pool. */
@@ -154,7 +164,7 @@ export async function startSharing(formData: FormData) {
   if (!member.shareToken) {
     await prisma.poolMember.update({ where: { id: member.id }, data: { shareToken: newShareToken() } });
   }
-  back(poolId, "#safety");
+  stay(poolId);
 }
 
 /** Turns my share link off. Anyone who has it can't see anything any more. */
@@ -163,7 +173,7 @@ export async function stopSharing(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const member = await myMembership(user, poolId);
   await prisma.poolMember.update({ where: { id: member.id }, data: { shareToken: null } });
-  back(poolId, "#safety");
+  stay(poolId);
 }
 
 /** Report that another rider never showed up (−20 reliability). Once the window has started. */
@@ -178,7 +188,7 @@ export async function reportNoShow(formData: FormData) {
     where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
     include: { user: { select: { firstName: true } } },
   });
-  if (!target) back(poolId, "#riders");
+  if (!target) return stay(poolId);
   if (target.noShowAt || target.pickupConfirmedAt || target.atMeetingSpotAt) {
     back(poolId, "#riders", target.pickupConfirmedAt || target.atMeetingSpotAt ? "noshow_checked_in" : undefined);
   }
@@ -195,7 +205,7 @@ export async function reportNoShow(formData: FormData) {
     });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${target.user.firstName} didn't show up`);
   });
-  back(poolId, "#riders");
+  stay(poolId);
 }
 
 /** After a completed ride: would I ride with this person again? */
@@ -205,16 +215,16 @@ export async function rateRider(formData: FormData) {
   const rateeId = String(formData.get("rateeId") ?? "");
   const wouldRideAgain = formData.get("value") === "yes";
   const me = await myMembership(user, poolId);
-  if (me.pool.status !== "COMPLETED" || !me.pool.completedAt) back(poolId, "#rate");
+  if (me.pool.status !== "COMPLETED" || !me.pool.completedAt) return stay(poolId);
   if (Date.now() - me.pool.completedAt.getTime() > RATING_DAYS * 86_400_000) back(poolId, "#rate", "rating_closed");
 
   const ratee = await prisma.poolMember.findFirst({ where: { poolId, userId: rateeId, status: "APPROVED" } });
-  if (!ratee || rateeId === user.id) back(poolId, "#rate");
+  if (!ratee || rateeId === user.id) return stay(poolId);
 
   await prisma.rating.upsert({
     where: { poolId_raterId_rateeId: { poolId, raterId: user.id, rateeId } },
     update: { wouldRideAgain },
     create: { poolId, raterId: user.id, rateeId, wouldRideAgain },
   });
-  back(poolId, "#rate");
+  stay(poolId);
 }

@@ -94,10 +94,10 @@ describe("deep links", () => {
 
   it("builds an Uber link with pickup and drop-off", () => {
     const url = new URL(uberLink(campus, sfo));
-    expect(url.origin).toBe("https://m.uber.com");
-    expect(url.searchParams.get("action")).toBe("setPickup");
-    expect(url.searchParams.get("pickup[latitude]")).toBe("37.4268");
-    expect(url.searchParams.get("dropoff[nickname]")).toBe("SFO");
+    expect(url.origin + url.pathname).toBe("https://m.uber.com/looking");
+    expect(JSON.parse(url.searchParams.get("pickup")!)).toMatchObject({ latitude: 37.4268 });
+    expect(JSON.parse(url.searchParams.get("drop[0]")!)).toEqual({ latitude: 37.6213, longitude: -122.379, addressLine1: "SFO" });
+    expect(uberLink(campus, { ...sfo, name: "SFO, Terminal 2" })).not.toContain("+"); // spaces as %20
   });
 
   it("builds a Lyft link with pickup and destination", () => {
@@ -109,8 +109,7 @@ describe("deep links", () => {
   it("uses the phone's current location as the pickup", () => {
     const uber = new URL(uberLink("current", sfo));
     expect(uber.searchParams.get("pickup")).toBe("my_location");
-    expect(uber.searchParams.get("pickup[latitude]")).toBeNull();
-    expect(uber.searchParams.get("dropoff[nickname]")).toBe("SFO");
+    expect(JSON.parse(uber.searchParams.get("drop[0]")!).addressLine1).toBe("SFO");
     const lyft = new URL(lyftLink("current", sfo));
     expect(lyft.searchParams.get("pickup[latitude]")).toBeNull();
     expect(lyft.searchParams.get("destination[longitude]")).toBe("-122.379");

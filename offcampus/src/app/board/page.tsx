@@ -39,9 +39,9 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     latestDeparture: { gte: now }, // hide trips whose window has passed
     userId: { notIn: blocked },
     user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
-    // Same-gender rides only show to students they could actually match with.
+    // Women-only rides only show to women.
     AND: [
-      { OR: user.gender ? [{ sameGenderOnly: false }, { riderGender: user.gender }] : [{ sameGenderOnly: false }] },
+      { OR: user.gender === "WOMAN" ? [{ sameGenderOnly: false }, { riderGender: "WOMAN" }] : [{ sameGenderOnly: false }] },
       // "Uber Split Fare only" trips only show to students who'll split in Uber.
       ...(user.payApps.includes("UBER") ? [] : [{ appSplitOnly: false }]),
     ],
@@ -76,7 +76,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       : null;
   const pools = sortForBoard(
     (await openPools(user.schoolId, user.id))
-      .filter((p) => !p.sameGenderOnly || approvedTrips(p).every((t) => t.riderGender && t.riderGender === user.gender))
+      .filter((p) => !p.sameGenderOnly || (user.gender === "WOMAN" && approvedTrips(p).every((t) => t.riderGender === "WOMAN")))
       .filter((p) => !p.appSplitOnly || user.payApps.includes("UBER"))
       .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)

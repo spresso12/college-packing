@@ -85,25 +85,23 @@ type Point = { lat: number; lng: number; name: string };
 type Pickup = Point | "current";
 
 /**
- * Opens the Uber app (or m.uber.com) with pickup and drop-off filled in.
- * Pickup is normally the meeting spot's curb point; "current" (used only
- * when no spot is set) lets the app use the phone's GPS.
+ * Opens the Uber app (or m.uber.com in a browser) with pickup and drop-off
+ * filled in. Pickup is normally the meeting spot's curb point; "current"
+ * (used only when no spot is set) lets Uber use the phone's GPS.
+ *
+ * Uses Uber's current universal link (developer.uber.com/docs/deep-linking):
+ *   https://m.uber.com/looking?pickup={...}&drop[0]={...}
+ * where each place is a small JSON object: latitude, longitude, and a name
+ * (addressLine1). Unlike the older /ul/ link, the website keeps the places
+ * too, not just the phone app.
  */
 export function uberLink(pickup: Pickup, dropoff: Point): string {
-  const q = new URLSearchParams({ action: "setPickup" });
-  if (pickup === "current") {
-    q.set("pickup", "my_location");
-  } else {
-    q.set("pickup[latitude]", String(pickup.lat));
-    q.set("pickup[longitude]", String(pickup.lng));
-    q.set("pickup[nickname]", pickup.name);
-    q.set("pickup[formatted_address]", pickup.name);
-  }
-  q.set("dropoff[latitude]", String(dropoff.lat));
-  q.set("dropoff[longitude]", String(dropoff.lng));
-  q.set("dropoff[nickname]", dropoff.name);
-  q.set("dropoff[formatted_address]", dropoff.name);
-  return `https://m.uber.com/ul/?${q.toString()}`;
+  const place = (p: Point) => JSON.stringify({ latitude: p.lat, longitude: p.lng, addressLine1: p.name });
+  const q = new URLSearchParams();
+  q.set("pickup", pickup === "current" ? "my_location" : place(pickup));
+  q.set("drop[0]", place(dropoff));
+  // URLSearchParams writes spaces as "+", which Uber shows literally: use %20.
+  return `https://m.uber.com/looking?${q.toString().replace(/\+/g, "%20")}`;
 }
 
 /** Opens the Lyft app (or lyft.com) with the destination filled in. Without a pickup, Lyft uses your current location. */

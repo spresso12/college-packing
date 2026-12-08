@@ -35,8 +35,9 @@ type Props = {
   campusSpots: CampusSpotOption[];
   campusLabel: string;
   campus: LatLng; // the school's center, for the fare estimate
-  // e.g. "women": shown as "Only ride with other women". Null if no gender in the profile.
-  sameGenderLabel: string | null;
+  // Women-only rides: only women see the box (gender is private, in the profile).
+  canWomenOnly: boolean;
+  hasGender: boolean;
   payApps: string[]; // from the profile
   payAppsText: string; // "Uber, Venmo"
   today: string; // YYYY-MM-DD in the school's timezone
@@ -70,7 +71,7 @@ export type TripFormValues = {
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, campus, sameGenderLabel, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
+  hotspots, campusSpots, campusLabel, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -349,19 +350,21 @@ export function TripForm({
         <p className="hint">Every student at your school sees this. No phone numbers or addresses.</p>
       </div>
 
-      {/* ── Same-gender ride (optional) ── */}
-      <div className="rounded-xl bg-stone-50 p-3">
-        {sameGenderLabel ? (
+      {/* ── Women-only ride (optional, women only) ── */}
+      {canWomenOnly ? (
+        <div className="rounded-xl bg-stone-50 p-3">
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="sameGenderOnly" defaultChecked={initial?.sameGenderOnly} className="mt-0.5" />
-            <span>Only ride with other {sameGenderLabel}</span>
+            <span>Women only: only ride with other women</span>
           </label>
-        ) : (
-          <p className="text-xs text-stone-500">
-            Want a same-gender ride? Add your gender (private) in your <a href="/profile" className="text-brand-600 underline">profile</a>.
+        </div>
+      ) : (
+        !hasGender && (
+          <p className="rounded-xl bg-stone-50 p-3 text-xs text-stone-500">
+            Want a women-only ride? Add your gender (private) in your <a href="/profile" className="text-brand-600 underline">profile</a>.
           </p>
-        )}
-      </div>
+        )
+      )}
 
       {/* ── Paying (from the profile) ── */}
       <div className="space-y-2 rounded-xl bg-stone-50 p-3 text-sm">

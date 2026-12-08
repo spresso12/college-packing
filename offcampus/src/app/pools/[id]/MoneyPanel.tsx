@@ -29,6 +29,7 @@ import {
 import { Banknote, Car, Check, CircleCheck, CreditCard, Timer, TriangleAlert } from "lucide-react";
 import { Ico } from "@/components/icons";
 import { PayHandleField } from "./PayHandleField";
+import { SaveButton } from "@/components/SaveButton";
 
 type Props = {
   pool: PoolWithMembers;
@@ -257,7 +258,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                   <a href={ZELLE_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Zelle ↗</a>
                 </div>
                 <p className="hint">Only riders in this pool see these.</p>
-                <button type="submit" className="btn-secondary w-full py-2">Save</button>
+                <SaveButton className="btn-secondary w-full py-2" />
               </form>
             </details>
           )}
@@ -286,7 +287,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                     )}
                   </span>
                 </label>
-                <button type="submit" className="btn-secondary w-full py-2">Save</button>
+                <SaveButton className="btn-secondary w-full py-2" />
               </form>
             </details>
           )}
@@ -484,7 +485,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
               <form action={updateFare} className="mt-3 flex gap-2">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <input name="fare" inputMode="decimal" required placeholder="Final fare, e.g. 61.20" className="input flex-1 py-2" aria-label="Final fare" />
-                <button type="submit" className="btn-secondary px-3 py-2">Update</button>
+                <SaveButton>Update</SaveButton>
               </form>
               <form action={undoBooking} className="mt-3">
                 <input type="hidden" name="poolId" value={pool.id} />

@@ -6,6 +6,7 @@
 // Errors come back as ?error=<code> on the page; codes are explained in
 // POOL_ERRORS (src/app/pools/errors.ts).
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -26,6 +27,15 @@ const MAX_PENDING_REQUESTS = 5;
 
 function fail(path: string, code: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${code}`);
+}
+
+
+/**
+ * Done: refresh the pool page in place. No redirect, so the page doesn't jump
+ * back to the top and you stay where you clicked Save.
+ */
+function stay(poolId: string): void {
+  revalidatePath(`/pools/${poolId}`);
 }
 
 /**
@@ -116,7 +126,7 @@ export async function requestToJoin(formData: FormData) {
       payApps: user.payApps,
       listed: false,
     };
-    // Check it fits (seats, luggage, same-gender, Uber-only) before saving anything.
+    // Check it fits (seats, luggage, women-only, Uber-only) before saving anything.
     const fit = checkGroup([...groupTrips, { ...draft, id: "new", userId: user.id }]);
     if (!fit.ok) fail(backTo, fit.reason);
     myTrip = await prisma.trip.create({ data: { ...draft, userId: user.id } });
@@ -353,7 +363,7 @@ export async function setPickup(formData: FormData) {
       await tx.pool.update({ where: { id: pool.id }, data: { pickupAuto: true, pickupSpot: null } });
       await applyAutoMeetingSpot(tx, pool.id);
     });
-    redirect(`${poolPath}?pickup=1#meet`);
+    return stay(pool.id);
   }
 
   // Work out the spot's name and map point from what was picked.
@@ -416,7 +426,7 @@ export async function setPickup(formData: FormData) {
       url: poolPath,
     }),
   );
-  redirect(`${poolPath}?pickup=1`);
+  stay(pool.id);
 }
 
 /**
@@ -438,7 +448,7 @@ export async function setCarSize(formData: FormData) {
   const poolPath = `/pools/${pool.id}`;
   const isMember = pool.members.some((m) => m.userId === user.id && m.status === "APPROVED");
   if (!isMember || (pool.creatorId !== user.id && pool.bookerId !== user.id)) fail(poolPath, "not_car_chooser");
-  if (size === pool.carSize) redirect(poolPath);
+  if (size === pool.carSize) return;
   if (size === "STANDARD" && approvedTrips(pool).some((t) => t.wantsXl)) fail(poolPath, "xl_requested");
   if (size === "STANDARD" && !fitsInOneCar(approvedTrips(pool), "STANDARD").ok) fail(poolPath, "car_too_small");
 
@@ -454,5 +464,5 @@ export async function setCarSize(formData: FormData) {
         : `${user.firstName} switched back to a regular car (up to ${CARS.STANDARD.passengers} riders).`,
     );
   });
-  redirect(`${poolPath}?car=1`);
+  stay(pool.id);
 }

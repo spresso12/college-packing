@@ -6,6 +6,7 @@
 // so that everyone can see who has paid, and a rider who never pays gets a
 // lower reliability score that future matches can see.
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import type { SplitMethod } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
@@ -20,6 +21,15 @@ import { forMembers, queueNotifications } from "@/lib/notify";
 
 function fail(poolId: string, code: string): never {
   redirect(`/pools/${poolId}?error=${code}#money`);
+}
+
+
+/**
+ * Done: refresh the pool page in place. No redirect, so the page doesn't jump
+ * back to the top and you stay where you clicked Save.
+ */
+function stay(poolId: string): void {
+  revalidatePath(`/pools/${poolId}`);
 }
 
 /** True once the ride was booked (including after it's over), so riders can still pay up. */
@@ -55,7 +65,7 @@ export async function sharePhoneWithBooker(formData: FormData) {
     await tx.user.update({ where: { id: user.id }, data: { phone } });
     await tx.poolMember.update({ where: { id: me.id }, data: { sharePhone: true } });
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /**
@@ -87,7 +97,7 @@ export async function setPayDirect(formData: FormData) {
   if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
   if (pool.bookerId === user.id) fail(poolId, "not_member");
   const direct = formData.get("direct") === "1";
-  if (direct === me.payDirect) redirect(`/pools/${poolId}#money`);
+  if (direct === me.payDirect) return stay(poolId);
   const bookerUser = pool.members.find((m) => m.userId === pool.bookerId)?.user;
   // Paying directly needs a shared Venmo / Cash App / Zelle; Split Fare needs Uber.
   if (direct && bookerUser && !canSendTo(user, bookerUser)) fail(poolId, "no_shared_app");
@@ -105,7 +115,7 @@ export async function setPayDirect(formData: FormData) {
         : `${user.firstName} will use Uber Split Fare after all.`,
     );
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** The booker saves how riders can pay them back (any split method). */
@@ -117,7 +127,7 @@ export async function savePayHandles(formData: FormData) {
   const handles = readHandles(formData, poolId);
   if (!handles.payVenmo && !handles.payCashtag && !handles.payZelle) fail(poolId, "no_handle");
   await prisma.pool.update({ where: { id: poolId }, data: handles });
-  redirect(`/pools/${poolId}?handles=1#money`);
+  stay(poolId);
 }
 
 /** The booker picks Uber Split Fare or "pay me back", plus their payment handles. */
@@ -147,7 +157,7 @@ export async function setSplitMethod(formData: FormData) {
       await postSystemMessage(tx, poolId, user.id, `${user.firstName} changed how we split the fare: ${how}.`);
     }
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** The booker booked the ride in Uber/Lyft. Locks the pool. */
@@ -217,7 +227,7 @@ export async function updateFare(formData: FormData) {
     await tx.pool.update({ where: { id: poolId }, data: { actualFareCents: fare } });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} updated the fare to ${formatDollars(fare)}`);
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** The booking fell through: unlock the pool (only if nobody has paid yet). */
@@ -234,7 +244,7 @@ export async function undoBooking(formData: FormData) {
     await syncPool(tx, poolId); // sets OPEN/FULL and asks everyone to confirm again
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} cancelled the booking. The pool is open again.`);
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** A rider says "I accepted the Split Fare" / "I paid the booker". */
@@ -243,14 +253,14 @@ export async function markPaid(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const { pool, me } = await loadMemberPool(user, poolId);
   if (!isBooked(pool)) fail(poolId, "not_booked");
-  if (me.paidAt) redirect(`/pools/${poolId}#money`);
+  if (me.paidAt) return stay(poolId);
 
   await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: me.id }, data: { paidAt: new Date() } });
     const what = pool.splitMethod === "UBER_SPLIT_FARE" ? "accepted the Split Fare" : "paid their share";
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} says they ${what}`);
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** The booker confirms a rider's payment arrived. Undoes a "didn't pay" flag. */
@@ -270,7 +280,7 @@ export async function confirmPayment(formData: FormData) {
     });
     if (member.paymentFlaggedAt) await removeUnpaidPenalty(tx, member.userId, poolId);
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /**
@@ -287,7 +297,7 @@ export async function flagUnpaid(formData: FormData) {
   if (pool.windowStart > new Date()) fail(poolId, "too_early");
   const member = approvedMembers(pool).find((m) => m.id === memberId && m.userId !== user.id);
   if (!member || member.paymentConfirmedAt) fail(poolId, "not_member");
-  if (member.paymentFlaggedAt) redirect(`/pools/${poolId}#money`);
+  if (member.paymentFlaggedAt) return stay(poolId);
   // Optional: what happened, in the booker's words. Only moderators see it.
   const note = String(formData.get("note") ?? "").trim().slice(0, 500);
 
@@ -303,7 +313,7 @@ export async function flagUnpaid(formData: FormData) {
     });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${member.user.firstName} hasn't paid their share yet`);
   });
-  redirect(`/pools/${poolId}#money`);
+  stay(poolId);
 }
 
 /** Gives back the points taken by an "unpaid" flag (when the payment turns up). */

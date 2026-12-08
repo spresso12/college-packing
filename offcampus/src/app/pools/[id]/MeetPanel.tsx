@@ -13,6 +13,7 @@ import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions"
 import { MeetCode } from "./MeetCode";
 import { Car, Lock, MapPin } from "lucide-react";
 import { Ico } from "@/components/icons";
+import { SaveButton } from "@/components/SaveButton";
 
 type Props = { pool: PoolWithMembers; meId: string; timeZone: string; now?: Date };
 
@@ -125,7 +126,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
             placeholder="e.g. red jacket, big blue suitcase"
             className="input flex-1"
           />
-          <button type="submit" className="btn-secondary px-3 py-2">Save</button>
+          <SaveButton />
         </div>
       </form>
     </section>
