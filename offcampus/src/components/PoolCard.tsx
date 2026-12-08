@@ -34,15 +34,14 @@ export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember
   const others = members.filter((m) => m.userId !== meId).map((m) => ({ name: m.user.firstName, score: shownScore(m.user) }));
   const lateNight = isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, timeZone);
 
-  // The status, in plain words.
-  const status =
-    pool.status === "BOOKED" ? (
-      <StatusChip tone="good">Booked</StatusChip>
-    ) : isMember ? (
-      <StatusChip tone="good">Matched</StatusChip>
-    ) : (
-      <StatusChip tone="brand">Group · {seats} seat{seats === 1 ? "" : "s"} open</StatusChip>
-    );
+  // The status, in plain words, always with the seats left so nobody thinks a
+  // ride is full when it isn't. (OffCampus doesn't book cars, so no "Booked".)
+  const seatsText = seats > 0 ? `${seats} seat${seats === 1 ? "" : "s"} open` : "Full";
+  const status = isMember ? (
+    <StatusChip tone="good">Matched · {seatsText}</StatusChip>
+  ) : (
+    <StatusChip tone="brand">Group · {seatsText}</StatusChip>
+  );
 
   return (
     <Link href={`/pools/${pool.id}`} className="card block py-3 transition hover:border-brand-300">

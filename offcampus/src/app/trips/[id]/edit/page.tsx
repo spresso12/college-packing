@@ -23,7 +23,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
   if (!trip) notFound();
   if (!["OPEN", "POOLED"].includes(trip.status) || trip.latestDeparture < new Date()) redirect(`/trips/${trip.id}`);
 
-  // In a pool with other riders? Then the destination is locked, and a booked ride can't change.
+  // In a pool with other riders? Then the destination is locked, and a ride that's all set can't change.
   const pool = await prisma.pool.findFirst({
     where: { status: { in: [...ACTIVE_POOL_STATUSES] }, members: { some: { tripId: trip.id, status: "APPROVED" } } },
     select: { id: true, status: true, _count: { select: { members: { where: { status: "APPROVED" } } } } },
@@ -90,7 +90,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
       </div>
       {pool?.status === "BOOKED" && inPoolWithOthers ? (
         <div className="card text-sm text-stone-700">
-          Your ride is booked, so this trip can&apos;t change. Message your pool in the{" "}
+          Your ride is all set, so this trip can&apos;t change. Message your pool in the{" "}
           <Link href={`/messages/${pool.id}`} className="font-semibold text-brand-600 underline">group chat</Link>.
         </div>
       ) : (

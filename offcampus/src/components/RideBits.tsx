@@ -19,7 +19,7 @@ import { ReliabilityScore } from "@/components/ReliabilityScore";
 export type Tone = "good" | "waiting" | "brand" | "quiet";
 
 const TONES: Record<Tone, string> = {
-  good: "bg-emerald-50 text-emerald-800 ring-emerald-200", // matched, booked
+  good: "bg-emerald-50 text-emerald-800 ring-emerald-200", // matched
   waiting: "bg-amber-50 text-amber-900 ring-amber-200", // looking, requested
   brand: "bg-brand-50 text-brand-800 ring-brand-200", // an open group you can join
   quiet: "bg-stone-100 text-stone-600 ring-stone-200", // cancelled, done
