@@ -122,7 +122,9 @@ export default async function BoardPage({
       </section>
 
       {/* 2. Everything coming up, to look around. */}
-      <h2 className="section-title -mb-4">All upcoming rides</h2>
+      {/* A bigger heading than the day titles below, so it reads as their parent.
+          (No negative margin: that pulled it on top of the first day's title.) */}
+      <h2 className="text-xl font-bold text-stone-900">All upcoming rides</h2>
 
       {groups.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">

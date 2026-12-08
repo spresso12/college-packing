@@ -403,8 +403,8 @@ export function TripForm({
             </div>
           ) : (
             <div className="rounded-2xl border border-stone-200 bg-stone-50 p-4">
-              <p className="font-semibold text-stone-900">No ride yet.</p>
-              <p className="text-sm text-stone-700">Add a few details below and post yours. We&apos;ll tell you when someone joins.</p>
+              <p className="text-lg font-bold text-stone-900">No existing rides yet.</p>
+              <p className="text-sm text-stone-700">Be the first: add a few details below and post yours. We&apos;ll tell you when someone joins.</p>
             </div>
           )}
         </section>
