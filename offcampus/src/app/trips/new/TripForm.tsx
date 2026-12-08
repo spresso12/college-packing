@@ -20,6 +20,8 @@ export type HotspotOption = {
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
   // Coming back: the exact spot riders meet at this place, e.g. "Trader Joe's front door".
   pickupSpot: { name: string; note: string | null } | null;
+  // Airports, coming back: the exact sign to meet at, per terminal.
+  terminalSpots: Record<string, { spot: string; note: string }>;
   lat: number;
   lng: number;
 };
@@ -223,27 +225,23 @@ export function TripForm({
             </button>
           </div>
         ) : (
-          <div className="space-y-2">
-            {/* One row per place: its name, and under it the exact street
-                address, so it's clear which Trader Joe's / Target / ... it is. */}
+          <div className="flex flex-wrap gap-2">
+            {/* Just the names here. The exact street address shows once you
+                pick one (in the box above), so this list stays short. */}
             {hotspots.map((h) => (
               <button
                 key={h.id}
                 type="button"
                 onClick={() => setDestination({ kind: "hotspot", hotspot: h })}
-                className="flex w-full items-start gap-2 rounded-xl border border-stone-300 bg-white px-3 py-2 text-left text-sm hover:border-brand-400"
+                className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-brand-400"
               >
-                <CategoryIcon category={h.category} className="mt-0.5" />
-                <span>
-                  <span className="block font-medium text-stone-900">{h.name}</span>
-                  {h.address && <span className="block text-stone-600">{h.address}</span>}
-                </span>
+                <CategoryIcon category={h.category} className="mr-1" />{h.name}
               </button>
             ))}
             <button
               type="button"
               onClick={() => setSearching(true)}
-              className="w-full rounded-xl border border-dashed border-brand-400 px-3 py-2 text-left text-sm font-semibold text-brand-600"
+              className="rounded-full border border-dashed border-brand-400 px-3 py-1.5 text-sm font-semibold text-brand-600"
             >
               <Ico as={Search} className="mr-1" />Somewhere else…
             </button>
@@ -310,8 +308,18 @@ export function TripForm({
             <option value="">{direction === "FROM_CAMPUS" ? "Not sure yet" : "Choose a terminal"}</option>
             {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
-          {direction === "TO_CAMPUS" && (
+          {direction === "TO_CAMPUS" && !(terminal && destination?.kind === "hotspot" && destination.hotspot.terminalSpots[terminal]) && (
             <p className="hint">You&apos;ll meet the others at this terminal, so you only see riders arriving there too.</p>
+          )}
+          {/* The exact sign everyone at this terminal meets at. */}
+          {direction === "TO_CAMPUS" && terminal && destination?.kind === "hotspot" && destination.hotspot.terminalSpots[terminal] && (
+            <div className="mt-2 rounded-xl border border-stone-200 bg-stone-50 p-3 text-sm">
+              <p className="font-semibold text-stone-900">
+                <Ico as={MapPin} className="mr-1" />Meet at: {destination.hotspot.terminalSpots[terminal].spot}
+              </p>
+              <p className="mt-0.5 text-stone-700">{destination.hotspot.terminalSpots[terminal].note}</p>
+              <p className="mt-1 text-stone-600">You only see riders arriving at {terminal} too.</p>
+            </div>
           )}
         </div>
       )}

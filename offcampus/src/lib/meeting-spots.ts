@@ -2,7 +2,7 @@
 // automatic pick (see autoMeetingSpot in meetup.ts for the rules).
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { haversineKm } from "./geo";
-import { airportMeetNote, autoMeetingSpot, NEARBY_SPOT_KM, spotNote } from "./meetup";
+import { airportMeetSpot, autoMeetingSpot, NEARBY_SPOT_KM, spotNote } from "./meetup";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -67,9 +67,10 @@ export async function applyAutoMeetingSpot(db: Db, poolId: string) {
     const spot = [...campusSpots, ...placeSpots].find((s) => s.id === pick.spotId)!;
     next = { pickupSpot: spot.name, pickupNote: spotNote(spot), pickupLat: spot.lat, pickupLng: spot.lng };
   } else {
+    const at = airportMeetSpot(pool.hotspot!, pick.terminal);
     next = {
-      pickupSpot: `${pool.hotspot!.name}, ${pick.terminal} arrivals`,
-      pickupNote: airportMeetNote(pool.hotspot!.slug, pick.terminal),
+      pickupSpot: at.spot,
+      pickupNote: at.note,
       pickupLat: pool.hotspot!.lat,
       pickupLng: pool.hotspot!.lng,
     };

@@ -16,7 +16,7 @@ import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
-import { airportMeetNote, MEET_THEN_CALL, meetingSpotMessage, spotNote } from "@/lib/meetup";
+import { airportMeetSpot, MEET_THEN_CALL, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { CARS, fitsInOneCar, MAX_PARTY, type CarSize } from "@/lib/vehicle";
@@ -383,8 +383,9 @@ export async function setPickup(formData: FormData) {
   } else if (spot.startsWith("terminal:") && pool.direction === "TO_CAMPUS") {
     const terminal = spot.slice("terminal:".length);
     if (!pool.hotspot?.terminals.includes(terminal)) fail(poolPath, "pickup_spot");
-    pickup = { pickupSpot: `${pool.hotspot.name}, ${terminal} arrivals`, pickupLat: pool.hotspot.lat, pickupLng: pool.hotspot.lng };
-    defaultNote = airportMeetNote(pool.hotspot.slug, terminal);
+    const at = airportMeetSpot(pool.hotspot, terminal);
+    pickup = { pickupSpot: at.spot, pickupLat: pool.hotspot.lat, pickupLng: pool.hotspot.lng };
+    defaultNote = at.note;
   } else if (spot === "other") {
     // Somewhere specific: both a landmark ("In front of Blue Bottle Coffee")
     // and the street the car stops on, so nobody has to guess.

@@ -31,34 +31,59 @@ export const AIRPORT_MEET_NOTE =
   "Meet at baggage claim, then walk together to the rideshare pickup zone (follow the \"Rideshare\" signs). Once you're all there, one of you calls the Uber or Lyft.";
 
 /**
- * Exactly where riders coming back meet at each airport terminal: baggage
- * claim first, then the terminal's rideshare pickup. Keyed by hotspot slug,
- * then terminal name (these must match the terminals in prisma/schools.ts).
- * Zones come from SFO's and SJC's rideshare pages (checked Dec 2026); the
- * Uber/Lyft app always shows the exact zone on the day.
+ * Exactly where riders coming back meet at each airport terminal: ONE sign
+ * at that terminal's rideshare pickup, so everyone stands in the same place.
+ * Once you're all there, one of you calls the Uber or Lyft right from that spot.
+ * Keyed by hotspot slug, then terminal name (must match prisma/schools.ts).
+ * Zones from SFO's "Lyft/Uber/Wingz Rides" page and SJC's "App-Based
+ * Rideshares" page (checked Dec 2026). The app may assign a zone a few steps
+ * away; walk there together after you've met.
  */
-const AIRPORT_PICKUPS: Record<string, Record<string, string>> = {
+export type TerminalSpot = { spot: string; note: string };
+const AIRPORT_PICKUPS: Record<string, Record<string, TerminalSpot>> = {
   sfo: {
-    "Terminal 1":
-      "Meet at Terminal 1 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone A or B). Once you're all there, one of you calls the Uber or Lyft.",
-    "Terminal 2":
-      "Meet at Terminal 2 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone C or D). Once you're all there, one of you calls the Uber or Lyft.",
-    "Terminal 3":
-      "Meet at Terminal 3 baggage claim. Then follow the \"Ride App Pickup\" signs together to Level 5 of the Domestic Garage (Zone E or F). Once you're all there, one of you calls the Uber or Lyft.",
-    International:
-      "Meet at International Terminal baggage claim. Then go up to the Departures level and cross to the center island (Zones 14 to 17). Once you're all there, one of you calls the Uber or Lyft.",
+    "Terminal 1": {
+      spot: "SFO Terminal 1: Domestic Garage Level 5, Zone B sign",
+      note: "Get your bags at Terminal 1 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone B sign.",
+    },
+    "Terminal 2": {
+      spot: "SFO Terminal 2: Domestic Garage Level 5, Zone D sign",
+      note: "Get your bags at Terminal 2 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone D sign.",
+    },
+    "Terminal 3": {
+      spot: "SFO Terminal 3: Domestic Garage Level 5, Zone E sign",
+      note: "Get your bags at Terminal 3 baggage claim, then follow the \"Ride App Pickup\" signs to the Domestic Garage and take the elevator to Level 5. Wait by the Zone E sign.",
+    },
+    International: {
+      spot: "SFO International Terminal: Departures level, center island, Zone 14 sign",
+      note: "Get your bags at International Terminal baggage claim, then go up to the Departures (ticketing) level and cross to the center island of the roadway. Wait by the Zone 14 sign.",
+    },
   },
   sjc: {
-    "Terminal A":
-      "Meet at Terminal A baggage claim. Then walk out to the arrivals curb, Stop 1 on the Ground Transportation Island. Once you're all there, one of you calls the Uber or Lyft.",
-    "Terminal B":
-      "Meet at Terminal B baggage claim. Then walk out to the arrivals curb just past baggage claim (Uber: Stop 8, Lyft: Stop 10). Once you're all there, one of you calls the Uber or Lyft.",
+    "Terminal A": {
+      spot: "SJC Terminal A: Ground Transportation Island, Stop 1 sign",
+      note: "Get your bags at Terminal A baggage claim, walk out to the arrivals curb and cross to the Ground Transportation Island. Wait by the Stop 1 sign.",
+    },
+    "Terminal B": {
+      spot: "SJC Terminal B: arrivals curb, Stop 8 sign",
+      note: "Get your bags at Terminal B baggage claim and walk out to the arrivals curb, just past baggage claim. Wait by the Stop 8 sign (Lyft picks up at Stop 10, a few steps along).",
+    },
   },
 };
 
+/** Every terminal's meeting spot at one airport, e.g. for the ride form. */
+export function terminalSpots(airportSlug: string | null | undefined): Record<string, TerminalSpot> {
+  return (airportSlug && AIRPORT_PICKUPS[airportSlug]) || {};
+}
+
+/** The exact meeting spot at one terminal, or a general one if we don't have it. */
+export function airportMeetSpot(airport: { slug: string; name: string }, terminal: string): TerminalSpot {
+  return AIRPORT_PICKUPS[airport.slug]?.[terminal] ?? { spot: `${airport.name}, ${terminal} arrivals`, note: AIRPORT_MEET_NOTE };
+}
+
 /** The meeting note for one airport terminal, or the general one if we don't have it. */
 export function airportMeetNote(airportSlug: string | null | undefined, terminal: string): string {
-  return (airportSlug && AIRPORT_PICKUPS[airportSlug]?.[terminal]) || AIRPORT_MEET_NOTE;
+  return (airportSlug && AIRPORT_PICKUPS[airportSlug]?.[terminal]?.note) || AIRPORT_MEET_NOTE;
 }
 
 type SpotLite = { id: string; sortOrder: number; name: string };
