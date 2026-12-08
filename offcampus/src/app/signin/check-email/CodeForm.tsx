@@ -11,7 +11,7 @@ export function CodeForm() {
   }, [state]);
   return (
     <form action={action} className="card space-y-3 text-left">
-      <label htmlFor="code" className="label">Or type the code</label>
+      <label htmlFor="code" className="label">Code:</label>
       <input
         id="code"
         name="code"
