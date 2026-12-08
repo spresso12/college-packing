@@ -4,7 +4,7 @@
 //   Today · 12:45 AM                        [Matched]   <- when + status
 //   Stanford → San Francisco International Airport      <- where (bold, black)
 //   ───────────────────────────────────────────
-//   (T)(S) You and Sia · 2 seats left    ~$23–34 each   <- who + price
+//   (T)(S) You and Sia · 2 seats left                  <- who
 //   [Women only] [UberXL]                               <- only tags that matter
 //
 // Readable on purpose, and compact (the board lists many): three text sizes

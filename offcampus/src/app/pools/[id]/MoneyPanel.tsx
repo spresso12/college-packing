@@ -2,14 +2,13 @@ import Link from "next/link";
 // "Booking & paying" on the pool page (members only).
 //
 // Before booking:  the app has already picked who books (chooseBooker in
-//                  lib/pools.ts). Everyone sees their estimated share. For Uber
+//                  lib/pools.ts). Shares are worked out from the real fare. For Uber
 //                  Split Fare, riders share their number with the booker.
 // After booking:   riders accept the Split Fare (or pay the booker) AT THE
 //                  MEETING SPOT, before getting in the car, tap "I paid", and
 //                  the booker confirms or reports who didn't.
 import type { PoolWithMembers } from "@/lib/pools";
-import { approvedMembers, shareFor } from "@/lib/pools";
-import { formatRange } from "@/lib/cost";
+import { approvedMembers } from "@/lib/pools";
 import { formatDollars } from "@/lib/trips";
 import { cashAppLink, formatPhone, lyftLink, splitFare, uberLink, venmoLink } from "@/lib/payments";
 import { canSendTo, payBackWorks, paysBookerDirectly, possibleBookers, uberSplitWorks } from "@/lib/pay-paths";
@@ -62,10 +61,8 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
   const paysDirect = (m: (typeof members)[number]) => paysBookerDirectly({ payApps: m.user.payApps, payDirect: m.payDirect });
   const name = (m: (typeof members)[number]) => (m.userId === meId ? "You" : m.user.firstName);
 
-  // Estimated share per person, times the seats this rider takes.
-  const perPerson = shareFor(trips, campus, pool.carSize).perPerson;
-  const myEstimate = { low: perPerson.low * me.trip!.partySize, high: perPerson.high * me.trip!.partySize };
-  // Exact amounts once the booker has entered the real fare.
+  // Exact amounts once the booker has entered the real fare. (No estimates
+  // before that: the price is whatever Uber/Lyft charges.)
   const exact =
     pool.actualFareCents != null
       ? splitFare(pool.actualFareCents, members.map((m) => ({ userId: m.userId, partySize: m.trip!.partySize })), booker.userId)
@@ -185,7 +182,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
           {iPayBooker && (
             <div className="space-y-2 rounded-xl bg-stone-50 p-3">
               <p className="font-medium">Pay {booker.user.firstName} back</p>
-              <PayButtons pool={pool} cents={undefined} bookerName={booker.user.firstName ?? "the booker"} estimate={formatRange(myEstimate)} />
+              <PayButtons pool={pool} cents={undefined} bookerName={booker.user.firstName ?? "the booker"} />
             </div>
           )}
 
@@ -329,7 +326,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, savedHandles, campus }
                 </p>
               )}
               <p className="font-medium">
-                Your share: {owed(meId) != null ? formatDollars(owed(meId)!) : `about ${formatRange(myEstimate)}`}
+                Your share: {owed(meId) != null ? formatDollars(owed(meId)!) : "shown once the fare is entered"}
               </p>
               {me.paymentConfirmedAt ? (
                 <p className="text-emerald-700"><Ico as={Check} className="mr-1" />{booker.user.firstName} confirmed your payment.</p>
@@ -436,18 +433,16 @@ const ZELLE_HOME = "https://www.zellepay.com/";
 /**
  * Venmo / Cash App / Zelle buttons for paying the booker back. Each one opens
  * the app with the booker's username filled in, and the amount too once the
- * fare is known (`cents`). Before that, `estimate` says roughly how much.
+ * fare is known (`cents`).
  */
 function PayButtons({
   pool,
   cents,
   bookerName,
-  estimate,
 }: {
   pool: PoolWithMembers;
   cents: number | undefined;
   bookerName: string;
-  estimate?: string;
 }) {
   const note = `OffCampus ride to ${pool.placeName}`;
   if (!pool.payVenmo && !pool.payCashtag && !pool.payZelle) {
@@ -484,7 +479,7 @@ function PayButtons({
           </p>
         </div>
       )}
-      {cents == null && estimate && <p className="hint">About {estimate}. Exact amount after booking.</p>}
+      {cents == null && <p className="hint">The exact amount shows here after booking.</p>}
     </div>
   );
 }

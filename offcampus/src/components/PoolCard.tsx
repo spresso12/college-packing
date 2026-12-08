@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, shareFor, type PoolWithMembers } from "@/lib/pools";
+import { approvedMembers, approvedTrips, type PoolWithMembers } from "@/lib/pools";
 import { seatsLeft } from "@/lib/vehicle";
-import { formatRange } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
 import { Car, CreditCard, Moon } from "lucide-react";
 import { CategoryIcon } from "@/components/icons";
@@ -14,10 +13,9 @@ type Props = {
   home: string;
   pool: PoolWithMembers;
   timeZone: string;
-  campus: { lat: number; lng: number };
   showDay?: boolean;
   note?: string; // e.g. "Fits your trip"
-  isMember?: boolean; // show "your share" instead of "if you join"
+  isMember?: boolean; // you are in this ride (shows seats left)
   meId?: string; // shows me as "You" in the riders line
 };
 
@@ -26,16 +24,12 @@ type Props = {
  * Layout (compact, since the board lists many): the leave time biggest, then
  * where it's going, then who's riding and the price. Same order as TripCard (see RideBits.tsx).
  */
-export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, isMember = false, meId }: Props) {
+export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember = false, meId }: Props) {
   const members = approvedMembers(pool);
   const trips = approvedTrips(pool);
   const { from, to } = routeLabel(pool.direction, pool.placeName, home);
   const seats = seatsLeft(trips, pool.carSize);
   const leaveAt = pool.pickupTime ?? pool.windowStart;
-  // Members see today's split; visitors see the split if one more person joined.
-  const share = isMember
-    ? shareFor(trips, campus, pool.carSize).perPerson
-    : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus, pool.carSize).perPerson;
   const others = members.filter((m) => m.userId !== meId).map((m) => ({ name: m.user.firstName, score: m.user.reliabilityScore }));
   const lateNight = isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, timeZone);
 
@@ -77,11 +71,6 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
             {isMember && seats > 0 && ` · ${seats} seat${seats === 1 ? "" : "s"} left`}
           </p>
         </div>
-        <p className="shrink-0 text-right text-stone-900">
-          {/* One line: "~$15–23 each" (yours) or "~$15–23 if you join" (your cost). */}
-          <span className="font-semibold">~{formatRange(share)}</span>{" "}
-          {isMember ? "each" : <span className="text-stone-600">if you join</span>}
-        </p>
       </div>
 
       {(note || pool.carSize === "XL" || pool.appSplitOnly || pool.sameGenderOnly || lateNight) && (

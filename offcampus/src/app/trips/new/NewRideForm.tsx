@@ -51,7 +51,6 @@ export async function NewRideForm({ user, params }: { user: Awaited<ReturnType<t
       hasGender={user.gender !== null}
       campusLabel={user.school.shortName}
       shuttle={shuttleOf(user.school)}
-      campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
       today={today}
       maxDate={addDays(today, MAX_DAYS_AHEAD)}
       firstName={user.firstName}

@@ -65,7 +65,6 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
     }),
   ]);
 
-  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   // Requests waiting for MY answer (I'm the organizer).
   const needsAnswer = myPools.filter((p) => p.creatorId === user.id && p.members.some((m) => m.status === "REQUESTED"));
   const realPools = myPools.filter((p) => approvedMembers(p).length >= 2);
@@ -78,7 +77,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
     ...realPools.map((p) => ({
       at: p.pickupTime ?? p.windowStart,
       key: `pool-${p.id}`,
-      card: <PoolCard home={user.school.shortName} pool={p} timeZone={tz} campus={campus} showDay isMember meId={user.id} />,
+      card: <PoolCard home={user.school.shortName} pool={p} timeZone={tz} showDay isMember meId={user.id} />,
     })),
     ...sentRequests.map((r) => ({
       at: r.pool.pickupTime ?? r.pool.windowStart,

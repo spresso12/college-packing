@@ -5,11 +5,10 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow, localTimeString } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, poolInclude, ridersIn, shareFor } from "@/lib/pools";
+import { approvedMembers, approvedTrips, poolInclude, ridersIn } from "@/lib/pools";
 import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { checkGroup } from "@/lib/matching";
 import { CARS, fitsInOneCar, seatsLeft } from "@/lib/vehicle";
-import { formatRange } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
 import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
@@ -66,7 +65,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     (isOrganizer || pool.bookerId === user.id) &&
     pool.carSize === "XL" &&
     fitsInOneCar(trips, "STANDARD").ok;
-  const { perPerson } = shareFor(trips, campus, pool.carSize);
   const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);
 
   // Meeting spots the organizer can choose from: campus spots when leaving
@@ -199,10 +197,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         </p>
       </div>
 
-      {/* Cost (an estimate) and the car, in one short row. */}
+      {/* Who's riding and the car, in one short row. (No price estimate.) */}
       <section className="card flex flex-wrap items-center justify-between gap-2 py-3">
         <p>
-          <strong className="text-lg text-stone-900">~{formatRange(perPerson)}</strong> each · {ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}
+          <strong className="text-lg text-stone-900">{ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}</strong>
         </p>
         <div className="flex items-center gap-2 text-stone-700">
           <span><Ico as={Car} className="mr-1" />{CARS[pool.carSize].name}</span>
@@ -276,7 +274,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           <h2 className="font-semibold">Requests to join ({requests.length})</h2>
           {requests.map((r) => {
             const result = checkGroup([...trips, r.trip!], pool.carSize);
-            const after = shareFor([...trips, r.trip!], campus, pool.carSize).perPerson;
             return (
               <div key={r.id} className="space-y-2 rounded-xl bg-stone-50 p-3 text-sm">
                 <div className="flex items-center gap-3">
@@ -303,7 +300,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 </div>
                 {result.ok ? (
                   <p className="text-sm text-stone-600">
-                    Shared window {formatWindow(result.window.start, result.window.end, tz)} · about {formatRange(after)} each
+                    Shared window {formatWindow(result.window.start, result.window.end, tz)}
                   </p>
                 ) : (
                   <p className="text-sm text-red-600">No longer fits: {POOL_ERRORS[result.reason]}</p>
@@ -483,7 +480,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             tz,
           )}
           timeZone={tz}
-          campus={campus}
         />
       ) : (
         <div className="card text-sm text-stone-600">This pool is full.</div>

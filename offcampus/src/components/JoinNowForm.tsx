@@ -1,25 +1,18 @@
 "use client";
 // "Request to join" without posting a trip first. You only say how many
-// people and suitcases you're bringing; the price per person updates live:
-// the estimated fare for the car, split across everyone in the ride plus you.
+// people and suitcases you're bringing. (No price estimate: the real fare is
+// split once someone books.)
 import { useState } from "react";
 import { requestToJoin } from "@/app/pools/actions";
-import { formatRange, perPersonRange, type FareRange } from "@/lib/cost";
 
 type Props = {
   target: { poolId: string } | { targetTripId: string };
-  /** Estimated fare for the whole car. */
-  fare: FareRange;
-  /** People already riding (before you join). */
-  ridersNow: number;
   /** How many more people fit (so we don't offer more). */
   seatsLeft: number;
 };
 
-export function JoinNowForm({ target, fare, ridersNow, seatsLeft }: Props) {
+export function JoinNowForm({ target, seatsLeft }: Props) {
   const [people, setPeople] = useState(1);
-  const total = ridersNow + people;
-  const each = formatRange(perPersonRange(fare, total));
   const maxPeople = Math.max(1, Math.min(4, seatsLeft));
 
   return (
@@ -47,12 +40,6 @@ export function JoinNowForm({ target, fare, ridersNow, seatsLeft }: Props) {
           </select>
         </label>
       </div>
-      <p className="rounded-xl bg-stone-50 p-3">
-        About <strong className="text-base">{each} each</strong>
-        <span className="block text-sm text-stone-600">
-          Est. {formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })} for the car, split {total} ways · check Uber/Lyft
-        </span>
-      </p>
       <button type="submit" className="btn-primary w-full">Request to join</button>
     </form>
   );

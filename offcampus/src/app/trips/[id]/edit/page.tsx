@@ -100,7 +100,6 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
             hasGender={user.gender !== null}
             campusLabel={user.school.shortName}
             shuttle={shuttleOf(user.school)}
-            campus={{ lat: user.school.campusLat, lng: user.school.campusLng }}
             // Don't block saving a trip that's for today.
             today={today < localDateString(trip.earliestDeparture, tz) ? today : localDateString(trip.earliestDeparture, tz)}
             maxDate={addDays(today, MAX_DAYS_AHEAD)}

@@ -6,8 +6,6 @@ import { checkRides, createTrip, type RideOption, type TripFormState } from "./a
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
-import { estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange } from "@/lib/cost";
-import { haversineKm, type LatLng } from "@/lib/geo";
 import { CARS } from "@/lib/vehicle";
 import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -18,7 +16,7 @@ export type HotspotOption = {
   category: HotspotCategory;
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
-  lat: number; // used for the fare estimate
+  lat: number;
   lng: number;
 };
 
@@ -36,7 +34,6 @@ type Props = {
   campusLabel: string;
   /** The free campus shuttle (name + website), for "A free shuttle goes here". */
   shuttle?: { name: string; url: string } | null;
-  campus: LatLng; // the school's center, for the fare estimate
   // Women-only rides: only women see the box (gender is private, in the profile).
   canWomenOnly: boolean;
   hasGender: boolean;
@@ -75,7 +72,7 @@ export type TripFormValues = {
 };
 
 export function TripForm({
-  hotspots, campusSpots, campusLabel, shuttle, campus, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
+  hotspots, campusSpots, campusLabel, shuttle, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -91,13 +88,6 @@ export function TripForm({
   const car = CARS.STANDARD;
   // "" = decide later, "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
-
-  // Rough fare for the whole car, from the distance to the destination.
-  const destinationPoint =
-    destination?.kind === "hotspot" ? destination.hotspot : destination?.kind === "place" ? destination.place : null;
-  const fare = destinationPoint
-    ? fareForCarSize(estimateFareFromDistance(haversineKm(campus, destinationPoint)), "STANDARD")
-    : null;
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
   const terminals = destination?.kind === "hotspot" ? destination.hotspot.terminals : [];
@@ -379,8 +369,7 @@ export function TripForm({
                         )}
                       </p>
                     )}
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-stone-900">{r.price}</span>
+                    <div className="mt-2 flex justify-end">
                       <button type="submit" name="intent" value={`join:${r.kind}:${r.id}`} disabled={pending} className="btn-primary px-4 py-2">
                         {pending ? "…" : "Join this ride"}
                       </button>
@@ -451,17 +440,6 @@ export function TripForm({
         </fieldset>
       )}
 
-      {/* ── Price estimate (worked out for you) ── */}
-      {fare && (
-        <div className="rounded-xl bg-stone-50 p-3">
-          <p className="label mb-0">Estimated price</p>
-          <p className="text-sm text-stone-700">
-            <strong>{formatRange({ low: fare.lowCents / 100, high: fare.highCents / 100 })}</strong> for the car ·{" "}
-            <strong>{formatRange(perPersonRange(fare, car.passengers))}</strong> each with {car.passengers} riders
-          </p>
-          <p className="hint">Estimate · check Uber/Lyft for the real price.</p>
-        </div>
-      )}
 
       <div>
         <label className="label" htmlFor="notes">

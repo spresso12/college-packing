@@ -3,8 +3,6 @@ import { ReliabilityScore } from "@/components/ReliabilityScore";
 import Link from "next/link";
 import { formatDayLabel, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
-import { formatRange } from "@/lib/cost";
-import { shareFor } from "@/lib/pools";
 import { Car, CreditCard, Moon } from "lucide-react";
 import { CategoryIcon } from "@/components/icons";
 import { Chip, StatusChip } from "@/components/RideBits";
@@ -17,8 +15,6 @@ type Props = {
   isMine: boolean;
   showDay?: boolean; // the board shows the day in a heading instead
   note?: string; // green tag, e.g. "Fits your trip"
-  /** When given, shows "~$X each if you join" (the fare split with you). */
-  campus?: { lat: number; lng: number };
 };
 
 /** My own trip's status, in plain words. */
@@ -34,9 +30,7 @@ function myStatus(trip: TripWithPeople) {
  * One trip (a student looking for others to ride with), on the ride board and
  * in "My trips". Same top-to-bottom order as PoolCard (see RideBits.tsx).
  */
-export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, campus }: Props) {
-  // Estimated fare for the car, split between their group and you (1 person).
-  const share = campus && !isMine ? formatRange(shareFor([trip, { ...trip, partySize: 1 }], campus, trip.wantsXl ? "XL" : "STANDARD").perPerson) : null;
+export function TripCard({ home, trip, timeZone, isMine, showDay = false, note }: Props) {
   const { from, to } = routeLabel(trip.direction, trip.placeName, home);
   const bags = [
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
@@ -76,12 +70,6 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
             {who.length > 0 && ` · ${who.join(" · ")}`}
           </p>
         </div>
-        {share && (
-          <p className="shrink-0 text-right text-stone-900">
-            {/* One line: what you'd pay if you join. */}
-            <span className="font-semibold">~{share}</span> <span className="text-stone-600">if you join</span>
-          </p>
-        )}
       </div>
 
       {(note || trip.sameGenderOnly || trip.wantsXl || trip.appSplitOnly || lateNight) && (

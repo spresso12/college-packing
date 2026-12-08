@@ -113,7 +113,6 @@ export default async function BoardPage({
                 key={item.pool.id}
                 pool={item.pool}
                 timeZone={tz}
-                campus={{ lat: school.campusLat, lng: school.campusLng }}
                 isMember={false}
                 meId={user.id}
                 showDay
@@ -126,7 +125,6 @@ export default async function BoardPage({
                 timeZone={tz}
                 isMine={false}
                 showDay
-                campus={{ lat: school.campusLat, lng: school.campusLng }}
               />
             ),
           )}

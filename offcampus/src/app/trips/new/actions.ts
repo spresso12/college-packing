@@ -8,8 +8,7 @@ import { queueNotifications } from "@/lib/notify";
 import { alertsForNewTrip } from "@/lib/trip-alerts";
 import { clusterTrip } from "@/lib/destinations";
 import { findMatchesForTrip } from "@/lib/match-queries";
-import { approvedMembers, approvedTrips, shareFor } from "@/lib/pools";
-import { formatRange } from "@/lib/cost";
+import { approvedMembers, approvedTrips } from "@/lib/pools";
 import { formatDayLabel, formatWindow, formatTime } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
 import { requestToJoin } from "@/app/pools/actions";
@@ -27,7 +26,6 @@ export type RideOption = {
   people: { name: string; score: number }[];
   riders: number; // how many people are already in it (a group of 2 counts as 2)
   when: string; // "Tomorrow · 10:15 AM – 12:45 PM"
-  price: string; // "~$12–19 each"
 };
 
 export type TripFormState = { error?: string } | undefined;
@@ -110,7 +108,6 @@ async function ridesGoingMyWay(
 ): Promise<RideOption[]> {
   const tz = user.school.timezone;
   const home = user.school.shortName;
-  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   // Your trip as if it were posted (nothing is saved).
   const draft = {
     ...data,
@@ -147,7 +144,6 @@ async function ridesGoingMyWay(
       when: pool.pickupTime
         ? `${formatDayLabel(pool.pickupTime, tz)} · ${formatTime(pool.pickupTime, tz)}`
         : when(pool.windowStart, pool.windowEnd),
-      price: `~${formatRange(shareFor([...trips, draft], campus, pool.carSize).perPerson)} each`,
     };
   });
   const singles: RideOption[] = matches.trips.map(({ trip: t }) => {
@@ -173,7 +169,6 @@ async function ridesGoingMyWay(
       ],
       riders: t.partySize,
       when: when(t.earliestDeparture, t.latestDeparture),
-      price: `~${formatRange(shareFor([t, draft], campus, t.wantsXl ? "XL" : "STANDARD").perPerson)} each`,
     };
   });
   return [...pools, ...singles].slice(0, 3);

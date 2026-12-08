@@ -6,11 +6,9 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
-import { blockedUserIds, formatDollars, isLateNight, routeLabel } from "@/lib/trips";
+import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
 import { approvedMembers, approvedTrips, findPoolForTrip } from "@/lib/pools";
 import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
-import { formatRange } from "@/lib/cost";
-import { shareFor } from "@/lib/pools";
 import { PoolCard } from "@/components/PoolCard";
 import { TripCard } from "@/components/TripCard";
 import { JoinPanel } from "@/components/JoinPanel";
@@ -33,7 +31,6 @@ export default async function TripPage({
   const user = await requireProfile();
   const { id } = await params;
   const { posted, left, withdrawn, error, edited } = await searchParams;
-  const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   const tz = user.school.timezone;
   const shuttle = shuttleOf(user.school);
 
@@ -127,9 +124,9 @@ export default async function TripPage({
             </p>
           </div>
           {offerPool ? (
-            <PoolCard home={user.school.shortName} pool={offerPool} timeZone={tz} campus={campus} showDay />
+            <PoolCard home={user.school.shortName} pool={offerPool} timeZone={tz} showDay />
           ) : (
-            <TripCard home={user.school.shortName} trip={offerTrip!.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+            <TripCard home={user.school.shortName} trip={offerTrip!.trip} timeZone={tz} isMine={false} showDay />
           )}
           <form action={requestToJoin} className="grid grid-cols-2 gap-2">
             <input type="hidden" name="myTripId" value={trip.id} />
@@ -184,7 +181,6 @@ export default async function TripPage({
           </Row>
         )}
         {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-sm text-stone-600">(only you)</span></Row>}
-        {trip.costEstimateCents != null && <Row label="Fare estimate">{formatDollars(trip.costEstimateCents)} for the car</Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
         {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
         {trip.hotspot?.servedByShuttle && (
@@ -256,19 +252,15 @@ export default async function TripPage({
           ) : (
             <>
               {matches.pools.filter(({ pool: p }) => p !== offerPool).map(({ pool: p }) => (
-                <PoolCard home={user.school.shortName} key={p.id} pool={p} timeZone={tz} campus={campus} note="Fits your trip" />
+                <PoolCard home={user.school.shortName} key={p.id} pool={p} timeZone={tz} note="Fits your trip" />
               ))}
               {matches.trips.filter((m) => m !== offerTrip).map((m) => {
-                const share = shareFor([trip, m.trip], campus).perPerson;
                 return (
                   <div key={m.trip.id} className="space-y-2">
                     <TripCard home={user.school.shortName} trip={m.trip} timeZone={tz} isMine={false} note={`Overlap ${formatWindow(m.window.start, m.window.end, tz)}`} />
-                    <form action={requestToJoin} className="flex items-center justify-between gap-2 px-1">
+                    <form action={requestToJoin} className="flex justify-end px-1">
                       <input type="hidden" name="myTripId" value={trip.id} />
                       <input type="hidden" name="targetTripId" value={m.trip.id} />
-                      <span className="text-sm text-stone-600">
-                        ~{formatRange(share)} each together
-                      </span>
                       <button type="submit" className="btn-primary px-3 py-1.5 text-sm">Request to join</button>
                     </form>
                   </div>
@@ -289,9 +281,9 @@ export default async function TripPage({
           {matches.nearMisses.map((n) => (
             <div key={n.kind === "pool" ? n.pool.id : n.trip.id} className="space-y-2">
               {n.kind === "pool" ? (
-                <PoolCard home={user.school.shortName} pool={n.pool} timeZone={tz} campus={campus} showDay />
+                <PoolCard home={user.school.shortName} pool={n.pool} timeZone={tz} showDay />
               ) : (
-                <TripCard home={user.school.shortName} trip={n.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+                <TripCard home={user.school.shortName} trip={n.trip} timeZone={tz} isMine={false} showDay />
               )}
               <p className="flex gap-2 px-1 text-stone-800">
                 <Ico as={Info} className="mt-1 shrink-0 text-amber-700" />
@@ -322,7 +314,6 @@ export default async function TripPage({
             tz,
           )}
           timeZone={tz}
-          campus={campus}
         />
       )}
 
