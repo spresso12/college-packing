@@ -16,10 +16,10 @@ export function HeroSignIn({ domain }: { domain: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-2">
+    <form onSubmit={onSubmit} className="space-y-3 pt-4">
       <input type="hidden" name="invite" value="" />
-      <label htmlFor="hero-email" className="text-sm font-semibold text-white">
-        Your school email
+      <label htmlFor="hero-email" className="block text-lg font-semibold text-white">
+        Get started with your school email:
       </label>
       {/* White box with the button inside it, glowing so it's clearly where to start. */}
       <div className="flex items-center gap-1 rounded-xl bg-white p-1.5 shadow-lg shadow-black/30 ring-4 ring-white/30 focus-within:ring-white/60">
