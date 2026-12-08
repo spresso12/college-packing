@@ -1,9 +1,7 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { listHotspots } from "@/lib/hotspots";
-import { formatDayLabel } from "@/lib/time";
 import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
@@ -12,15 +10,14 @@ import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
 import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
-import { Car } from "lucide-react";
-import { HeroIcon } from "@/components/icons";
 import { AirportPrompt } from "./AirportPrompt";
 import { NewRideForm, type NewRideParams } from "@/app/trips/new/NewRideForm";
 
 // The Rides tab (the URL is /board). One place for everything:
 //   1. "Where are you going?": fill in your ride. It shows rides you could
 //      join right away; if there's none, you post yours (TripForm).
-//   2. Every upcoming ride at your school, soonest first, to look around.
+//   2. Rides that fit a trip you've already posted (only those: there's no
+//      list of every ride at school, just the ones relevant to you).
 // Links can prefill the form: /board?to=sfo&date=2026-12-12&earliest=09:00&latest=11:00
 export default async function BoardPage({
   searchParams,
@@ -39,46 +36,34 @@ export default async function BoardPage({
     myOpenTrips(user.id),
   ]);
 
-  // ── Which trips you can see ──
+  // ── Rides that fit one of your posted trips ──
+  // Nothing to compare against until you've posted a trip, so skip the lookups.
   // Who may see what (blocks, women-only, Uber-only): see lib/visibility.ts.
-  const where: Prisma.TripWhereInput = visibleTripsWhere(user, blocked, now);
-
-  const trips = sortForBoard(
-    await prisma.trip.findMany({ where, include: tripCardInclude, orderBy: { earliestDeparture: "asc" }, take: 100 }),
-  );
-
-  // Open pools (2+ riders, seats left).
-  const pools = sortForBoard(
-    (await openPools(user.schoolId, user.id))
-      .filter((p) => poolVisibleTo(user, p))
-      .map((p) => ({ ...p, earliestDeparture: p.pickupTime ?? p.windowStart })),
-  );
-
-  // "Fits your trip": rides that one of my open trips could join.
   const fitsMine = (groupTrips: Trip[], size: CarSize = "STANDARD") => compatibleTrips(myTrips, groupTrips, size).length > 0;
+  const [trips, pools] =
+    myTrips.length === 0
+      ? [[], []]
+      : await Promise.all([
+          prisma.trip.findMany({
+            where: visibleTripsWhere(user, blocked, now),
+            include: tripCardInclude,
+            orderBy: { earliestDeparture: "asc" },
+            take: 100,
+          }),
+          openPools(user.schoolId, user.id),
+        ]);
 
-  // Everything under day headings ("Today", "Tomorrow", "Sat, Dec 12"):
-  // groups (students already riding together) and single trips mixed, in
-  // time order.
   type Item = { kind: "trip"; trip: (typeof trips)[number] } | { kind: "pool"; pool: (typeof pools)[number] };
-  const items = sortForBoard(
-    [
-      ...trips.map((trip) => ({ earliestDeparture: trip.earliestDeparture, item: { kind: "trip", trip } as Item })),
-      ...pools.map((pool) => ({ earliestDeparture: pool.earliestDeparture, item: { kind: "pool", pool } as Item })),
-    ],
-  );
-  const groups: { title: string; items: Item[] }[] = [];
-  for (const { earliestDeparture, item } of items) {
-    const title = formatDayLabel(earliestDeparture, tz, now);
-    const last = groups[groups.length - 1];
-    if (last?.title === title) last.items.push(item);
-    else groups.push({ title, items: [item] });
-  }
-
-  // For the welcome card: the next few airport rides.
-  const airportTrips = filters.welcome
-    ? trips.filter((t) => t.hotspot?.category === "AIRPORT" && t.userId !== user.id).sort((a, b) => a.earliestDeparture.getTime() - b.earliestDeparture.getTime()).slice(0, 3)
-    : [];
+  const items = sortForBoard([
+    ...trips
+      .filter((trip) => trip.userId !== user.id && fitsMine([trip]))
+      .map((trip) => ({ earliestDeparture: trip.earliestDeparture, item: { kind: "trip", trip } as Item })),
+    ...pools
+      .filter((pool) => poolVisibleTo(user, pool))
+      .filter((pool) => !pool.members.some((m) => m.userId === user.id)) // already yours: see My trips
+      .filter((pool) => fitsMine(approvedTrips(pool), pool.carSize))
+      .map((pool) => ({ earliestDeparture: pool.pickupTime ?? pool.windowStart, item: { kind: "pool", pool } as Item })),
+  ]);
 
   return (
     <div className="space-y-7 pt-4">
@@ -89,15 +74,8 @@ export default async function BoardPage({
         <section className="card space-y-3 border-brand-300 bg-brand-50/60">
           <div>
             <h2 className="text-lg font-bold">Welcome, {user.firstName}!</h2>
-            <p className="text-sm text-stone-700">
-              {airportTrips.length > 0
-                ? "Next airport rides. Going too? Post your trip and we'll match you."
-                : "Post your next airport trip and we'll match you."}
-            </p>
+            <p className="text-sm text-stone-700">Enter where you&apos;re going and when. We&apos;ll show you anyone already going your way.</p>
           </div>
-          {airportTrips.map((trip) => (
-            <TripCard home={school.shortName} key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay campus={{ lat: school.campusLat, lng: school.campusLng }} />
-          ))}
           <div className="grid grid-cols-2 gap-2">
             <a href="#ride-form" className="btn-primary py-2">Enter your ride</a>
             <Link href="/invite" className="btn-secondary py-2">Invite friends</Link>
@@ -121,51 +99,38 @@ export default async function BoardPage({
         <NewRideForm user={user} params={filters} />
       </section>
 
-      {/* 2. Everything coming up, to look around. */}
-      {/* A bigger heading than the day titles below, so it reads as their parent.
-          (No negative margin: that pulled it on top of the first day's title.) */}
-      <h2 className="text-xl font-bold text-stone-900">All upcoming rides</h2>
-
-      {groups.length === 0 ? (
-        <div className="card space-y-3 py-8 text-center">
-          <HeroIcon as={Car} className="text-stone-600" />
-          <p className="font-semibold">No upcoming rides yet</p>
-          <p className="text-sm text-stone-600">Be the first: enter your ride above. We&apos;ll tell you when someone matches.</p>
-        </div>
-      ) : (
-        groups.map((group) => (
-          <section key={group.title} className="space-y-3">
-            <h2 className="section-title">{group.title}</h2>
-            {group.items.map((item) =>
-              item.kind === "pool" ? (
-                <PoolCard
-                  home={school.shortName}
-                  key={item.pool.id}
-                  pool={item.pool}
-                  timeZone={tz}
-                  campus={{ lat: school.campusLat, lng: school.campusLng }}
-                  isMember={item.pool.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
-                  meId={user.id}
-                  note={
-                    !item.pool.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(item.pool), item.pool.carSize)
-                      ? "Fits your trip"
-                      : undefined
-                  }
-                />
-              ) : (
-                <TripCard
-                  home={school.shortName}
-                  key={item.trip.id}
-                  trip={item.trip}
-                  timeZone={tz}
-                  isMine={item.trip.userId === user.id}
-                  campus={{ lat: school.campusLat, lng: school.campusLng }}
-                  note={item.trip.userId !== user.id && fitsMine([item.trip]) ? "Fits your trip" : undefined}
-                />
-              ),
-            )}
-          </section>
-        ))
+      {/* 2. Only rides relevant to you: ones that fit a trip you've posted. */}
+      {items.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-xl font-bold text-stone-900">Rides that fit your trips</h2>
+            <p className="text-sm text-stone-600">Going the same way as a ride you posted, at the same time.</p>
+          </div>
+          {items.map(({ item }) =>
+            item.kind === "pool" ? (
+              <PoolCard
+                home={school.shortName}
+                key={item.pool.id}
+                pool={item.pool}
+                timeZone={tz}
+                campus={{ lat: school.campusLat, lng: school.campusLng }}
+                isMember={false}
+                meId={user.id}
+                showDay
+              />
+            ) : (
+              <TripCard
+                home={school.shortName}
+                key={item.trip.id}
+                trip={item.trip}
+                timeZone={tz}
+                isMine={false}
+                showDay
+                campus={{ lat: school.campusLat, lng: school.campusLng }}
+              />
+            ),
+          )}
+        </section>
       )}
 
     </div>
