@@ -176,7 +176,7 @@ export async function stopSharing(formData: FormData) {
   stay(poolId);
 }
 
-/** Report that another rider never showed up (−20 reliability). Once the window has started. */
+/** Report that another rider never showed up (−50 reliability). Once the window has started. */
 export async function reportNoShow(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
@@ -204,6 +204,34 @@ export async function reportNoShow(formData: FormData) {
       data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "NO_SHOW", details: note || "Reported from the pool page." },
     });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${target.user.firstName} didn't show up`);
+  });
+  stay(poolId);
+}
+
+/**
+ * Report that another rider was late to the meeting spot (−20 reliability).
+ * Counted once per rider per ride, however many people report it, and not on
+ * top of a no-show. Moderators see it and can undo it.
+ */
+export async function reportLate(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const targetId = String(formData.get("memberId") ?? "");
+  const me = await myMembership(user, poolId);
+  if (me.pool.windowStart > new Date()) back(poolId, "#rate");
+
+  const target = await prisma.poolMember.findFirst({
+    where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
+  });
+  if (!target || target.noShowAt) return stay(poolId);
+  const already = await prisma.reliabilityEvent.count({ where: { userId: target.userId, poolId, type: "LATE_ARRIVAL" } });
+  if (already > 0) return stay(poolId);
+
+  await prisma.$transaction(async (tx) => {
+    await recordReliability(tx, target.userId, poolId, "LATE_ARRIVAL");
+    await tx.report.create({
+      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "OTHER", details: "Late to the meeting spot (reported after the ride)." },
+    });
   });
   stay(poolId);
 }

@@ -48,7 +48,7 @@ export async function undoFlag(formData: FormData) {
   const admin = await requireAdmin();
   const eventId = String(formData.get("eventId") ?? "");
   const event = await prisma.reliabilityEvent.findFirst({
-    where: { id: eventId, user: { schoolId: admin.schoolId }, type: { in: ["NO_SHOW", "UNPAID_SHARE", "LATE_CANCEL"] } },
+    where: { id: eventId, user: { schoolId: admin.schoolId }, type: { in: ["NO_SHOW", "UNPAID_SHARE", "LATE_CANCEL", "LATE_ARRIVAL"] } },
   });
   if (!event) return;
   await prisma.$transaction(async (tx) => {

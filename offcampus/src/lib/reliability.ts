@@ -1,10 +1,14 @@
 // Reliability score: 0–100, starts at 100. Other students see it next to your
 // name ("Maya 98/100"), or "Reliability: New rider" until you've finished a ride.
 //
-// Only someone who actually rode with you can lower it:
-//   Reported as a no-show by another rider ..... −20
-//   Booker reports you never paid your share ... −15  (restored if they confirm later)
+// Only someone who actually rode with you can lower it. They pick what
+// happened (never a number); the app applies a fixed amount:
+//   Reported as late by another rider .......... −20
+//   Reported as a no-show by another rider ..... −50
+//   Booker reports you never paid your share ... −100 (restored if they confirm later)
 //   Finish a ride ............................... +2  (helps you recover)
+// Rude or unsafe behavior goes to moderators as a report: it doesn't change
+// the score (it isn't about reliability), but they can suspend the account.
 //   Leaving a pool, early or late ............... logged only (moderators see
 //                                                 late cancels), no change
 //
@@ -18,8 +22,9 @@ export const FREE_CANCEL_HOURS = 3;
 export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   ON_TIME_CANCEL: 0,
   LATE_CANCEL: 0, // logged for moderators, but not a rating from a co-rider
-  NO_SHOW: -20,
-  UNPAID_SHARE: -15,
+  NO_SHOW: -50,
+  UNPAID_SHARE: -100,
+  LATE_ARRIVAL: -20,
   COMPLETED_RIDE: 2,
 };
 

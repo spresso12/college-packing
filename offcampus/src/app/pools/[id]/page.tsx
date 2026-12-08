@@ -114,6 +114,12 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   // After the ride, problems can be reported for RATING_DAYS days.
   const reportOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
+  // Riders already reported late on this ride (counted once each).
+  const lateReported = new Set(
+    isDone
+      ? (await prisma.reliabilityEvent.findMany({ where: { poolId: pool.id, type: "LATE_ARRIVAL" }, select: { userId: true } })).map((e) => e.userId)
+      : [],
+  );
 
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
@@ -400,7 +406,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
 
-          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} isBooker={pool.bookerId === user.id} />}
+          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} isBooker={pool.bookerId === user.id} lateReported={lateReported} />}
 
           <MoneyPanel
             pool={pool}
@@ -434,7 +440,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               <input type="hidden" name="poolId" value={pool.id} />
               {leaveCost === "LATE_CANCEL" && (
                 <p className="rounded-xl bg-red-50 p-2 text-sm text-red-800">
-                  <strong>Late cancel</strong>: −10 reliability.
+                  <strong>Less than 3 hours to go.</strong> The others may not find another ride in time, so tell them in the chat.
                 </p>
               )}
               {leaveCost === "ON_TIME_CANCEL" && (

@@ -85,7 +85,7 @@ export default async function TripPage({
       {left && (
         <div className={`rounded-2xl p-3 text-sm ${left === "late" ? "bg-amber-50 text-amber-900" : "bg-stone-100"}`}>
           You left the pool. Your trip is back in Rides.
-          {left === "late" && " It was less than 3 hours before the ride, so it counted as a late cancel (−10 reliability)."}
+          {left === "late" && " It was less than 3 hours before the ride, so let the others know in the chat."}
         </div>
       )}
       {withdrawn && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Request withdrawn.</div>}
@@ -338,7 +338,7 @@ export default async function TripPage({
             <p className="text-sm text-stone-600">
               It&apos;ll be removed from Rides{poolHasOthers ? " and you'll leave your pool" : ""}.
               {poolHasOthers && pool && cancelType({ othersInPool: approvedMembers(pool).length - 1, departure: departureOf(pool) }) === "LATE_CANCEL" && (
-                <strong className="mt-1 block text-red-700">Less than 3 hours to go: this counts as a late cancel (−10 reliability).</strong>
+                <strong className="mt-1 block text-red-700">Less than 3 hours to go: the others may not find another ride in time.</strong>
               )}
             </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>

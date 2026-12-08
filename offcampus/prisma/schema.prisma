@@ -647,6 +647,7 @@ enum ReliabilityEventType {
   LATE_CANCEL
   NO_SHOW
   UNPAID_SHARE // the booker flagged that this rider never paid their share
+  LATE_ARRIVAL // a co-rider reported they were late to the meeting spot
 }
 
 // Post-trip "would ride again?" rating.

@@ -37,7 +37,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       take: 50,
     }),
     prisma.reliabilityEvent.findMany({
-      where: { user: { schoolId: admin.schoolId }, type: { in: ["NO_SHOW", "UNPAID_SHARE", "LATE_CANCEL"] } },
+      where: { user: { schoolId: admin.schoolId }, type: { in: ["NO_SHOW", "UNPAID_SHARE", "LATE_CANCEL", "LATE_ARRIVAL"] } },
       include: { user: { select: { firstName: true, email: true } }, pool: { select: { id: true, placeName: true } } },
       orderBy: { createdAt: "desc" },
       take: 30,
