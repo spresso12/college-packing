@@ -18,7 +18,7 @@ export default async function NearbyPage() {
     <div className="space-y-6 pt-4">
       <div>
         <h1 className="text-2xl font-bold text-stone-900">Near me</h1>
-        <p className="text-stone-600">Find students right where you are who are heading back to {home} too. Great when you land at the airport.</p>
+        <p className="text-stone-600">Find students nearby heading back to {home} now.</p>
       </div>
 
       <NearbyRides home={home} />
@@ -26,26 +26,15 @@ export default async function NearbyPage() {
       {/* Only shows inside the iPhone app. */}
       <AirportAlertsToggle airports={airports} home={home} />
 
-      {/* How it works: always open, short, in plain words. */}
+      {/* How it works: three short steps, only what matters. */}
       <section className="space-y-3">
         <h2 className="section-title">How it works</h2>
         <ol className="card space-y-3">
-          <Step n={1} title="Start looking">
-            Drag to pick how long you&apos;ll wait (10 minutes to an hour and a half) and how far you&apos;ll go to meet someone (a quarter mile to 5 miles), then tap Start looking. Your phone asks to share your location.
-          </Step>
-          <Step n={2} title="See who's here">
-            You see students within your distance who are also looking right now, and they see you. Distance is measured from each phone&apos;s GPS in a straight line, and anyone whose phone only shares a rough location is asked to turn on Precise Location first. Everyone sees a first name and about how far away, never an exact spot. You also see rides already planned that leave from near you while you wait.
-          </Step>
-          <Step n={3} title="Ride together">
-            Tap Ride together. Once they say yes, you have a shared ride with a chat to meet up and split the fare.
-          </Step>
-          <Step n={4} title="It turns itself off">
-            When your wait time ends, or you tap Stop looking, you disappear from everyone&apos;s list and your location is deleted.
-          </Step>
+          <Step n={1} title="Start looking">Pick how long you&apos;ll wait and how far you&apos;ll go.</Step>
+          <Step n={2} title="See who's near">Students looking right now, plus rides leaving soon. Nobody sees your exact spot.</Step>
+          <Step n={3} title="Ride together">Tap to team up, then meet and split the fare.</Step>
         </ol>
-        <p className="text-sm text-stone-600">
-          It only finds students on OffCampus: Uber and Lyft don&apos;t share who&apos;s riding.
-        </p>
+        <p className="text-sm text-stone-600">Your location is deleted when you stop or your wait ends.</p>
       </section>
     </div>
   );

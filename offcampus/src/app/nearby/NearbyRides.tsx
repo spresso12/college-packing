@@ -139,7 +139,7 @@ export function NearbyRides({ home }: { home: string }) {
             {starting ? "Starting…" : "Start looking"}
           </button>
           <p className="text-center text-sm text-stone-600">
-            While you look, other students looking nearby see your first name and about how far away you are. Never your exact spot.
+            Others see your first name and about how far away you are.
           </p>
         </>
       )}
