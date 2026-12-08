@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
+import { ReliabilityScore } from "@/components/ReliabilityScore";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -226,7 +226,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <div className="flex-1">
               <p className="font-medium">
                 {m.userId === user.id ? "You" : m.user.firstName}
-                <ReliabilityDot score={m.user.reliabilityScore} className="mx-1" />
+                <ReliabilityScore score={m.user.reliabilityScore} />
                 {m.user.classYear && <span className="font-normal text-stone-600"> · {m.user.classYear}</span>}
                 {m.userId === pool.creatorId && (
                   <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-sm text-amber-800">Organizer</span>
@@ -283,7 +283,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   <div>
                     <p className="font-medium">
                       {r.user.firstName}
-                      <ReliabilityDot score={r.user.reliabilityScore} className="mx-1" />
+                      <ReliabilityScore score={r.user.reliabilityScore} />
                       {r.user.classYear && <span className="font-normal text-stone-600"> · {r.user.classYear}</span>}
                     </p>
                     <p className="text-sm text-stone-600">

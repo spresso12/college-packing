@@ -1,6 +1,6 @@
 import { Avatar } from "@/components/Avatar";
 import { shuttleOf } from "@/lib/shuttle";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
+import { ReliabilityScore } from "@/components/ReliabilityScore";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -210,12 +210,12 @@ export default async function TripPage({
         <div className="text-sm">
           <p className="font-semibold">
             {isMine ? "You" : trip.user.firstName}
-            <ReliabilityDot score={trip.user.reliabilityScore} className="mx-1" />
+            <ReliabilityScore score={trip.user.reliabilityScore} />
             {trip.user.classYear && <span className="font-normal text-stone-600"> · {trip.user.classYear}</span>}
           </p>
           {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}
           <p className="mt-1 text-sm text-stone-600">
-            <ReliabilityDot score={trip.user.reliabilityScore} />Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
+            Reliability {trip.user.reliabilityScore}% · {reliabilityLabel(trip.user.reliabilityScore)}
           </p>
           <p className="text-sm text-stone-600">{trackRecord}</p>
           {rideAgain && <p className="text-sm text-stone-600">{rideAgain}</p>}

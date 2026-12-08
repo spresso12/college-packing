@@ -1,5 +1,5 @@
 import { Avatar } from "@/components/Avatar";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
+import { ReliabilityScore } from "@/components/ReliabilityScore";
 import Link from "next/link";
 import { formatDayLabel, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
@@ -42,7 +42,7 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
     trip.largeBags > 0 && `${trip.largeBags} suitcase${trip.largeBags > 1 ? "s" : ""}`,
     trip.smallBags > 0 && `${trip.smallBags} backpack${trip.smallBags > 1 ? "s" : ""}`,
   ].filter(Boolean);
-  // After the name (which gets its reliability dot): year, people, bags.
+  // After the name (and their reliability %): year, people, bags.
   const who = [
     !isMine && trip.user.classYear,
     `${trip.partySize} ${trip.partySize === 1 ? "person" : "people"}`,
@@ -72,7 +72,7 @@ export function TripCard({ home, trip, timeZone, isMine, showDay = false, note, 
           <Avatar src={trip.user.image} name={trip.user.firstName} size={22} />
           <p className="truncate text-stone-600">
             {isMine ? "You" : trip.user.firstName ?? "A student"}
-            {!isMine && <ReliabilityDot score={trip.user.reliabilityScore} className="mx-1" />}
+            {!isMine && <ReliabilityScore score={trip.user.reliabilityScore} />}
             {who.length > 0 && ` · ${who.join(" · ")}`}
           </p>
         </div>

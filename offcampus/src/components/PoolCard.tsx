@@ -7,7 +7,7 @@ import { formatRange } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
 import { Car, CreditCard, Moon } from "lucide-react";
 import { CategoryIcon } from "@/components/icons";
-import { Chip, PeopleWithDots, StatusChip } from "@/components/RideBits";
+import { Chip, PeopleWithScores, StatusChip } from "@/components/RideBits";
 
 type Props = {
   /** The school's short name, e.g. "Stanford" (shown instead of "Campus"). */
@@ -73,7 +73,7 @@ export function PoolCard({ home, pool, timeZone, campus, showDay = false, note, 
             ))}
           </div>
           <p className="truncate text-stone-600">
-            <PeopleWithDots people={others} includesMe={Boolean(meId && isMember)} />
+            <PeopleWithScores people={others} includesMe={Boolean(meId && isMember)} />
             {isMember && seats > 0 && ` · ${seats} seat${seats === 1 ? "" : "s"} left`}
           </p>
         </div>

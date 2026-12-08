@@ -14,7 +14,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Ico } from "@/components/icons";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
+import { ReliabilityScore } from "@/components/ReliabilityScore";
 
 export type Tone = "good" | "waiting" | "brand" | "quiet";
 
@@ -52,10 +52,10 @@ export function peopleLabel(names: (string | null | undefined)[], includesMe: bo
 }
 
 /**
- * "You, Maya ● and Jordan ●": names with each person's reliability dot right
- * after their name. Long groups end in "and 2 more".
+ * "You, Maya 98% and Jordan 95%": names with each person's reliability score
+ * right after their name. Long groups end in "and 2 more".
  */
-export function PeopleWithDots({ people, includesMe, max = 3 }: { people: { name: string | null; score: number }[]; includesMe?: boolean; max?: number }) {
+export function PeopleWithScores({ people, includesMe, max = 3 }: { people: { name: string | null; score: number }[]; includesMe?: boolean; max?: number }) {
   const list: { name: string; score: number | null }[] = [
     ...(includesMe ? [{ name: "You", score: null }] : []),
     ...people.map((p) => ({ name: p.name || "A student", score: p.score })),
@@ -68,7 +68,7 @@ export function PeopleWithDots({ people, includesMe, max = 3 }: { people: { name
         <span key={i}>
           {i > 0 && (i === shown.length - 1 && more === 0 ? " and " : ", ")}
           {p.name}
-          {p.score !== null && <ReliabilityDot score={p.score} className="mx-1" />}
+          {p.score !== null && <ReliabilityScore score={p.score} />}
         </span>
       ))}
       {more > 0 && ` and ${more} more`}

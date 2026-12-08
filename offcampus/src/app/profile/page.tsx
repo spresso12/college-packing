@@ -1,5 +1,4 @@
 import { requireUser } from "@/lib/session";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
 import { signOut } from "@/auth";
 import { classYearOptions } from "@/lib/profile-options";
 import { ProfileForm } from "./ProfileForm";
@@ -75,7 +74,7 @@ export default async function ProfilePage({
       {!isOnboarding && (
         <div className="card text-sm text-stone-600">
           <p>
-            <ReliabilityDot score={user.reliabilityScore} />Reliability score: <strong>{user.reliabilityScore}</strong>/100 · {reliabilityLabel(user.reliabilityScore)}
+            Reliability: <strong>{user.reliabilityScore}%</strong> · {reliabilityLabel(user.reliabilityScore)}
           </p>
           <p className="hint">
             Cancelling under 3 hours before a ride (−10), not showing up (−20) or not paying your share (−15) lower it. Each

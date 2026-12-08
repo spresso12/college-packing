@@ -11,8 +11,8 @@ import { checkLooking, setRadius, startLooking, stopLooking, type LiveState } fr
 import { requestToJoin } from "@/app/pools/actions";
 import { getLocation, LocateError, locationAllowed } from "@/lib/locate";
 import { Avatar } from "@/components/Avatar";
-import { ReliabilityDot } from "@/components/ReliabilityDot";
-import { PeopleWithDots } from "@/components/RideBits";
+import { ReliabilityScore } from "@/components/ReliabilityScore";
+import { PeopleWithScores } from "@/components/RideBits";
 import { Ico } from "@/components/icons";
 import { milesText, RADIUS_MILES, WAIT_MINUTES, waitText } from "@/lib/nearby";
 
@@ -184,7 +184,7 @@ export function NearbyRides({ home }: { home: string }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-stone-900">
                       {p.name}
-                      <ReliabilityDot score={p.score} className="mx-1" />
+                      <ReliabilityScore score={p.score} />
                       {p.year && <span className="font-normal text-stone-600"> · {p.year}</span>}
                     </p>
                     <p className="text-sm text-stone-600">
@@ -225,7 +225,7 @@ export function NearbyRides({ home }: { home: string }) {
                         </span>
                       </span>
                       <span className="block text-stone-600">
-                        <PeopleWithDots people={r.riders} /> · starts {r.distance}
+                        <PeopleWithScores people={r.riders} /> · starts {r.distance}
                       </span>
                     </Link>
                     {r.asked ? (

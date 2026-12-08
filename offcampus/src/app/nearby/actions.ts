@@ -38,7 +38,7 @@ export type LivePerson = {
   tripId: string;
   name: string; // "Maya"
   year: string | null; // "2027"
-  score: number; // reliability, for the dot next to the name
+  score: number; // reliability %, shown next to the name
   image: string | null;
   people: number; // how many in their group
   distance: string; // "about 1 mile away" (rough on purpose)
@@ -54,7 +54,7 @@ export type ScheduledRide = {
   key: string;
   href: string;
   when: string; // "9:40 PM" or "9:30 PM – 10:00 PM"
-  riders: { name: string; score: number }[]; // shown with a reliability dot each
+  riders: { name: string; score: number }[]; // each shown with their reliability %
   status: string; // "Group · 2 seats open" / "Looking for riders"
   isGroup: boolean;
   distance: string; // where it starts, roughly
