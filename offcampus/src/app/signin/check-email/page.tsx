@@ -11,7 +11,10 @@ export default function CheckEmailPage() {
     <div className="space-y-5 pt-10 text-center">
       <HeroIcon as={Mail} />
       <h1 className="text-2xl font-bold">Check your email</h1>
-      <p className="text-stone-600">Tap the link we sent, or type its code here. Not there? Check spam.</p>
+      <div className="space-y-1">
+        <p className="font-semibold text-stone-900">Tap the link we sent, or type its code here.</p>
+        <p className="text-sm text-stone-600">Not there? Check spam.</p>
+      </div>
       {isDev && (
         <p className="rounded-xl bg-amber-50 p-3 text-left text-sm text-amber-800">
           <strong>Dev mode:</strong> no email was sent. The link and code are in the terminal running{" "}
