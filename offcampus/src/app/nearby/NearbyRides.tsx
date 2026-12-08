@@ -139,7 +139,7 @@ export function NearbyRides({ home }: { home: string }) {
         <>
           <Slider label="How long will you wait?" range={WAIT_MINUTES} show={waitText} value={wait} onChange={setWait} />
           <Slider label="How far will you go?" range={RADIUS_MILES} show={milesText} value={radius} onChange={setRadiusChoice} />
-          <Choice label="How many of you?" options={[1, 2, 3, 4].map((n) => ({ value: n, text: String(n) }))} value={party} onChange={setParty} />
+          <Choice label="How many of you?" options={[1, 2, 3].map((n) => ({ value: n, text: String(n) }))} value={party} onChange={setParty} />
           <button type="button" onClick={() => start()} disabled={starting} className="btn-primary w-full gap-2 text-base">
             <LocateFixed aria-hidden strokeWidth={1.75} className="size-5" />
             {starting ? "Starting…" : "Start looking"}

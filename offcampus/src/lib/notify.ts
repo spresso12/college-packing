@@ -2,8 +2,8 @@
 //
 // Every notification:
 //   1. is saved in the Notification table, so it shows on the notifications page,
-//   2. is emailed, unless the student turned emails off in their profile,
-//   3. is pushed to any device where the student turned on push.
+//   2. is emailed, always (there's no off switch, so nobody misses a match),
+//   3. is pushed to the iPhone app (the phone's Settings can mute it).
 //
 // In server actions, use `queueNotifications(...)`: it sends them right AFTER
 // the page has responded, so a slow email server never makes a button slow.
@@ -50,10 +50,8 @@ export async function notify(items: NewNotification[]): Promise<number> {
     for (const n of created) {
       const user = byId.get(n.userId)!;
       try {
-        if (user.emailNotifications) {
-          await sendEmail({ to: user.email, ...notificationEmail(n, user.firstName) });
-          await prisma.notification.update({ where: { id: n.id }, data: { emailedAt: new Date() } });
-        }
+        await sendEmail({ to: user.email, ...notificationEmail(n, user.firstName) });
+        await prisma.notification.update({ where: { id: n.id }, data: { emailedAt: new Date() } });
         const pushed = await sendPush(n.userId, { title: n.title, body: n.body, url: n.url });
         if (pushed > 0) await prisma.notification.update({ where: { id: n.id }, data: { pushedAt: new Date() } });
       } catch (error) {

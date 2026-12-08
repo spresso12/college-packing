@@ -26,7 +26,7 @@ export type RideOption = {
   sameStop: boolean; // false = their drop-off is a different place a few blocks from yours
   people: { name: string; score: number | null }[]; // null = new rider
   riders: number; // how many people are already in it (a group of 2 counts as 2)
-  when: string; // "Tomorrow · 10:15 AM – 12:45 PM"
+  when: string; // "Leaves at 3:05 PM, Tomorrow" (a group's set time) or "Can leave 1:00 – 3:00 PM, Tomorrow"
 };
 
 export type TripFormState = { error?: string } | undefined;
@@ -123,8 +123,9 @@ async function ridesGoingMyWay(
   // nearby but different stop, which we point out so nobody is surprised.
   const sameStop = (other: { hotspotId: string | null; placeName: string }) =>
     data.hotspotId ? other.hotspotId === data.hotspotId : !other.hotspotId && other.placeName === data.placeName;
+  // A student on their own only has a range; a group has a set leave time.
   const when = (start: Date, end: Date) =>
-    `${formatDayLabel(start, tz)} · ${formatWindow(start, end, tz)}`;
+    `Can leave ${formatWindow(start, end, tz)}, ${formatDayLabel(start, tz)}`;
 
   const pools: RideOption[] = matches.pools.map(({ pool }) => {
     const trips = approvedTrips(pool);
@@ -143,7 +144,7 @@ async function ridesGoingMyWay(
       })),
       riders: trips.reduce((n, t) => n + t.partySize, 0),
       when: pool.pickupTime
-        ? `${formatDayLabel(pool.pickupTime, tz)} · ${formatTime(pool.pickupTime, tz)}`
+        ? `Leaves at ${formatTime(pool.pickupTime, tz)}, ${formatDayLabel(pool.pickupTime, tz)}`
         : when(pool.windowStart, pool.windowEnd),
     };
   });

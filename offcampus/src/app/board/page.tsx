@@ -89,10 +89,6 @@ export default async function BoardPage({
         airports={hotspots.filter((h) => h.category === "AIRPORT").map((h) => ({ name: h.name, lat: h.lat, lng: h.lng }))}
       />
 
-      {filters.blocked && (
-        <div className="rounded-2xl bg-stone-100 p-3 text-sm">Blocked. You won&apos;t see each other. Undo it in your profile.</div>
-      )}
-
       {/* 1. Your ride: join one that's already going, or post yours. */}
       <section id="ride-form" className="card scroll-mt-20 space-y-4">
         <h2 className="text-lg font-bold">Where are you going?</h2>

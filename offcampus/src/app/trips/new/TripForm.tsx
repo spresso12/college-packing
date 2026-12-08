@@ -6,7 +6,7 @@ import { checkRides, createTrip, type RideOption, type TripFormState } from "./a
 import { updateTrip } from "../[id]/actions";
 import { PlaceSearch } from "./PlaceSearch";
 import type { PlaceResult } from "@/lib/geocode";
-import { CARS } from "@/lib/vehicle";
+import { MAX_PARTY } from "@/lib/vehicle";
 import { Bus, CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
@@ -83,9 +83,6 @@ export function TripForm({
     return initial?.place ? { kind: "place", place: initial.place } : null;
   });
   const [searching, setSearching] = useState(false);
-  // "We want an UberXL": more seats (up to 6) and room for more bags.
-  // Every ride is a regular car (UberX / Lyft): the UberXL option was removed.
-  const car = CARS.STANDARD;
   // "" = decide later, "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
 
@@ -290,7 +287,7 @@ export function TripForm({
         <div>
           <label className="text-sm font-medium text-stone-600" htmlFor="partySize">People</label>
           <select id="partySize" name="partySize" defaultValue={String(initial?.partySize ?? 1)} className="input w-24">
-            {Array.from({ length: car.passengers }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+            {Array.from({ length: MAX_PARTY }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </div>
         <div>
@@ -367,7 +364,8 @@ export function TripForm({
                       <Ico as={Users} className="mr-1" />
                       {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => (p.score === null ? `${p.name}, Reliability: New rider` : `${p.name} ${p.score}/100`)).join("; ")})
                     </p>
-                    <p className="text-sm text-stone-700">Leaving from {r.leavingFrom} · {r.when}</p>
+                    <p className="text-sm font-semibold text-stone-900">{r.when}</p>
+                    <p className="text-sm text-stone-700">From {r.leavingFrom}</p>
                     {r.terminals.length > 0 && (
                       <p className="text-sm text-stone-700">
                         {r.terminals.join(" & ")}

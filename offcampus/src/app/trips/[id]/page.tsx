@@ -15,7 +15,6 @@ import { JoinPanel } from "@/components/JoinPanel";
 import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
-import { blockUser } from "@/app/safety/actions";
 import { cancelType, departureOf, shownScore } from "@/lib/reliability";
 import { Bus, Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -307,19 +306,11 @@ export default async function TripPage({
         />
       )}
 
-      {/* ── Visitor: report or block ── */}
+      {/* ── Visitor: report (no blocking: you just don't accept someone) ── */}
       {!isMine && (
-        <details className="card text-sm">
-          <summary className="cursor-pointer text-stone-600">Report or block {trip.user.firstName}</summary>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href={`/report?user=${trip.userId}`} className="btn-secondary py-2">Report</Link>
-            <form action={blockUser}>
-              <input type="hidden" name="userId" value={trip.userId} />
-              <button type="submit" className="btn-secondary w-full py-2 text-red-700">Block</button>
-            </form>
-          </div>
-          <p className="hint mt-2">Blocking hides you from each other. They aren&apos;t told.</p>
-        </details>
+        <Link href={`/report?user=${trip.userId}`} className="block text-center text-sm text-stone-600 underline">
+          Report {trip.user.firstName}
+        </Link>
       )}
 
       {/* ── Owner: edit ── */}

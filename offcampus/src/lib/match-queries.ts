@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { checkGroup, findMatches, type Match, type MatchFailure } from "@/lib/matching";
 import { blockedUserIds, tripCardInclude, type TripWithPeople } from "@/lib/trips";
 import type { CarSize } from "@/lib/vehicle";
-import { approvedMembers, approvedTrips, canJoin, poolInclude, type PoolWithMembers } from "@/lib/pools";
+import { approvedMembers, approvedTrips, canJoin, JOIN_CLOSES_MINUTES, poolInclude, type PoolWithMembers } from "@/lib/pools";
 import { localDateString, localTimeString } from "@/lib/time";
 
 /** My upcoming trips that are still looking for a ride. */
@@ -22,11 +22,24 @@ export function compatibleTrips<T extends Trip>(mine: T[], groupTrips: Trip[], s
   return mine.filter((t) => checkGroup([...groupTrips, t], size).ok);
 }
 
+/** Rides leaving before this don't take new people (see JOIN_CLOSES_MINUTES). */
+function soon(): Date {
+  return new Date(Date.now() + JOIN_CLOSES_MINUTES * 60_000);
+}
+
 /** Live pools with at least 2 approved riders that are still taking people. */
 export async function openPools(schoolId: string, viewerId: string) {
   const blocked = await blockedUserIds(viewerId);
   const pools = await prisma.pool.findMany({
-    where: { schoolId, status: "OPEN", windowEnd: { gte: new Date() } },
+    // Still taking people: hasn't left yet (see joinClosesAt).
+    where: {
+      schoolId,
+      status: "OPEN",
+      OR: [
+        { pickupTime: { gt: soon() } },
+        { pickupTime: null, windowEnd: { gt: soon() } },
+      ],
+    },
     include: poolInclude,
     orderBy: { windowStart: "asc" },
     take: 50,
@@ -67,7 +80,7 @@ export async function findMatchesForTrip(trip: Trip, viewerId: string): Promise<
       userId: { notIn: [viewerId, ...blocked] },
       user: { status: { in: ["ACTIVE", "FLAGGED"] } },
       earliestDeparture: { lt: trip.latestDeparture },
-      latestDeparture: { gt: trip.earliestDeparture, gte: new Date() },
+      latestDeparture: { gt: trip.earliestDeparture, gte: soon() }, // hasn't left yet
     },
     include: tripCardInclude,
     take: 100,

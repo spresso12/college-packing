@@ -17,8 +17,13 @@ export const CARS: Record<CarSize, { passengers: number; trunkUnits: number; nam
   XL: { passengers: 6, trunkUnits: 8, name: "UberXL" },
 };
 
-/** A regular car's seats (the most a single trip can bring). */
+/** A regular car's seats. */
 export const MAX_PASSENGERS = CARS.STANDARD.passengers;
+/**
+ * The most people one student can bring: 3. A group of 4 already fills a car,
+ * so they don't need to match with anyone.
+ */
+export const MAX_PARTY = MAX_PASSENGERS - 1;
 export const TRUNK_UNITS = CARS.STANDARD.trunkUnits;
 export const LARGE_BAG_UNITS = 2;
 export const SMALL_BAG_UNITS = 1;

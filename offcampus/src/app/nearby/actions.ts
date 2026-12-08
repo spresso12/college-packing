@@ -103,7 +103,7 @@ export async function startLooking(lat: number, lng: number, waitMinutes: number
   // leaves just before your wait ends still overlaps enough to match
   // (matching needs MIN_OVERLAP_MINUTES in common).
   const leaveBy = new Date(until.getTime() + MIN_OVERLAP_MINUTES * 60_000);
-  const people = Math.min(4, Math.max(1, Math.round(Number(partySize) || 1)));
+  const people = Math.min(3, Math.max(1, Math.round(Number(partySize) || 1)));
   const spot = roundLocation(here);
   const radiusKm = parseRadiusKm(radius);
 

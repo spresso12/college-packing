@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import type { CurrentUser } from "@/lib/session";
 import { isDateString, isTimeString, zonedToUtc } from "@/lib/time";
 import { checkDepartureWindow } from "@/lib/trip-rules";
-import { CARS, fitsInOneCar } from "@/lib/vehicle";
+import { fitsInOneCar, MAX_PARTY } from "@/lib/vehicle";
 import { haversineKm, isValidLatLng } from "@/lib/geo";
 import { MAX_DISTANCE_KM } from "@/lib/geocode";
 
@@ -23,7 +23,7 @@ const TripSchema = z.object({
   date: z.string().refine(isDateString, "Choose a date."),
   earliest: z.string().refine(isTimeString, "Choose your earliest departure time."),
   latest: z.string().refine(isTimeString, "Choose your latest departure time."),
-  partySize: z.coerce.number().int().min(1).max(CARS.XL.passengers),
+  partySize: z.coerce.number().int().min(1).max(MAX_PARTY, "Up to 3 people. A group of 4 fills a car on its own."),
   largeBags: z.coerce.number().int().min(0).max(6),
   smallBags: z.coerce.number().int().min(0).max(6),
   notes: z.string().trim().max(300, "Notes must be 300 characters or less."),

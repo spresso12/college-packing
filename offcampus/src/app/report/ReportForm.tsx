@@ -47,12 +47,6 @@ export function ReportForm({ userId, userName, poolId, messageId }: Props) {
         <textarea id="details" name="details" rows={4} maxLength={1000} className="input" placeholder="When and what happened?" />
       </div>
 
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" name="alsoBlock" defaultChecked className="mt-0.5" />
-        Also block {userName}. You won&apos;t see each other&apos;s trips, and if you&apos;re in a pool together you&apos;ll leave it
-        (no penalty).
-      </label>
-
       {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">
         {pending ? "Sending…" : "Send report"}

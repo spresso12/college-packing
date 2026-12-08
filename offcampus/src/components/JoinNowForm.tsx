@@ -4,6 +4,7 @@
 // split once someone books.)
 import { useState } from "react";
 import { requestToJoin } from "@/app/pools/actions";
+import { MAX_PARTY } from "@/lib/vehicle";
 
 type Props = {
   target: { poolId: string } | { targetTripId: string };
@@ -13,7 +14,7 @@ type Props = {
 
 export function JoinNowForm({ target, seatsLeft }: Props) {
   const [people, setPeople] = useState(1);
-  const maxPeople = Math.max(1, Math.min(4, seatsLeft));
+  const maxPeople = Math.max(1, Math.min(MAX_PARTY, seatsLeft));
 
   return (
     <form action={requestToJoin} className="space-y-3 text-sm">

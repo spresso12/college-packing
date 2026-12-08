@@ -242,8 +242,27 @@ export async function recordLeaving(db: Db, poolId: string, userId: string) {
   return type;
 }
 
+/**
+ * Rides stop showing up (and taking requests) once their leave time has
+ * passed, so nobody asks to join a car that already left. Requests close to
+ * the leave time are fine: the group has to accept anyone new, and won't if
+ * it's too late. (Raise this to stop requests earlier, e.g. 30.)
+ */
+export const JOIN_CLOSES_MINUTES = 0;
+
+/** The last moment someone can ask to join: when it leaves. */
+export function joinClosesAt(ride: { pickupTime: Date | null; windowEnd: Date }): Date {
+  // A pool leaves at its pickup time (set automatically once 2 people match).
+  // Without one, it could leave as late as the end of its window.
+  return new Date((ride.pickupTime ?? ride.windowEnd).getTime() - JOIN_CLOSES_MINUTES * 60_000);
+}
+
 /** Can `trip` join this pool right now? */
-export function canJoin(pool: PoolWithMembers, trip: MatchableTrip) {
-  if (pool.status !== "OPEN") return { ok: false as const, reason: "pool_closed" as const };
+export function canJoin(pool: PoolWithMembers, trip: MatchableTrip, now: Date = new Date()) {
+  if (pool.status !== "OPEN" || joinClosesAt(pool) <= now) return { ok: false as const, reason: "pool_closed" as const };
+  // The group already agreed on a leave time: it has to work for you too.
+  if (pool.pickupTime && !pool.pickupTimeAuto && (pool.pickupTime < trip.earliestDeparture || pool.pickupTime > trip.latestDeparture)) {
+    return { ok: false as const, reason: "no_time_overlap" as const };
+  }
   return checkGroup([...approvedTrips(pool), trip], pool.carSize);
 }
