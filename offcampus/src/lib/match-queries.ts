@@ -5,6 +5,7 @@ import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { checkGroup, findMatches, type Match } from "@/lib/matching";
 import { blockedUserIds, tripCardInclude, type TripWithPeople } from "@/lib/trips";
+import type { CarSize } from "@/lib/vehicle";
 import { approvedMembers, approvedTrips, canJoin, poolInclude, type PoolWithMembers } from "@/lib/pools";
 import { localDateString, localTimeString } from "@/lib/time";
 
@@ -16,9 +17,9 @@ export async function myOpenTrips(userId: string) {
   });
 }
 
-/** Which of my open trips could join a group made of `groupTrips`? */
-export function compatibleTrips<T extends Trip>(mine: T[], groupTrips: Trip[]): T[] {
-  return mine.filter((t) => checkGroup([...groupTrips, t]).ok);
+/** Which of my open trips could join a group made of `groupTrips` (riding in a car of `size`)? */
+export function compatibleTrips<T extends Trip>(mine: T[], groupTrips: Trip[], size: CarSize = "STANDARD"): T[] {
+  return mine.filter((t) => checkGroup([...groupTrips, t], size).ok);
 }
 
 /** Live pools with at least 2 approved riders that are still taking people. */

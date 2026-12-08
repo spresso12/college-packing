@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
 import { prisma } from "@/lib/db";
+import { GraduationCap, Handshake, Plane } from "lucide-react";
 
 // Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
 export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
@@ -67,13 +68,15 @@ export default async function LandingPage({ searchParams }: { searchParams: Prom
       </section>
 
       <section className="grid grid-cols-3 gap-2 text-center">
-        {[
-          ["✈️", "Airport runs", "a third of the price"],
-          ["🎓", "Students only", "verified school email"],
-          ["🤝", "You decide", "approve who joins"],
-        ].map(([icon, title, body]) => (
+        {(
+          [
+            [Plane, "Airport runs", "a third of the price"],
+            [GraduationCap, "Students only", "verified school email"],
+            [Handshake, "You decide", "approve who joins"],
+          ] as const
+        ).map(([Icon, title, body]) => (
           <div key={title} className="rounded-2xl border border-stone-200/80 bg-sandstone-light/60 px-2 py-3">
-            <div className="text-xl">{icon}</div>
+            <Icon aria-hidden strokeWidth={1.5} className="mx-auto size-6 text-brand-600" />
             <p className="mt-1 text-sm font-semibold">{title}</p>
             <p className="text-xs text-stone-600">{body}</p>
           </div>

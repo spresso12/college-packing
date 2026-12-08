@@ -4,17 +4,16 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow, localTimeString } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { approvedMembers, approvedTrips, poolInclude, ridersIn, shareFor } from "@/lib/pools";
 import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { checkGroup } from "@/lib/matching";
-import { seatsLeft } from "@/lib/vehicle";
-import { formatRange } from "@/lib/cost";
+import { CARS, fitsInOneCar, seatsLeft } from "@/lib/vehicle";
+import { formatRange, XL_PRICE_FACTOR } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
 import { JoinPanel } from "@/components/JoinPanel";
 import { pickupChoices } from "@/lib/pickup";
 import { campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
-import { leavePool, respondToRequest, setPickup } from "../actions";
+import { leavePool, respondToRequest, setCarSize, setPickup } from "../actions";
 import { listMessages, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
 import { PoolChat } from "./PoolChat";
@@ -27,8 +26,10 @@ import { meetOpensAt } from "@/lib/meetup";
 import { reportNoShow } from "../ride-actions";
 import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
 import { cancelType, departureOf, FREE_CANCEL_HOURS } from "@/lib/reliability";
+import { Car, CircleCheck, Clock, Flag, Hourglass, Lock, MapPin, Moon, Search, TriangleAlert } from "lucide-react";
+import { Ico, CategoryIcon } from "@/components/icons";
 
-type Search = { error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
+type Search = { car?: string; error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
 export default async function PoolPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Search> }) {
   const user = await requireProfile();
@@ -56,10 +57,16 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
   const trips = approvedTrips(pool);
-  const seats = seatsLeft(trips);
-  const { perPerson, fare } = shareFor(trips, campus);
+  const seats = seatsLeft(trips, pool.carSize);
+  // Organizer or booker can switch regular car ↔ UberXL before booking.
+  // Back to regular only if everyone still fits in one.
+  const canChooseCar =
+    isMember &&
+    (pool.status === "OPEN" || pool.status === "FULL") &&
+    (isOrganizer || pool.bookerId === user.id) &&
+    (pool.carSize === "STANDARD" || fitsInOneCar(trips, "STANDARD").ok);
+  const { perPerson, fare } = shareFor(trips, campus, pool.carSize);
   const { from, to } = routeLabel(pool.direction, pool.placeName);
-  const icon = pool.hotspot ? CATEGORY_LABELS[pool.hotspot.category].icon : "📍";
 
   // Meeting spots the organizer can choose from: campus spots when leaving
   // campus, spots at the destination when coming back.
@@ -111,7 +118,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
-    ? compatibleTrips(await myOpenTrips(user.id), trips)
+    ? compatibleTrips(await myOpenTrips(user.id), trips, pool.carSize)
     : [];
 
   // The one time everyone leaves (see autoPickupTime in lib/pickup.ts).
@@ -152,36 +159,62 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
       {search.requested && isRequested && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          ✅ Request sent. You&apos;re in once the organizer approves.
+          <Ico as={CircleCheck} className="mr-1" />Request sent. You&apos;re in once the organizer approves.
         </div>
       )}
       {search.booked && isMember && (
-        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Marked as booked. Your pool was told.</div>
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Marked as booked. Your pool was told.</div>
       )}
-      {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Approved.</div>}
+      {search.car && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          <Ico as={CircleCheck} className="mr-1" />Car changed. Everyone in the pool chat was told.
+        </div>
+      )}
+      {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Approved.</div>}
 
       <div>
         <h1 className="text-2xl font-bold">
-          {icon} {from} → {to}
+          <CategoryIcon category={pool.hotspot?.category} className="mr-1" />{from} → {to}
         </h1>
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
             {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
           </span>
           {isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, tz) && (
-            <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-xs text-sandstone-light">🌙 Late night</span>
+            <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-xs text-sandstone-light"><Ico as={Moon} className="mr-1" />Late night</span>
           )}
         </p>
       </div>
 
-      {/* Cost */}
-      <section className="card text-sm">
+      {/* Cost, and which car: regular (4 riders) or UberXL (6 riders) */}
+      <section className="card space-y-2 text-sm">
         <p>
           Estimated <strong>{formatRange(perPerson)} per person</strong> for {ridersIn(trips)} rider{ridersIn(trips) === 1 ? "" : "s"}
         </p>
         <p className="hint">
           {fare.source === "riders" ? "From riders' fare quotes" : "Rough estimate by distance"}. Uber/Lyft sets the real price.
         </p>
+        <div className="flex items-center justify-between gap-2 border-t border-stone-100 pt-2">
+          <p>
+            <Ico as={Car} className="mr-1" />
+            <strong>{CARS[pool.carSize].name}</strong> · up to {CARS[pool.carSize].passengers} riders
+          </p>
+          {canChooseCar && (
+            <form action={setCarSize}>
+              <input type="hidden" name="poolId" value={pool.id} />
+              <input type="hidden" name="size" value={pool.carSize === "XL" ? "STANDARD" : "XL"} />
+              <button type="submit" className="btn-secondary px-3 py-1.5 text-xs whitespace-nowrap">
+                {pool.carSize === "XL" ? "Switch to regular car" : "Switch to UberXL"}
+              </button>
+            </form>
+          )}
+        </div>
+        {canChooseCar && pool.carSize === "STANDARD" && (
+          <p className="hint">
+            An UberXL fits {CARS.XL.passengers} riders and more suitcases. It costs about {XL_PRICE_FACTOR}× as much, but
+            the fare is split more ways.
+          </p>
+        )}
       </section>
 
       {/* Members */}
@@ -202,11 +235,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 {m.trip!.partySize} {m.trip!.partySize === 1 ? "person" : "people"} · {m.trip!.largeBags} suitcase
                 {m.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(m.trip!.earliestDeparture, m.trip!.latestDeparture, tz)} ·
                 reliability {m.user.reliabilityScore}
-                {m.trip!.airportTerminal && ` · 🛄 ${m.trip!.airportTerminal}`}
+                {m.trip!.airportTerminal && ` · ${m.trip!.airportTerminal}`}
               </p>
               <p className="text-xs text-stone-500">{trackRecordLabel(records.get(m.userId))}</p>
               {rideAgainLabel(stats.get(m.userId)) && <p className="text-xs text-stone-500">{rideAgainLabel(stats.get(m.userId))}</p>}
-              {m.noShowAt && <p className="text-xs font-medium text-red-700">👻 Reported as a no-show</p>}
+              {m.noShowAt && <p className="text-xs font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
               {/* Other members: report, or say they never showed up */}
               {isMember && m.userId !== user.id && (
                 <div className="mt-1 flex flex-wrap gap-3 text-xs">
@@ -243,8 +276,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         <section className="card space-y-3 border-amber-300">
           <h2 className="font-semibold">Requests to join ({requests.length})</h2>
           {requests.map((r) => {
-            const result = checkGroup([...trips, r.trip!]);
-            const after = shareFor([...trips, r.trip!], campus).perPerson;
+            const result = checkGroup([...trips, r.trip!], pool.carSize);
+            const after = shareFor([...trips, r.trip!], campus, pool.carSize).perPerson;
             return (
               <div key={r.id} className="space-y-2 rounded-xl bg-stone-50 p-3 text-sm">
                 <div className="flex items-center gap-3">
@@ -256,7 +289,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     <p className="text-xs text-stone-500">
                       {r.trip!.partySize} {r.trip!.partySize === 1 ? "person" : "people"} · {r.trip!.largeBags} suitcase
                       {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
-                      {r.trip!.airportTerminal && ` · 🛄 ${r.trip!.airportTerminal}`}
+                      {r.trip!.airportTerminal && ` · ${r.trip!.airportTerminal}`}
                     </p>
                     <p className="text-xs text-stone-500">{trackRecordLabel(records.get(r.userId))}</p>
                     {rideAgainLabel(stats.get(r.userId)) && <p className="text-xs text-stone-500">{rideAgainLabel(stats.get(r.userId))}</p>}
@@ -297,17 +330,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         <div className="card text-sm text-stone-600">This pool is {pool.status.toLowerCase()}.</div>
       ) : isMember ? (
         <>
-          {isDone && <div className="rounded-2xl bg-stone-100 p-3 text-sm">🏁 This ride is over.</div>}
+          {isDone && <div className="rounded-2xl bg-stone-100 p-3 text-sm"><Ico as={Flag} className="mr-1" />This ride is over.</div>}
           {/* ── Meeting spot: members only. Riders meet here in person, then one books the car. ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
               <h2 className="font-semibold">Meeting spot</h2>
-              <span className="text-xs text-stone-400">🔒 Pool only</span>
+              <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
             </div>
 
             {pool.pickupSpot ? (
               <div className="space-y-1 rounded-xl bg-brand-50 p-3">
-                <p className="font-medium">📍 {pool.pickupSpot}</p>
+                <p className="font-medium"><Ico as={MapPin} className="mr-1" />{pool.pickupSpot}</p>
                 {pool.pickupNote && <p className="text-stone-700">{pool.pickupNote}</p>}
                 {pool.pickupAuto && (
                   <p className="text-xs text-stone-500">
@@ -315,7 +348,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   </p>
                 )}
                 <p className="text-stone-700">
-                  🕒 {pool.pickupTime ? `${formatDayLabel(pool.pickupTime, tz)} at ${formatTime(pool.pickupTime, tz)}` : "Time not set yet"}
+                  <Ico as={Clock} className="mr-1" />{pool.pickupTime ? `${formatDayLabel(pool.pickupTime, tz)} at ${formatTime(pool.pickupTime, tz)}` : "Time not set yet"}
                 </p>
                 {pool.pickupLat != null && pool.pickupLng != null && (
                   <a
@@ -459,7 +492,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         </>
       ) : isRequested ? (
         <div className="card space-y-2 text-sm">
-          <p>⏳ Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to approve your request.</p>
+          <p><Ico as={Hourglass} className="mr-1" />Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to approve your request.</p>
           <form action={leavePool}>
             <input type="hidden" name="poolId" value={pool.id} />
             <button type="submit" className="btn-secondary w-full py-2">Withdraw request</button>
@@ -470,6 +503,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       ) : pool.status === "OPEN" ? (
         <JoinPanel
           groupTrips={trips}
+          carSize={pool.carSize}
           myTrips={myFitting}
           target={{ poolId: pool.id }}
           postMatchingHref={matchingTripLink(

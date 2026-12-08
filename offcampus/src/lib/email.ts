@@ -21,7 +21,7 @@ export async function sendEmail(email: Email): Promise<void> {
     console.log(
       [
         "",
-        "──────────── 📧 DEV EMAIL (not actually sent) ────────────",
+        "──────────── DEV EMAIL (not actually sent) ────────────",
         `To:      ${email.to}`,
         `Subject: ${email.subject}`,
         "",

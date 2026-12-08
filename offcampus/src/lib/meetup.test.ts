@@ -60,9 +60,9 @@ describe("spot text", () => {
   });
   it("builds the chat message", () => {
     expect(meetingSpotMessage("AOERC", "Car stops on Santa Teresa St.", "Maya", "6:30 AM")).toBe(
-      "📍 Maya set the meeting spot: AOERC at 6:30 AM. Car stops on Santa Teresa St.",
+      "Maya set the meeting spot: AOERC at 6:30 AM. Car stops on Santa Teresa St.",
     );
-    expect(meetingSpotMessage("AOERC", null, null, null)).toBe("📍 Meeting spot: AOERC");
+    expect(meetingSpotMessage("AOERC", null, null, null)).toBe("Meeting spot: AOERC");
   });
 });
 

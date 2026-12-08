@@ -5,7 +5,6 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { blockedUserIds, formatDollars, isLateNight, routeLabel } from "@/lib/trips";
-import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { approvedMembers, approvedTrips, findPoolForTrip } from "@/lib/pools";
 import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { formatRange } from "@/lib/cost";
@@ -19,6 +18,8 @@ import { cancelTrip } from "./actions";
 import { blockUser } from "@/app/safety/actions";
 import { rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
 import { cancelType, departureOf, reliabilityLabel } from "@/lib/reliability";
+import { Bus, Car, CircleCheck, Hourglass, Moon, Pencil, UserPlus } from "lucide-react";
+import { Ico, CategoryIcon } from "@/components/icons";
 
 export default async function TripPage({
   params,
@@ -50,7 +51,6 @@ export default async function TripPage({
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
   const { from, to } = routeLabel(trip.direction, trip.placeName);
-  const icon = trip.hotspot ? CATEGORY_LABELS[trip.hotspot.category].icon : "📍";
   const isPast = trip.latestDeparture < new Date();
   const isActive = (trip.status === "OPEN" || trip.status === "POOLED") && !isPast;
 
@@ -87,19 +87,19 @@ export default async function TripPage({
       {withdrawn && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Request withdrawn.</div>}
       {edited && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          ✅ <strong>Changes saved.</strong>{poolHasOthers ? " Your pool has been told." : ""}
+          <Ico as={CircleCheck} className="mr-1" /><strong>Changes saved.</strong>{poolHasOthers ? " Your pool has been told." : ""}
         </div>
       )}
       {posted && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          ✅ <strong>Trip posted!</strong>
+          <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>
         </div>
       )}
 
       <div>
         <Link href="/board" className="text-sm text-brand-600">← Rides</Link>
         <h1 className="mt-1 text-2xl font-bold">
-          {icon} {from} → {to}
+          <CategoryIcon category={trip.hotspot?.category} className="mr-1" />{from} → {to}
         </h1>
         <p className="text-stone-700">
           {formatDayLabel(trip.earliestDeparture, tz)} · leaving {formatWindow(trip.earliestDeparture, trip.latestDeparture, tz)}
@@ -134,9 +134,9 @@ export default async function TripPage({
         {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-xs text-stone-400">(only you)</span></Row>}
         {trip.costEstimateCents != null && <Row label="Fare estimate">{formatDollars(trip.costEstimateCents)} for the car</Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
-        {isLateNight(trip, tz) && <p className="text-stone-700">🌙 Late night: safe-ride check-ins apply.</p>}
+        {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
         {trip.hotspot?.servedByShuttle && (
-          <p className="text-emerald-800">💡 A free campus shuttle also goes here.</p>
+          <p className="text-emerald-800"><Ico as={Bus} className="mr-1" />A free campus shuttle also goes here.</p>
         )}
       </section>
 
@@ -160,19 +160,19 @@ export default async function TripPage({
       {/* ── Pool status ── */}
       {pool && poolHasOthers && (
         <Link href={`/pools/${pool.id}`} className="card block border-brand-300 bg-brand-50 text-sm">
-          🚗 In a pool with {approvedMembers(pool).length} riders.{" "}
+          <Ico as={Car} className="mr-1" />In a pool with {approvedMembers(pool).length} riders.{" "}
           <span className="font-semibold text-brand-700">View pool →</span>
         </Link>
       )}
       {pendingForMe > 0 && (
         <Link href={`/pools/${pool!.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
-          🙋 {pendingForMe} student{pendingForMe === 1 ? " wants" : "s want"} to join your ride.{" "}
+          <Ico as={UserPlus} className="mr-1" />{pendingForMe} student{pendingForMe === 1 ? " wants" : "s want"} to join your ride.{" "}
           <span className="font-semibold text-amber-800">Review →</span>
         </Link>
       )}
       {myRequests.map((r) => (
         <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-          ⏳ Waiting to join the pool to {r.pool.placeName}. <span className="text-brand-600">View →</span>
+          <Ico as={Hourglass} className="mr-1" />Waiting to join the pool to {r.pool.placeName}. <span className="text-brand-600">View →</span>
         </Link>
       ))}
 
@@ -243,7 +243,7 @@ export default async function TripPage({
       {/* ── Owner: edit ── */}
       {isMine && isActive && (
         <Link href={`/trips/${trip.id}/edit`} className="btn-secondary block w-full text-center">
-          ✏️ Edit trip
+          <Ico as={Pencil} className="mr-1" />Edit trip
         </Link>
       )}
 

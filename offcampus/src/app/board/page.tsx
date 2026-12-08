@@ -7,9 +7,12 @@ import { addDays, formatDayLabel, isDateString, localDateString, zonedToUtc } fr
 import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
 import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
+import type { CarSize } from "@/lib/vehicle";
 import { compatibleTrips, myOpenTrips, openPools } from "@/lib/match-queries";
 import { approvedTrips } from "@/lib/pools";
 import type { Trip } from "@prisma/client";
+import { Bell, Car, Plane } from "lucide-react";
+import { Ico, HeroIcon } from "@/components/icons";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
@@ -83,7 +86,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   );
 
   // "Fits your trip": rides that one of my open trips could join.
-  const fitsMine = (groupTrips: Trip[]) => compatibleTrips(myTrips, groupTrips).length > 0;
+  const fitsMine = (groupTrips: Trip[], size: CarSize = "STANDARD") => compatibleTrips(myTrips, groupTrips, size).length > 0;
 
   // Group trips under day headings ("Today", "Tomorrow", "Sat, Dec 12").
   // In break mode, airport trips come first in a group of their own.
@@ -91,7 +94,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   for (const trip of trips) {
     const title =
       school.breakModeOn && trip.hotspot?.category === "AIRPORT"
-        ? `✈️ Airport rides · ${formatDayLabel(trip.earliestDeparture, tz, now)}`
+        ? `Airport rides · ${formatDayLabel(trip.earliestDeparture, tz, now)}`
         : formatDayLabel(trip.earliestDeparture, tz, now);
     const last = groups[groups.length - 1];
     if (last?.title === title) last.trips.push(trip);
@@ -122,7 +125,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         // First visit after signing up: show the airport rides right away.
         <section className="card space-y-3 border-brand-300 bg-brand-50/60">
           <div>
-            <h2 className="text-lg font-bold">Welcome, {user.firstName}! 👋</h2>
+            <h2 className="text-lg font-bold">Welcome, {user.firstName}!</h2>
             <p className="text-sm text-stone-700">
               {airportTrips.length > 0
                 ? "Next airport rides. Going too? Post your trip and we'll match you."
@@ -145,7 +148,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {school.breakModeOn && (
         <div className="rounded-2xl border border-sandstone/60 bg-sandstone-light p-3 text-sm text-stone-800">
-          ✈️ <strong>Break mode:</strong> airport rides first. Post your flight early.
+          <Ico as={Plane} className="mr-1" /><strong>Break mode:</strong> airport rides first. Post your flight early.
         </div>
       )}
 
@@ -179,7 +182,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {pools.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-stone-500">🚗 Open pools</h2>
+          <h2 className="text-sm font-semibold text-stone-500"><Ico as={Car} className="mr-1" />Open pools</h2>
           {pools.map((p) => (
             <PoolCard
               key={p.id}
@@ -188,7 +191,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
               campus={{ lat: school.campusLat, lng: school.campusLng }}
               showDay
               isMember={p.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
-              note={!p.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(p)) ? "Fits your trip" : undefined}
+              note={!p.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(p), p.carSize) ? "Fits your trip" : undefined}
             />
           ))}
         </section>
@@ -196,7 +199,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
 
       {groups.length === 0 && pools.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">
-          <p className="text-3xl">🚗</p>
+          <HeroIcon as={Car} className="text-stone-400" />
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
           <Link href="/trips/new" className="btn-primary">Post a trip</Link>
           <p className="text-sm">
@@ -224,7 +227,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       {(groups.length > 0 || pools.length > 0) && (
         <Link href={alertLink} className="card flex items-center justify-between text-sm">
           <span>
-            <span className="block font-semibold">🔔 Don&apos;t see your ride?</span>
+            <span className="block font-semibold"><Ico as={Bell} className="mr-1" />Don&apos;t see your ride?</span>
             <span className="text-stone-600">Get an alert when someone posts it.</span>
           </span>
           <span aria-hidden>→</span>

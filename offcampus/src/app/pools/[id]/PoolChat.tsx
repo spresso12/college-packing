@@ -4,13 +4,15 @@
 // page is open and visible (no websockets needed).
 import { useEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/chat";
+import { Lock, Pin } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 const POLL_MS = 4000;
 
 // One-tap messages for ride day, so riders can coordinate at the meeting
 // spot without typing (and without swapping phone numbers).
 const QUICK_REPLIES = [
-  "On my way 🚶",
+  "On my way",
   "Running 5 min late, sorry!",
   "I'm here. Where are you?",
   "Can't find you. What are you wearing?",
@@ -111,13 +113,13 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
     <section id="chat" className="card scroll-mt-20 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Group chat</h2>
-        <span className="text-xs text-stone-400">🔒 Pool only</span>
+        <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
       </div>
-      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-xs text-brand-900">📌 {pinned}</p>}
+      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-xs text-brand-900"><Ico as={Pin} className="mr-1" />{pinned}</p>}
 
       <div ref={listRef} className="max-h-80 space-y-2 overflow-y-auto pr-1" aria-live="polite">
         {messages.length === 0 && (
-          <p className="py-4 text-center text-sm text-stone-500">Say hi 👋</p>
+          <p className="py-4 text-center text-sm text-stone-500">Say hi</p>
         )}
         {messages.map((m) =>
           m.kind === "SYSTEM" ? (

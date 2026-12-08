@@ -7,6 +7,8 @@ import { PoolCard } from "@/components/PoolCard";
 import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
 import { formatDayLabel } from "@/lib/time";
 import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
+import { Bell, Flag, Hourglass, UserPlus } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 export default async function MyTripsPage({ searchParams }: { searchParams: Promise<{ cancelled?: string }> }) {
   const user = await requireProfile();
@@ -73,7 +75,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
 
       {toRate.map((p) => (
         <Link key={p.id} href={`/pools/${p.id}#rate`} className="card block border-emerald-300 bg-emerald-50 text-sm">
-          🏁 How was your ride to {p.placeName}? <span className="font-semibold text-emerald-800">Rate your riders →</span>
+          <Ico as={Flag} className="mr-1" />How was your ride to {p.placeName}? <span className="font-semibold text-emerald-800">Rate your riders →</span>
         </Link>
       ))}
 
@@ -81,7 +83,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
         const n = p.members.filter((m) => m.status === "REQUESTED").length;
         return (
           <Link key={p.id} href={`/pools/${p.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
-            🙋 {n} student{n === 1 ? " wants" : "s want"} to join your ride to {p.placeName} ({formatDayLabel(p.windowStart, tz)}).{" "}
+            <Ico as={UserPlus} className="mr-1" />{n} student{n === 1 ? " wants" : "s want"} to join your ride to {p.placeName} ({formatDayLabel(p.windowStart, tz)}).{" "}
             <span className="font-semibold text-amber-800">Review →</span>
           </Link>
         );
@@ -101,7 +103,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
           <h2 className="text-sm font-semibold text-stone-500">Waiting for approval</h2>
           {sentRequests.map((r) => (
             <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-              ⏳ Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-brand-600">View →</span>
+              <Ico as={Hourglass} className="mr-1" />Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-brand-600">View →</span>
             </Link>
           ))}
         </section>
@@ -120,7 +122,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
 
       <Link href="/alerts" className="card flex items-center justify-between text-sm">
         <span>
-          <span className="block font-semibold">🔔 Ride alerts</span>
+          <span className="block font-semibold"><Ico as={Bell} className="mr-1" />Ride alerts</span>
           <span className="text-stone-600">
             {alertCount > 0 ? `${alertCount} active` : "Get told when someone posts a ride you want."}
           </span>

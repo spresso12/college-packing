@@ -3,8 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getCurrentUser } from "@/lib/session";
 import { isInviteCode } from "@/lib/invites";
-import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { track } from "@/lib/track";
+import { CategoryIcon } from "@/components/icons";
 
 export const metadata = { title: "Join OffCampus", robots: { index: false } };
 
@@ -64,7 +64,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
           <ul className="space-y-1 text-sm">
             {rows.map((r) => (
               <li key={r.hotspot.id} className="flex justify-between">
-                <span>{CATEGORY_LABELS[r.hotspot.category].icon} {r.hotspot.name}</span>
+                <span><CategoryIcon category={r.hotspot.category} className="mr-1" />{r.hotspot.name}</span>
                 <span className="font-semibold">{r.n} {r.n === 1 ? "ride" : "rides"}</span>
               </li>
             ))}

@@ -9,7 +9,7 @@ export function Avatar({ src, name, size = 40, ring = false }: { src: string | n
         style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}
         className={`flex shrink-0 items-center justify-center rounded-full bg-brand-100 font-serif font-semibold text-brand-700 ${ringClass}`}
       >
-        {name?.trim()?.[0]?.toUpperCase() ?? "👤"}
+        {name?.trim()?.[0]?.toUpperCase() ?? "?"}
       </span>
     );
   }

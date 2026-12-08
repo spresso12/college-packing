@@ -1,13 +1,14 @@
 import type { HotspotCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
-export const CATEGORY_LABELS: Record<HotspotCategory, { label: string; icon: string }> = {
-  AIRPORT: { label: "Airport", icon: "✈️" },
-  TRANSIT: { label: "Transit", icon: "🚆" },
-  SHOPPING: { label: "Shopping", icon: "🛍️" },
-  CITY: { label: "City", icon: "🏙️" },
-  BEACH: { label: "Beach", icon: "🏖️" },
-  OTHER: { label: "Other", icon: "📍" },
+// Icons for these live in components/icons.tsx (CATEGORY_ICONS).
+export const CATEGORY_LABELS: Record<HotspotCategory, { label: string }> = {
+  AIRPORT: { label: "Airport" },
+  TRANSIT: { label: "Transit" },
+  SHOPPING: { label: "Shopping" },
+  CITY: { label: "City" },
+  BEACH: { label: "Beach" },
+  OTHER: { label: "Other" },
 };
 
 /** Active hotspots for a school: airports first, then by sortOrder. */

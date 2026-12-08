@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
 import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { createHotspot, updateHotspot } from "./actions";
+import { CategoryIcon } from "@/components/icons";
 
 export default async function AdminHotspotsPage() {
   const admin = await requireAdmin();
@@ -33,7 +34,7 @@ export default async function AdminHotspotsPage() {
           <li key={h.id}>
             <details className={`card ${h.isActive ? "" : "opacity-60"}`}>
               <summary className="cursor-pointer">
-                <span className="mr-2">{CATEGORY_LABELS[h.category].icon}</span>
+                <CategoryIcon category={h.category} className="mr-2" />
                 <span className="font-medium">{h.name}</span>
                 <span className="ml-2 text-xs text-stone-500">
                   {h.source.toLowerCase()} · order {h.sortOrder}

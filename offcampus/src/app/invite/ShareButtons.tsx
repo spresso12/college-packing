@@ -25,7 +25,7 @@ export function ShareButtons({ url, text }: { url: string; text: string }) {
       ) : (
         <a href={`sms:?&body=${encodeURIComponent(`${text} ${url}`)}`} className="btn-primary py-2">Text it</a>
       )}
-      <button type="button" onClick={copy} className="btn-secondary py-2">{copied ? "✓ Copied" : "Copy link"}</button>
+      <button type="button" onClick={copy} className="btn-secondary py-2">{copied ? "Copied" : "Copy link"}</button>
     </div>
   );
 }

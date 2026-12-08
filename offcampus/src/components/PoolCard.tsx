@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
-import { CATEGORY_LABELS } from "@/lib/hotspots";
 import { approvedMembers, approvedTrips, ridersIn, shareFor, type PoolWithMembers } from "@/lib/pools";
 import { seatsLeft } from "@/lib/vehicle";
 import { formatRange } from "@/lib/cost";
 import { Avatar } from "@/components/Avatar";
+import { CreditCard } from "lucide-react";
+import { Ico, CategoryIcon } from "@/components/icons";
 
 type Props = {
   pool: PoolWithMembers;
@@ -21,21 +22,20 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
   const members = approvedMembers(pool);
   const trips = approvedTrips(pool);
   const { from, to } = routeLabel(pool.direction, pool.placeName);
-  const icon = pool.hotspot ? CATEGORY_LABELS[pool.hotspot.category].icon : "📍";
-  const seats = seatsLeft(trips);
+  const seats = seatsLeft(trips, pool.carSize);
   // Members see today's split; visitors see the split if one more person joined.
   const share = isMember
-    ? shareFor(trips, campus).perPerson
-    : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus).perPerson;
+    ? shareFor(trips, campus, pool.carSize).perPerson
+    : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus, pool.carSize).perPerson;
 
   return (
     <Link href={`/pools/${pool.id}`} className="card block border-brand-200 bg-brand-50/40 transition hover:border-brand-400">
       <div className="flex items-start justify-between gap-2">
         <p className="font-semibold">
-          {icon} {from} → {to}
+          <CategoryIcon category={pool.hotspot?.category} className="mr-1" />{from} → {to}
         </p>
         <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">
-          {pool.status === "BOOKED" ? "Booked ✓" : "Pool"}
+          {pool.status === "BOOKED" ? "Booked" : "Pool"}
         </span>
       </div>
       {/* One leave time for the whole pool (see autoPickupTime in lib/pickup.ts), shown big. */}
@@ -56,7 +56,8 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
       </div>
       <p className="mt-2 text-xs text-stone-600">
         ~{formatRange(share)} each{isMember ? "" : " if you join"}
-        {pool.appSplitOnly && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">💳 Uber Split Fare only</span>}
+        {pool.carSize === "XL" && <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-sandstone-light">UberXL · 6 seats</span>}
+        {pool.appSplitOnly && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800"><Ico as={CreditCard} className="mr-1" />Uber Split Fare only</span>}
         {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender</span>}
         {note && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
       </p>

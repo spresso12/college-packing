@@ -5,12 +5,12 @@ import { formatDayLabel, formatTime } from "@/lib/time";
 import { closeReport, setUserStatus, undoFlag } from "./actions";
 
 const REASON_LABELS: Record<string, string> = {
-  SAFETY: "🚨 Safety",
-  HARASSMENT: "⚠️ Harassment",
-  NO_SHOW: "👻 No-show",
-  FAKE_ACCOUNT: "🎭 Fake account",
-  PAYMENT: "💸 Payment",
-  SPAM: "📢 Spam",
+  SAFETY: "Safety",
+  HARASSMENT: "Harassment",
+  NO_SHOW: "No-show",
+  FAKE_ACCOUNT: "Fake account",
+  PAYMENT: "Payment",
+  SPAM: "Spam",
   OTHER: "Other",
 };
 
@@ -61,7 +61,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </p>
       </div>
 
-      {reports.length === 0 && <div className="card text-sm text-stone-600">Nothing here. 🎉</div>}
+      {reports.length === 0 && <div className="card text-sm text-stone-600">Nothing here.</div>}
       {reports.map((r) => (
         <section key={r.id} className={`card space-y-2 text-sm ${urgent(r) === 0 ? "border-red-300" : ""}`}>
           <div className="flex items-center justify-between">

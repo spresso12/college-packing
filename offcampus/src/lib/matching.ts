@@ -14,7 +14,7 @@
 // Imports are relative (not "@/...") so the seed script can use this file too.
 
 import { haversineKm } from "./geo";
-import { fitsInOneCar, type RiderGroup } from "./vehicle";
+import { fitsInOneCar, type CarSize, type RiderGroup } from "./vehicle";
 
 export const DESTINATION_RADIUS_KM = 1.5;
 export const MIN_OVERLAP_MINUTES = 15;
@@ -82,8 +82,11 @@ export type MatchFailure =
 
 export type GroupCheck = { ok: true; window: TimeWindow } | { ok: false; reason: MatchFailure };
 
-/** Can all of these trips ride together in one car? Works for 2 trips or a whole pool. */
-export function checkGroup(trips: MatchableTrip[]): GroupCheck {
+/**
+ * Can all of these trips ride together in one car? Works for 2 trips or a whole pool.
+ * `size`: the pool's car (new matches between two trips assume a regular car).
+ */
+export function checkGroup(trips: MatchableTrip[], size: CarSize = "STANDARD"): GroupCheck {
   if (new Set(trips.map((t) => t.userId)).size !== trips.length) return { ok: false, reason: "same_person" };
 
   const [first] = trips;
@@ -100,7 +103,7 @@ export function checkGroup(trips: MatchableTrip[]): GroupCheck {
   const window = intersectWindows(trips.map(windowOf));
   if (!window) return { ok: false, reason: "no_time_overlap" };
 
-  const fit = fitsInOneCar(trips);
+  const fit = fitsInOneCar(trips, size);
   if (!fit.ok) return { ok: false, reason: fit.reason };
 
   if (!sameGenderOk(trips)) return { ok: false, reason: "gender_mismatch" };

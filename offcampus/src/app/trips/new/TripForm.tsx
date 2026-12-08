@@ -9,12 +9,13 @@ import type { PlaceResult } from "@/lib/geocode";
 import { estimateFareFromDistance, formatRange, perPersonRange } from "@/lib/cost";
 import { haversineKm, type LatLng } from "@/lib/geo";
 import { MAX_PASSENGERS } from "@/lib/vehicle";
+import { Bus, Lock, MapPin, Search } from "lucide-react";
+import { Ico, CategoryIcon } from "@/components/icons";
 
 export type HotspotOption = {
   id: string;
   name: string;
   category: HotspotCategory;
-  icon: string;
   servedByShuttle: boolean;
   terminals: string[]; // airports only, e.g. ["Terminal 1", "International"]
   lat: number; // used for the fare estimate
@@ -104,7 +105,7 @@ export function TripForm({
       {editTripId && <input type="hidden" name="tripId" value={editTripId} />}
       {placeLocked && (
         <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
-          🚗 You&apos;re in a pool, so the destination is locked. Other changes must still fit your pool, and
+          <Ico as={Lock} className="mr-1" />You&apos;re in a pool, so the destination is locked. Other changes must still fit your pool, and
           they&apos;ll be told.
         </p>
       )}
@@ -143,7 +144,11 @@ export function TripForm({
         {destination && !searching ? (
           <div className="flex items-center justify-between rounded-xl border border-brand-600 bg-brand-50 px-3 py-2.5">
             <span className="text-sm font-medium">
-              {destination.kind === "hotspot" ? `${destination.hotspot.icon} ${destination.hotspot.name}` : `📍 ${destination.place.address || destination.place.publicName}`}
+              {destination.kind === "hotspot" ? (
+                <><CategoryIcon category={destination.hotspot.category} className="mr-1" />{destination.hotspot.name}</>
+              ) : (
+                <><Ico as={MapPin} className="mr-1" />{destination.place.address || destination.place.publicName}</>
+              )}
             </span>
             {!placeLocked && (
               <button type="button" onClick={() => setDestination(null)} className="text-sm font-semibold text-brand-600">
@@ -172,7 +177,7 @@ export function TripForm({
                 onClick={() => setDestination({ kind: "hotspot", hotspot: h })}
                 className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-sm hover:border-brand-400"
               >
-                {h.icon} {h.name}
+                <CategoryIcon category={h.category} className="mr-1" />{h.name}
               </button>
             ))}
             <button
@@ -180,14 +185,14 @@ export function TripForm({
               onClick={() => setSearching(true)}
               className="rounded-full border border-dashed border-brand-400 px-3 py-1.5 text-sm font-semibold text-brand-600"
             >
-              🔎 Somewhere else…
+              <Ico as={Search} className="mr-1" />Somewhere else…
             </button>
           </div>
         )}
 
         {destination?.kind === "hotspot" && destination.hotspot.servedByShuttle && (
           <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
-            💡 A free campus shuttle goes here.
+            <Ico as={Bus} className="mr-1" />A free campus shuttle goes here.
           </p>
         )}
         {destination?.kind === "place" && (
@@ -281,7 +286,7 @@ export function TripForm({
             const chosen = campusSpots.find((s) => s.id === campusSpotId);
             return chosen?.meetNote ? (
               <p className="rounded-xl bg-stone-50 p-2 text-xs text-stone-600">
-                📍 {chosen.meetNote}
+                <Ico as={MapPin} className="mr-1" />{chosen.meetNote}
                 {chosen.street && <> The car picks you up on <strong>{chosen.street}</strong>.</>}
               </p>
             ) : null;
@@ -297,7 +302,7 @@ export function TripForm({
               aria-label="Campus spot details"
             />
           )}
-          <p className="hint">🔒 Only your pool sees this spot. Pick a public place, not your room.</p>
+          <p className="hint"><Ico as={Lock} className="mr-1" />Only your pool sees this spot. Pick a public place, not your room.</p>
         </fieldset>
       )}
 

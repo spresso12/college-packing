@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
-import { CATEGORY_LABELS, listHotspots } from "@/lib/hotspots";
+import { listHotspots } from "@/lib/hotspots";
 import { payAppsLabel } from "@/lib/profile-options";
 import { addDays, localDateString, localTimeString } from "@/lib/time";
 import { MAX_DAYS_AHEAD } from "@/lib/trip-rules";
@@ -40,7 +40,6 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     id: h.id,
     name: h.name,
     category: h.category,
-    icon: CATEGORY_LABELS[h.category].icon,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
     lat: h.lat,

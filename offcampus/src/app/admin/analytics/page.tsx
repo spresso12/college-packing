@@ -11,6 +11,8 @@ import {
   recentWeeks,
   topDestinationsByWeek,
 } from "@/lib/analytics";
+import { MapPin, Sparkles } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 export const metadata = { title: "Analytics · OffCampus" };
 
@@ -192,7 +194,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         ) : (
           <ul className="space-y-0.5">
             {suggested.map((h) => (
-              <li key={h.id}>✨ {h.name}{!h.isActive && <span className="text-stone-400"> (hidden)</span>}</li>
+              <li key={h.id}><Ico as={Sparkles} className="mr-1" />{h.name}{!h.isActive && <span className="text-stone-400"> (hidden)</span>}</li>
             ))}
           </ul>
         )}
@@ -202,7 +204,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <ul className="space-y-0.5 text-xs">
               {clusters.map((c) => (
                 <li key={c.id} className="flex justify-between">
-                  <span className="truncate">📍 {c.label}</span>
+                  <span className="truncate"><Ico as={MapPin} className="mr-1" />{c.label}</span>
                   <span className="shrink-0 tabular-nums text-stone-500">
                     {c.trips.length} of {PROMOTE_MIN_STUDENTS} students · {c.requestCount} trip{c.requestCount === 1 ? "" : "s"}
                   </span>

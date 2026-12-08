@@ -2,6 +2,8 @@
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
 import { rateRider } from "../ride-actions";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 type Props = {
   pool: PoolWithMembers;
@@ -37,7 +39,7 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
                   aria-pressed={current === true}
                   className={`rounded-full border px-3 py-1 ${current === true ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-stone-300"}`}
                 >
-                  👍 Yes
+                  <Ico as={ThumbsUp} className="mr-1" />Yes
                 </button>
                 <button
                   name="value"
@@ -45,11 +47,11 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
                   aria-pressed={current === false}
                   className={`rounded-full border px-3 py-1 ${current === false ? "border-red-500 bg-red-50 text-red-700" : "border-stone-300"}`}
                 >
-                  👎 No
+                  <Ico as={ThumbsDown} className="mr-1" />No
                 </button>
               </form>
             ) : (
-              <span className="text-xs text-stone-500">{current === undefined ? "Not rated" : current ? "👍" : "👎"}</span>
+              <span className="text-xs text-stone-500">{current === undefined ? "Not rated" : <Ico as={current ? ThumbsUp : ThumbsDown} />}</span>
             )}
           </div>
         );

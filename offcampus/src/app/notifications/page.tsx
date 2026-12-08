@@ -3,21 +3,23 @@ import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime } from "@/lib/time";
+import { AlarmClock, Bell, Car, CircleCheck, MessageCircle, Moon, Sparkles, UserPlus, type LucideIcon } from "lucide-react";
+import { Ico, HeroIcon } from "@/components/icons";
 
 export const metadata = { title: "Notifications · OffCampus" };
 
-const ICONS: Record<string, string> = {
-  MATCH_FOUND: "✨",
-  JOIN_REQUEST: "🙋",
-  JOIN_APPROVED: "🎉",
-  POOL_UPDATED: "🚗",
-  DEPARTURE_REMINDER: "⏰",
-  WAITLIST_MATCH: "🔔",
-  SAFE_RIDE_CHECKIN: "🌙",
-  CHAT_MESSAGE: "💬",
+const ICONS: Record<string, LucideIcon> = {
+  MATCH_FOUND: Sparkles,
+  JOIN_REQUEST: UserPlus,
+  JOIN_APPROVED: CircleCheck,
+  POOL_UPDATED: Car,
+  DEPARTURE_REMINDER: AlarmClock,
+  WAITLIST_MATCH: Bell,
+  SAFE_RIDE_CHECKIN: Moon,
+  CHAT_MESSAGE: MessageCircle,
 };
 
-// The in-app list of notifications (the 🔔 in the header).
+// The in-app list of notifications (the bell in the header).
 export default async function NotificationsPage() {
   const user = await requireProfile();
   const tz = user.school.timezone;
@@ -42,7 +44,7 @@ export default async function NotificationsPage() {
 
       {notifications.length === 0 ? (
         <div className="card space-y-2 py-8 text-center">
-          <p className="text-3xl">🔔</p>
+          <HeroIcon as={Bell} className="text-stone-400" />
           <p className="font-semibold">Nothing yet</p>
         </div>
       ) : (
@@ -50,7 +52,7 @@ export default async function NotificationsPage() {
           {notifications.map((n) => (
             <li key={n.id}>
               <Link href={n.url} className={`card flex gap-3 text-sm ${n.readAt ? "" : "border-brand-300 bg-brand-50/50"}`}>
-                <span className="text-xl leading-none" aria-hidden>{ICONS[n.type] ?? "🔔"}</span>
+                <span className="text-brand-600"><Ico as={ICONS[n.type] ?? Bell} className="size-5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">{n.title}</span>
                   <span className="block text-stone-600">{n.body}</span>

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { ReportForm } from "./ReportForm";
+import { Siren } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 export const metadata = { title: "Report · OffCampus" };
 
@@ -37,7 +39,7 @@ export default async function ReportPage({
       </div>
 
       <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">
-        🚨 <strong>In danger right now?</strong> Call <a href="tel:911" className="font-semibold underline">911</a> first, then
+        <Ico as={Siren} className="mr-1" /><strong>In danger right now?</strong> Call <a href="tel:911" className="font-semibold underline">911</a> first, then
         report it here.
       </div>
 

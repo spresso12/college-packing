@@ -62,10 +62,10 @@ export async function rideAgainStats(userIds: string[]) {
   return stats;
 }
 
-/** "👍 4 of 5 would ride again", or null if nobody has rated them yet. */
+/** "4 of 5 would ride again", or null if nobody has rated them yet. */
 export function rideAgainLabel(stat: { yes: number; total: number } | undefined): string | null {
   if (!stat || stat.total === 0) return null;
-  return `👍 ${stat.yes} of ${stat.total} would ride again`;
+  return `${stat.yes} of ${stat.total} would ride again`;
 }
 
 /** A long random token for share links (impossible to guess). */
@@ -105,8 +105,8 @@ export async function trackRecords(userIds: string[]): Promise<Map<string, Track
 export function trackRecordLabel(rec: TrackRecord | undefined): string {
   if (!rec || (rec.rides === 0 && rec.noShows === 0 && rec.unpaid === 0)) return "🆕 New rider";
   const parts = [`${rec.rides} ride${rec.rides === 1 ? "" : "s"}`];
-  parts.push(rec.noShows ? `⚠️ ${rec.noShows} no-show${rec.noShows === 1 ? "" : "s"}` : "0 no-shows");
-  parts.push(rec.unpaid ? `⚠️ ${rec.unpaid} unpaid` : "0 unpaid");
+  parts.push(rec.noShows ? `${rec.noShows} no-show${rec.noShows === 1 ? "" : "s"}` : "0 no-shows");
+  parts.push(rec.unpaid ? `${rec.unpaid} unpaid` : "0 unpaid");
   return parts.join(" · ");
 }
 

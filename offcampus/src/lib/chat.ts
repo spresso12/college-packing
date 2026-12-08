@@ -79,7 +79,7 @@ export async function sendMessage(poolId: string, senderId: string, rawBody: str
 export const CHAT_EMAIL_EVERY_MINUTES = 5;
 
 /**
- * Tells the pool's other riders (email, push, 🔔) that someone wrote in the chat.
+ * Tells the pool's other riders (email, push, the bell) that someone wrote in the chat.
  * A busy chat doesn't flood inboxes: each rider gets at most one chat
  * notification per pool every CHAT_EMAIL_EVERY_MINUTES (the dedupeKey).
  */

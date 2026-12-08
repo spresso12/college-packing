@@ -1,7 +1,7 @@
 // Notifications: "Priya wants to join your ride", "Your ride leaves in 2 hours", ...
 //
 // Every notification:
-//   1. is saved in the Notification table, so it shows on the 🔔 page,
+//   1. is saved in the Notification table, so it shows on the notifications page,
 //   2. is emailed, unless the student turned emails off in their profile,
 //   3. is pushed to any device where the student turned on push.
 //
@@ -83,7 +83,7 @@ export function forMembers(userIds: string[], exceptUserId: string | null, n: Om
   return [...new Set(userIds)].filter((id) => id !== exceptUserId).map((userId) => ({ ...n, userId }));
 }
 
-/** Unread count for the 🔔 in the header. */
+/** Unread count for the bell in the header. */
 export async function unreadCount(userId: string): Promise<number> {
   return prisma.notification.count({ where: { userId, readAt: null } });
 }

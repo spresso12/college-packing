@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
 import { shareLinkActive } from "@/lib/rides";
+import { Clock, Link2, MapPin, Square, SquareCheck, Users } from "lucide-react";
+import { Ico, HeroIcon } from "@/components/icons";
 
 // Keep these pages out of search engines.
 export const metadata: Metadata = { title: "Trip status · OffCampus", robots: { index: false, follow: false } };
@@ -28,7 +30,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   if (!member || member.status !== "APPROVED" || !shareLinkActive(member.pool)) {
     return (
       <div className="card mt-6 space-y-2 py-8 text-center">
-        <p className="text-3xl">🔗</p>
+        <HeroIcon as={Link2} />
         <h1 className="text-xl font-bold">This link isn&apos;t active</h1>
         <p className="text-sm text-stone-600">The rider turned sharing off, or the trip ended more than 12 hours ago.</p>
       </div>
@@ -58,13 +60,13 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
       <section className="card space-y-2 text-sm">
         <p>
-          🕒 {pool.pickupTime
+          <Ico as={Clock} className="mr-1" />{pool.pickupTime
             ? `Pickup ${formatDayLabel(pool.pickupTime, tz)} at ${formatTime(pool.pickupTime, tz)}`
             : `Leaving ${formatDayLabel(pool.windowStart, tz)}, ${formatWindow(pool.windowStart, pool.windowEnd, tz)}`}
         </p>
-        {pool.pickupSpot && <p>📍 Pickup at {pool.pickupSpot}</p>}
+        {pool.pickupSpot && <p><Ico as={MapPin} className="mr-1" />Pickup at {pool.pickupSpot}</p>}
         <p>
-          👥 Sharing an Uber/Lyft with {others.length} other verified {pool.school.shortName} student{others.length === 1 ? "" : "s"}
+          <Ico as={Users} className="mr-1" />Sharing an Uber/Lyft with {others.length} other verified {pool.school.shortName} student{others.length === 1 ? "" : "s"}
           {others.length > 0 && `: ${others.join(", ")}`}
         </p>
       </section>
@@ -74,7 +76,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         <ol className="space-y-1">
           {steps.map((s) => (
             <li key={s.label} className={s.done ? "text-emerald-700" : "text-stone-500"}>
-              {s.done ? "✅" : "⬜"} {s.label}
+              <Ico as={s.done ? SquareCheck : Square} className="mr-1" />{s.label}
             </li>
           ))}
         </ol>

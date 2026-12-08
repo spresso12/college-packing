@@ -441,6 +441,9 @@ model Pool {
   // OffCampus never touches the money: Uber's Split Fare charges each rider's
   // card directly, or riders pay the booker with Venmo / Cash App / Zelle.
   splitMethod     SplitMethod @default(UBER_SPLIT_FARE)
+  // Regular car (4 riders) or UberXL / Lyft XL (6 riders, more luggage).
+  // The organizer or booker picks it; see lib/vehicle.ts.
+  carSize         CarSize     @default(STANDARD)
   actualFareCents Int? // the real fare, typed in by the booker after booking
   // The booker's payment handles, shown to this pool's members only.
   payVenmo        String?
@@ -461,6 +464,11 @@ model Pool {
   reliabilityEvents ReliabilityEvent[]
 
   @@index([schoolId, status, windowStart])
+}
+
+enum CarSize {
+  STANDARD // UberX / Lyft: up to 4 riders
+  XL // UberXL / Lyft XL: up to 6 riders
 }
 
 enum SplitMethod {

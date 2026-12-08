@@ -20,7 +20,7 @@ export function rideEventFor(pool: PoolWithMembers, school: { campusLat: number;
   const spot = pool.pickupSpot ? [pool.pickupSpot, pool.pickupNote].filter(Boolean).join(". ") : "Meeting spot: see the pool page";
   return {
     id: pool.id,
-    title: `🚗 Ride to ${to} (OffCampus)`,
+    title: `Ride to ${to} (OffCampus)`,
     start,
     end: new Date(start.getTime() + driveMinutes * 60_000),
     location: spot,

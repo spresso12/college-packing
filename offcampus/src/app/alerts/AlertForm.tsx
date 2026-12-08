@@ -5,7 +5,7 @@ import type { PlaceResult } from "@/lib/geocode";
 import { PlaceSearch } from "@/app/trips/new/PlaceSearch";
 import { createRideAlert, type AlertFormState } from "./actions";
 
-type Hotspot = { id: string; name: string; icon: string; slug: string };
+type Hotspot = { id: string; name: string; slug: string };
 
 export function AlertForm({
   hotspots,
@@ -77,10 +77,10 @@ export function AlertForm({
           >
             <option value="">Choose…</option>
             {hotspots.map((h) => (
-              <option key={h.id} value={h.id}>{h.icon} {h.name}</option>
+              <option key={h.id} value={h.id}>{h.name}</option>
             ))}
-            {place && <option value="__place">📍 {place.publicName}</option>}
-            <option value="__search">🔎 Somewhere else…</option>
+            {place && <option value="__place">{place.publicName}</option>}
+            <option value="__search">Somewhere else…</option>
           </select>
         )}
         <input type="hidden" name="hotspotId" value={place ? "" : hotspotId} />
@@ -96,7 +96,7 @@ export function AlertForm({
 
       {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">
-        {pending ? "Saving…" : "🔔 Tell me when someone posts this ride"}
+        {pending ? "Saving…" : "Tell me when someone posts this ride"}
       </button>
     </form>
   );

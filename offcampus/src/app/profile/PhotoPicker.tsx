@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Camera } from "lucide-react";
 
 const SIZE = 320; // final photo is 320×320 pixels
 
@@ -42,7 +43,7 @@ export function PhotoPicker({ current }: { current: string | null }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt="Your profile photo" className="h-full w-full object-cover" />
         ) : (
-          <span className="text-2xl">📷</span>
+          <Camera aria-hidden strokeWidth={1.5} className="size-6 text-stone-500" />
         )}
       </button>
       <div className="text-sm">

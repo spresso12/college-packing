@@ -3,12 +3,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Car, Luggage, Plus, User } from "lucide-react";
 
 const TABS = [
-  { href: "/board", label: "Rides", icon: "🚗" },
-  { href: "/trips/new", label: "Post", icon: "➕" },
-  { href: "/trips", label: "My trips", icon: "🧳" },
-  { href: "/profile", label: "Profile", icon: "👤" },
+  { href: "/board", label: "Rides", icon: Car },
+  { href: "/trips/new", label: "Post", icon: Plus },
+  { href: "/trips", label: "My trips", icon: Luggage },
+  { href: "/profile", label: "Profile", icon: User },
 ];
 
 export function BottomNav() {
@@ -34,7 +35,7 @@ export function BottomNav() {
             >
               {/* A short bar in the school color marks the current tab. */}
               {active === tab.href && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brand-600" />}
-              <span className="text-lg leading-none">{tab.icon}</span>
+              <tab.icon aria-hidden strokeWidth={active === tab.href ? 2.25 : 1.75} className="size-5" />
               {tab.label}
             </Link>
           </li>

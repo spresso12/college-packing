@@ -52,3 +52,21 @@ describe("seatsLeft", () => {
     expect(seatsLeft([g(1, 2), g(1, 2)])).toBe(1);
   });
 });
+
+describe("UberXL", () => {
+  it("fits 6 people, but not 7", () => {
+    expect(fitsInOneCar([g(3), g(3)], "XL")).toEqual({ ok: true });
+    expect(fitsInOneCar([g(4), g(3)], "XL")).toEqual({ ok: false, reason: "too_many_people" });
+  });
+
+  it("has room for more luggage than a regular car", () => {
+    // 4 large suitcases (8 units) with 4 people: too much for a regular car, fine in an XL.
+    expect(fitsInOneCar([g(2, 2), g(2, 2)])).toEqual({ ok: false, reason: "too_much_luggage" });
+    expect(fitsInOneCar([g(2, 2), g(2, 2)], "XL")).toEqual({ ok: true });
+  });
+
+  it("opens 2 more seats when a full regular car switches to XL", () => {
+    expect(seatsLeft([g(2), g(2)])).toBe(0);
+    expect(seatsLeft([g(2), g(2)], "XL")).toBe(2);
+  });
+});

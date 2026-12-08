@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateFare, estimateFareFromDistance, formatRange, perPersonRange } from "./cost";
+import { estimateFare, estimateFareFromDistance, fareForCarSize, formatRange, perPersonRange } from "./cost";
 
 describe("estimateFareFromDistance", () => {
   it("gives a plausible campus-to-SFO range (~23 km straight line)", () => {
@@ -39,5 +39,13 @@ describe("formatRange", () => {
   it("formats ranges and single values", () => {
     expect(formatRange({ low: 13, high: 20 })).toBe("$13–20");
     expect(formatRange({ low: 15, high: 15 })).toBe("$15");
+  });
+});
+
+describe("UberXL fares", () => {
+  it("costs about 1.6x a regular car, and a regular car is unchanged", () => {
+    const fare = { lowCents: 5000, highCents: 7000, source: "distance" as const };
+    expect(fareForCarSize(fare, "STANDARD")).toBe(fare);
+    expect(fareForCarSize(fare, "XL")).toEqual({ lowCents: 8000, highCents: 11200, source: "distance" });
   });
 });

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import { runJobsNow, setBreakMode } from "./actions";
+import { ChartColumn, Check } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 export default async function AdminPage({ searchParams }: { searchParams: Promise<{ jobs?: string }> }) {
   const { jobs } = await searchParams;
@@ -34,7 +36,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
       <Link href="/admin/analytics" className="card flex items-center justify-between">
         <div>
-          <h2 className="font-semibold">📊 Analytics</h2>
+          <h2 className="font-semibold"><Ico as={ChartColumn} className="mr-1" />Analytics</h2>
         </div>
         <span aria-hidden>→</span>
       </Link>
@@ -79,7 +81,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         </p>
         {jobs && (
           <p className="text-emerald-700">
-            ✓ Done: {sent} notification{sent === 1 ? "" : "s"} sent, {expired} trip{expired === 1 ? "" : "s"} expired, {alerts} old
+            <Ico as={Check} className="mr-1" />Done: {sent} notification{sent === 1 ? "" : "s"} sent, {expired} trip{expired === 1 ? "" : "s"} expired, {alerts} old
             alert{alerts === 1 ? "" : "s"} closed.
           </p>
         )}

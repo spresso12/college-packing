@@ -11,6 +11,8 @@ import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetCode, meetOpensAt, meetProgress }
 import { Avatar } from "@/components/Avatar";
 import { arriveAtSpot, setCarDescription, setFindMeNote } from "../ride-actions";
 import { MeetCode } from "./MeetCode";
+import { Car, Lock, MapPin } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 type Props = { pool: PoolWithMembers; meId: string; timeZone: string; now?: Date };
 
@@ -29,7 +31,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
     <section id="meet" className="card scroll-mt-20 space-y-3 text-sm">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Find each other</h2>
-        <span className="text-xs text-stone-400">🔒 Pool only</span>
+        <span className="text-xs text-stone-400"><Ico as={Lock} className="mr-1" />Pool only</span>
       </div>
 
       <p className="text-stone-600">
@@ -52,7 +54,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
             </div>
             <p className="mt-1 font-medium">{m.userId === meId ? "You" : m.user.firstName}</p>
             <p className={`text-xs ${m.atMeetingSpotAt ? "font-medium text-emerald-800" : "text-stone-500"}`}>
-              {m.atMeetingSpotAt ? `📍 Here since ${formatTime(m.atMeetingSpotAt, timeZone)}` : "On the way"}
+              {m.atMeetingSpotAt ? `Here since ${formatTime(m.atMeetingSpotAt, timeZone)}` : "On the way"}
             </p>
             {m.findMeNote && <p className="mt-1 text-xs text-stone-700">&ldquo;{m.findMeNote}&rdquo;</p>}
           </li>
@@ -62,15 +64,15 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       <p className={`rounded-xl p-2 text-xs ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
         {everyoneHere
           ? booked
-            ? "✅ Everyone's here and the car is booked. Pay or accept Split Fare before you get in."
-            : "✅ Everyone's here. Time to book."
+            ? "Everyone's here and the car is booked. Pay or accept Split Fare before you get in."
+            : "Everyone's here. Time to book."
           : `${here} of ${total} at the meeting spot.`}
       </p>
 
       {/* Which car: the booker copies it from the Uber/Lyft app */}
       {booked && pool.carDescription && (
         <p className="rounded-xl bg-brand-50 p-3 text-brand-900">
-          🚗 Look for: <strong>{pool.carDescription}</strong>
+          <Ico as={Car} className="mr-1" />Look for: <strong>{pool.carDescription}</strong>
           <span className="block text-xs">Check the plate before you get in.</span>
         </p>
       )}
@@ -106,7 +108,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       ) : (
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
-          <button type="submit" className="btn-primary w-full py-3">📍 I&apos;m at the meeting spot</button>
+          <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;m at the meeting spot</button>
         </form>
       )}
 

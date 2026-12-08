@@ -81,7 +81,7 @@ export function spotNote(spot: { meetNote: string | null; street: string | null 
 /** The chat message posted when the meeting spot is set or changes. */
 export function meetingSpotMessage(spot: string, note: string | null, who: string | null, when: string | null): string {
   const lead = who ? `${who} set the meeting spot` : "Meeting spot";
-  return `📍 ${lead}: ${spot}${when ? ` at ${when}` : ""}${note ? `. ${note}` : ""}`;
+  return `${lead}: ${spot}${when ? ` at ${when}` : ""}${note ? `. ${note}` : ""}`;
 }
 
 // ─────────────── Finding each other in a crowd ───────────────

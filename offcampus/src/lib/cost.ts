@@ -6,6 +6,9 @@
 /** Roads aren't straight: real driving distance is ~30% longer than a straight line. */
 export const ROAD_FACTOR = 1.3;
 
+/** An UberXL / Lyft XL usually costs about 1.6× an UberX for the same trip. */
+export const XL_PRICE_FACTOR = 1.6;
+
 // Very simple UberX-style pricing, in cents. Low = quiet time, high = busier.
 const LOW = { base: 500, perKm: 110, minimum: 1000 };
 const HIGH = { base: 800, perKm: 160, minimum: 1500 };
@@ -30,6 +33,16 @@ export function estimateFare(riderEstimatesCents: number[], straightLineKm: numb
   if (estimates.length === 0) return estimateFareFromDistance(straightLineKm);
   const average = estimates.reduce((a, b) => a + b, 0) / estimates.length;
   return { lowCents: roundToDollar(average * 0.9), highCents: roundToDollar(average * 1.1), source: "riders" };
+}
+
+/** The same estimate for a bigger car (riders' quotes are for a regular car). */
+export function fareForCarSize(fare: FareRange, size: "STANDARD" | "XL"): FareRange {
+  if (size === "STANDARD") return fare;
+  return {
+    ...fare,
+    lowCents: roundToDollar(fare.lowCents * XL_PRICE_FACTOR),
+    highCents: roundToDollar(fare.highCents * XL_PRICE_FACTOR),
+  };
 }
 
 /** Each person's share if `riders` people split the fare evenly. Whole dollars. */

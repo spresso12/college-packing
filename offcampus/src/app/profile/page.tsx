@@ -12,6 +12,8 @@ import Link from "next/link";
 import { pushEnabled } from "@/lib/push";
 import { PushToggle } from "@/app/notifications/PushToggle";
 import { sendTestNotification, setEmailNotifications } from "@/app/notifications/actions";
+import { UserPlus } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 const EVENT_LABELS: Record<ReliabilityEventType, string> = {
   COMPLETED_RIDE: "finished a ride",
@@ -99,7 +101,7 @@ export default async function ProfilePage({
           <h2 className="font-semibold">Notifications</h2>
           <p className="text-stone-600">
             Matches, join requests, pool changes, and a reminder 2 hours before a ride. Always on the{" "}
-            <Link href="/notifications" className="text-brand-600 underline">🔔 page</Link>.
+            <Link href="/notifications" className="text-brand-600 underline">notifications page</Link>.
           </p>
           <form action={setEmailNotifications} className="flex items-center justify-between gap-3">
             <div>
@@ -122,7 +124,7 @@ export default async function ProfilePage({
 
       {!isOnboarding && (
         <Link href="/invite" className="card flex items-center justify-between text-sm">
-          <span className="font-semibold">📣 Invite friends</span>
+          <span className="font-semibold"><Ico as={UserPlus} className="mr-1" />Invite friends</span>
           <span aria-hidden>→</span>
         </Link>
       )}

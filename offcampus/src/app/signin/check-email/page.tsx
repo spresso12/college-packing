@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { CodeForm } from "./CodeForm";
+import { Mail } from "lucide-react";
+import { HeroIcon } from "@/components/icons";
 
 export default function CheckEmailPage() {
   const isDev = process.env.NODE_ENV !== "production" && !process.env.AUTH_RESEND_KEY;
 
   return (
     <div className="space-y-5 pt-10 text-center">
-      <div className="text-5xl">📬</div>
+      <HeroIcon as={Mail} />
       <h1 className="text-2xl font-bold">Check your email</h1>
       <p className="text-stone-600">Tap the link we sent, or type its code here. Not there? Check spam.</p>
       {isDev && (

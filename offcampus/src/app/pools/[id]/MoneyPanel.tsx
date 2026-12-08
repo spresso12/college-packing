@@ -22,6 +22,9 @@ import {
   undoBooking,
   updateFare,
 } from "../payment-actions";
+import { Banknote, Car, Check, CircleCheck, CreditCard, Timer, TriangleAlert } from "lucide-react";
+import { Ico } from "@/components/icons";
+import { PayHandleField } from "./PayHandleField";
 
 type Props = {
   pool: PoolWithMembers;
@@ -43,7 +46,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   const name = (m: (typeof members)[number]) => (m.userId === meId ? "You" : m.user.firstName);
 
   // Estimated share per person, times the seats this rider takes.
-  const perPerson = shareFor(trips, campus).perPerson;
+  const perPerson = shareFor(trips, campus, pool.carSize).perPerson;
   const myEstimate = { low: perPerson.low * me.trip!.partySize, high: perPerson.high * me.trip!.partySize };
   // Exact amounts once the booker has entered the real fare.
   const exact =
@@ -114,18 +117,18 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
         </p>
         {uberSplit && !isBooker && (
           <p className="mt-1 text-xs text-amber-800">
-            ⚠️ Accept the Split Fare invite in your Uber app at the meeting spot, before you get in. If you don&apos;t, Uber
+            <Ico as={TriangleAlert} className="mr-1" />Accept the Split Fare invite in your Uber app at the meeting spot, before you get in. If you don&apos;t, Uber
             charges {booker.user.firstName} for your share.
           </p>
         )}
         {pool.appSplitOnly && (
-          <p className="mt-1 text-xs font-medium text-emerald-800">💳 A rider asked to split in Uber only.</p>
+          <p className="mt-1 text-xs font-medium text-emerald-800"><Ico as={CreditCard} className="mr-1" />A rider asked to split in Uber only.</p>
         )}
         {/* How each rider said they can pay (from their profiles). */}
         <ul className="mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-xs text-stone-600">
           {members.map((m) => (
             <li key={m.id}>
-              {m.user.payApps.includes("UBER") ? "💳" : "💸"} {name(m)}: {payAppsLabel(m.user.payApps) || "hasn't said"}
+              <Ico as={m.user.payApps.includes("UBER") ? CreditCard : Banknote} className="mr-1" />{name(m)}: {payAppsLabel(m.user.payApps) || "hasn't said"}
             </li>
           ))}
         </ul>
@@ -156,7 +159,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
               </form>
             )}
             {uberSplit && !isBooker && me.sharePhone && (
-              <p className="text-xs text-emerald-700">✓ {booker.user.firstName} has your number for Split Fare.</p>
+              <p className="text-xs text-emerald-700"><Ico as={Check} className="mr-1" />{booker.user.firstName} has your number for Split Fare.</p>
             )}
           </div>
 
@@ -184,15 +187,10 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   </span>
                 </label>
                 <div className="grid gap-2 pl-6">
-                  {/* Each box has a link to the app, to look up your username. */}
-                  <div className="flex items-center gap-2">
-                    <input name="venmo" defaultValue={pool.payVenmo ?? ""} placeholder="Venmo username, e.g. @Maya-Lee" className="input flex-1 py-2" aria-label="Venmo username" />
-                    <a href={VENMO_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Venmo ↗</a>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input name="cashtag" defaultValue={pool.payCashtag ? `$${pool.payCashtag}` : ""} placeholder="Cash App $cashtag" className="input flex-1 py-2" aria-label="Cash App cashtag" />
-                    <a href={CASH_APP_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Cash App ↗</a>
-                  </div>
+                  {/* Each box has a link that opens the app at the username you typed, to check it. */}
+                  <PayHandleField name="venmo" defaultValue={pool.payVenmo ?? ""} placeholder="Venmo username, e.g. @Maya-Lee" />
+                  <PayHandleField name="cashtag" defaultValue={pool.payCashtag ? `$${pool.payCashtag}` : ""} placeholder="Cash App $cashtag" />
+                  {/* Zelle has no web link to a person's profile, so this just opens Zelle. */}
                   <div className="flex items-center gap-2">
                     <input name="zelle" defaultValue={pool.payZelle ?? ""} placeholder="Zelle email or phone" className="input flex-1 py-2" aria-label="Zelle email or phone" />
                     <a href={ZELLE_HOME} target="_blank" rel="noreferrer" className="text-xs font-semibold whitespace-nowrap text-brand-600">Open Zelle ↗</a>
@@ -215,11 +213,9 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
               </p>
             ) : (
               <div className="space-y-3">
-                <p className={`rounded-xl p-2 text-xs ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
-                  {everyoneHere
-                    ? "✅ Everyone is at the meeting spot. Book now."
-                    : `Meet first, then book: ${atSpot.length} of ${members.length} at the meeting spot.`}
-                </p>
+                {everyoneHere && (
+                  <p className="rounded-xl bg-emerald-50 p-2 text-xs text-emerald-900">Everyone is at the meeting spot. Book now.</p>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   <a href={uberLink(start, end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
                     Open Uber
@@ -229,17 +225,11 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                     Open Lyft
                   </a>
                 </div>
-                <p className="hint">
-                  Opens with {start === "current" ? "your current location" : start.name} → {end.name} filled in.
-                  {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " Lots of suitcases: consider UberXL."}
-                  {" "}Compare both and book the cheaper one.
-                  {uberSplit && (
-                    <>
-                      {" "}Lyft can&apos;t split the fare: if you book Lyft, switch to <strong>Pay me back</strong> in
-                      &ldquo;Change how we split&rdquo; above first, so riders know to pay you.
-                    </>
-                  )}
-                </p>
+                {pool.carSize === "XL" && (
+                  <p className="rounded-xl bg-stone-50 p-2 text-xs text-stone-700">
+                    <Ico as={Car} className="mr-1" />Pick <strong>UberXL</strong> (or <strong>Lyft XL</strong>) in the app, so everyone fits.
+                  </p>
+                )}
                 {uberSplit && (
                   <ol className="list-decimal space-y-1 rounded-xl bg-amber-50 p-3 pl-7 text-xs text-amber-900">
                     <li>Request the ride in Uber from the meeting spot.</li>
@@ -283,12 +273,12 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
         <>
           {/* ── After booking ── */}
           <p className="rounded-xl bg-emerald-50 p-3 text-emerald-900">
-            ✅ Booked{pool.actualFareCents != null && <> · <strong>{formatDollars(pool.actualFareCents)}</strong> total</>}.
+            <Ico as={CircleCheck} className="mr-1" />Booked{pool.actualFareCents != null && <> · <strong>{formatDollars(pool.actualFareCents)}</strong> total</>}.
             {uberSplit ? " Paid through Uber Split Fare." : ` Pay ${isBooker ? "you" : booker.user.firstName} back below.`}
           </p>
           {pool.status === "BOOKED" && (
             <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
-              ⏱️ <strong>Pay before you get in the car.</strong>{" "}
+              <Ico as={Timer} className="mr-1" /><strong>Pay before you get in the car.</strong>{" "}
               {uberSplit
                 ? "Accept the Split Fare invite now."
                 : "Send your share now, while you're all together."}
@@ -307,9 +297,9 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                 Your share: {owed(meId) != null ? formatDollars(owed(meId)!) : `about ${formatRange(myEstimate)}`}
               </p>
               {me.paymentConfirmedAt ? (
-                <p className="text-emerald-700">✓ {booker.user.firstName} confirmed your payment.</p>
+                <p className="text-emerald-700"><Ico as={Check} className="mr-1" />{booker.user.firstName} confirmed your payment.</p>
               ) : me.paidAt && !me.paymentFlaggedAt ? (
-                <p className="text-stone-600">✓ You said you paid. Waiting for {booker.user.firstName} to confirm.</p>
+                <p className="text-stone-600"><Ico as={Check} className="mr-1" />You said you paid. Waiting for {booker.user.firstName} to confirm.</p>
               ) : (
                 <>
                   {uberSplit ? (
@@ -334,12 +324,12 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
           <ul className="space-y-2">
             {others.map((m) => {
               const status = m.paymentConfirmedAt
-                ? "✅ paid"
+                ? "paid"
                 : m.paymentFlaggedAt
-                  ? "🚩 reported as unpaid"
+                  ? "reported as unpaid"
                   : m.paidAt
-                    ? m.userId === meId ? "🕓 you said you paid" : "🕓 says they paid"
-                    : m.userId === meId ? "⏳ you haven't paid yet" : "⏳ hasn't paid yet";
+                    ? m.userId === meId ? "you said you paid" : "says they paid"
+                    : m.userId === meId ? "you haven't paid yet" : "hasn't paid yet";
               return (
                 <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 p-2">
                   <span>
@@ -412,8 +402,6 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
 
 // Where the "Open …" links go. Venmo and Cash App open their app on a phone;
 // Zelle is inside most bank apps, and its site lists them.
-const VENMO_HOME = "https://venmo.com/";
-const CASH_APP_HOME = "https://cash.app/";
 const ZELLE_HOME = "https://www.zellepay.com/";
 
 /** Venmo / Cash App / Zelle buttons for paying the booker back. */

@@ -52,7 +52,7 @@ export async function sendTestNotification() {
     {
       userId: user.id,
       type: "POOL_UPDATED",
-      title: "Test notification 👋",
+      title: "Test notification",
       body: "Notifications are working. You'll hear about matches, join requests and ride reminders.",
       url: "/notifications",
     },

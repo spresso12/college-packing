@@ -1,14 +1,25 @@
-// Does a group of riders (and their bags) fit in one standard Uber/Lyft car?
+// Does a group of riders (and their bags) fit in one Uber/Lyft car?
+//
+// Two car sizes (the pool's carSize):
+//   STANDARD = UberX / Lyft:        up to 4 passengers, trunk holds 6 units
+//   XL       = UberXL / Lyft XL:    up to 6 passengers, trunk holds 8 units
 //
 // The rule, in plain words:
-//   - At most 4 passengers.
 //   - Luggage is counted in "units": a large (checked) suitcase = 2, a backpack/carry-on = 1.
-//   - The trunk holds 6 units (about 3 large suitcases).
+//   - The trunk holds 6 units in a regular car (about 3 large suitcases), 8 in an XL.
 //   - Every empty seat can hold 2 more units (one suitcase on the seat).
-// So more luggage means fewer people can fit. Bigger groups should book an XL.
+// So more luggage means fewer people can fit. Bigger groups book an XL.
 
-export const MAX_PASSENGERS = 4;
-export const TRUNK_UNITS = 6;
+export type CarSize = "STANDARD" | "XL";
+
+export const CARS: Record<CarSize, { passengers: number; trunkUnits: number; name: string }> = {
+  STANDARD: { passengers: 4, trunkUnits: 6, name: "Regular car" },
+  XL: { passengers: 6, trunkUnits: 8, name: "UberXL" },
+};
+
+/** A regular car's seats (the most a single trip can bring). */
+export const MAX_PASSENGERS = CARS.STANDARD.passengers;
+export const TRUNK_UNITS = CARS.STANDARD.trunkUnits;
 export const LARGE_BAG_UNITS = 2;
 export const SMALL_BAG_UNITS = 1;
 export const EMPTY_SEAT_UNITS = 2;
@@ -24,30 +35,31 @@ export function luggageUnits(group: Pick<RiderGroup, "largeBags" | "smallBags">)
 }
 
 /** How much luggage a car can take with this many passengers. */
-export function luggageCapacity(passengers: number): number {
-  return TRUNK_UNITS + EMPTY_SEAT_UNITS * Math.max(0, MAX_PASSENGERS - passengers);
+export function luggageCapacity(passengers: number, size: CarSize = "STANDARD"): number {
+  const car = CARS[size];
+  return car.trunkUnits + EMPTY_SEAT_UNITS * Math.max(0, car.passengers - passengers);
 }
 
 export type FitResult = { ok: true } | { ok: false; reason: "too_many_people" | "too_much_luggage" };
 
-/** Checks whether all these groups fit together in one car. */
-export function fitsInOneCar(groups: RiderGroup[]): FitResult {
+/** Checks whether all these groups fit together in one car of this size. */
+export function fitsInOneCar(groups: RiderGroup[], size: CarSize = "STANDARD"): FitResult {
   const passengers = groups.reduce((sum, g) => sum + g.partySize, 0);
-  if (passengers > MAX_PASSENGERS) return { ok: false, reason: "too_many_people" };
+  if (passengers > CARS[size].passengers) return { ok: false, reason: "too_many_people" };
 
   const units = groups.reduce((sum, g) => sum + luggageUnits(g), 0);
-  if (units > luggageCapacity(passengers)) return { ok: false, reason: "too_much_luggage" };
+  if (units > luggageCapacity(passengers, size)) return { ok: false, reason: "too_much_luggage" };
 
   return { ok: true };
 }
 
 /** Seats still open in a car that already carries these groups (0 if full). */
-export function seatsLeft(groups: RiderGroup[]): number {
+export function seatsLeft(groups: RiderGroup[], size: CarSize = "STANDARD"): number {
   const passengers = groups.reduce((sum, g) => sum + g.partySize, 0);
   const units = groups.reduce((sum, g) => sum + luggageUnits(g), 0);
   let seats = 0;
   // Try adding one more bag-less person at a time until it no longer fits.
-  while (passengers + seats < MAX_PASSENGERS && units <= luggageCapacity(passengers + seats + 1)) {
+  while (passengers + seats < CARS[size].passengers && units <= luggageCapacity(passengers + seats + 1, size)) {
     seats++;
   }
   return seats;

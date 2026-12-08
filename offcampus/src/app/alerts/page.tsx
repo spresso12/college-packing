@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
-import { CATEGORY_LABELS, listHotspots } from "@/lib/hotspots";
+import { listHotspots } from "@/lib/hotspots";
 import { formatDayLabel, isDateString, localDateString } from "@/lib/time";
 import { AlertForm } from "./AlertForm";
 import { deleteRideAlert } from "./actions";
+import { CircleCheck } from "lucide-react";
+import { Ico } from "@/components/icons";
 
 export const metadata = { title: "Ride alerts · OffCampus" };
 
@@ -34,11 +36,11 @@ export default async function AlertsPage({
         <h1 className="mt-1 text-2xl font-bold">Ride alerts</h1>
       </div>
 
-      {params.created && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✓ Alert saved.</div>}
+      {params.created && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800"><Ico as={CircleCheck} className="mr-1" />Alert saved.</div>}
 
       <div className="card">
         <AlertForm
-          hotspots={hotspots.map((h) => ({ id: h.id, name: h.name, slug: h.slug, icon: CATEGORY_LABELS[h.category].icon }))}
+          hotspots={hotspots.map((h) => ({ id: h.id, name: h.name, slug: h.slug }))}
           initial={{
             direction: params.dir ?? "FROM_CAMPUS",
             hotspotSlug: params.to ?? "",
@@ -59,7 +61,7 @@ export default async function AlertsPage({
                 {a.direction === "FROM_CAMPUS" ? `To ${a.placeName}` : `${a.placeName} → campus`}
               </span>
               <span className="block text-xs text-stone-500">
-                {formatDayLabel(a.date, tz)} · {a.notifiedAt ? "✓ Someone posted this ride" : "Waiting for a ride"}
+                {formatDayLabel(a.date, tz)} · {a.notifiedAt ? "Someone posted this ride" : "Waiting for a ride"}
               </span>
             </span>
             <button type="submit" className="btn-secondary px-3 py-1 text-xs">Delete</button>

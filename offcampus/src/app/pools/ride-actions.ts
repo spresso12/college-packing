@@ -53,7 +53,7 @@ export async function arriveAtSpot(formData: FormData) {
 
   const { everyoneHere, memberIds } = await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: new Date() } });
-    await postSystemMessage(tx, poolId, user.id, `${user.firstName} is at the meeting spot 📍`);
+    await postSystemMessage(tx, poolId, user.id, `${user.firstName} is at the meeting spot`);
     const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true, atMeetingSpotAt: true } });
     return { everyoneHere: members.length > 1 && members.every((m) => m.atMeetingSpotAt), memberIds: members.map((m) => m.userId) };
   });
@@ -92,7 +92,7 @@ export async function setCarDescription(formData: FormData) {
 
   const others = await prisma.$transaction(async (tx) => {
     await tx.pool.update({ where: { id: poolId }, data: { carDescription: car || null } });
-    if (car) await postSystemMessage(tx, poolId, user.id, `🚗 Your car: ${car}`);
+    if (car) await postSystemMessage(tx, poolId, user.id, `Your car: ${car}`);
     const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true } });
     return members.map((m) => m.userId);
   });
@@ -133,14 +133,14 @@ export async function checkIn(formData: FormData) {
   await prisma.$transaction(async (tx) => {
     if (step === "pickedUp" && !member.pickupConfirmedAt) {
       await tx.poolMember.update({ where: { id: member.id }, data: { pickupConfirmedAt: new Date() } });
-      await postSystemMessage(tx, poolId, user.id, `${user.firstName} checked in: picked up 🚗`);
+      await postSystemMessage(tx, poolId, user.id, `${user.firstName} checked in: picked up`);
     }
     if (step === "arrived" && !member.arrivedAt) {
       await tx.poolMember.update({
         where: { id: member.id },
         data: { arrivedAt: new Date(), pickupConfirmedAt: member.pickupConfirmedAt ?? new Date() },
       });
-      await postSystemMessage(tx, poolId, user.id, `${user.firstName} checked in: arrived safely ✅`);
+      await postSystemMessage(tx, poolId, user.id, `${user.firstName} checked in: arrived safely`);
     }
   });
   back(poolId, "#safety");

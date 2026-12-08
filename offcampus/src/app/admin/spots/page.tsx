@@ -45,7 +45,7 @@ export default async function AdminSpotsPage() {
       </div>
 
       <div className={`card space-y-2 text-sm ${needCheck ? "border-amber-300 bg-amber-50" : ""}`}>
-        <p className="font-semibold">{needCheck ? `⚠️ ${needCheck} active spot${needCheck === 1 ? "" : "s"} need checking` : "✅ Every active spot is checked"}</p>
+        <p className="font-semibold">{needCheck ? `${needCheck} active spot${needCheck === 1 ? "" : "s"} need checking` : "Every active spot is checked"}</p>
         <p>To check a spot: stand there, open <strong>both</strong> the Uber and Lyft apps, and set the pickup pin.</p>
         <ul className="list-disc space-y-1 pl-5 text-stone-700">
           <li>The pin should land on the street listed, with no &ldquo;pickups not allowed here&rdquo; message.</li>
@@ -90,7 +90,7 @@ export default async function AdminSpotsPage() {
               <div className="mt-3 flex gap-3 text-sm">
                 <form action={markSpotChecked}>
                   <input type="hidden" name="id" value={s.id} />
-                  <button type="submit" className="btn-secondary py-1.5">✅ Mark checked today</button>
+                  <button type="submit" className="btn-secondary py-1.5">Mark checked today</button>
                 </form>
                 {s.checkedAt && (
                   <form action={markSpotChecked}>

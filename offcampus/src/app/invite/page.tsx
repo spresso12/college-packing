@@ -27,7 +27,7 @@ export default async function InvitePage() {
         <p className="break-all rounded-xl bg-stone-50 p-2 font-mono text-xs">{url}</p>
         <ShareButtons url={url} text={text} />
         <p className="text-xs text-stone-500">
-          {joined === 0 ? "Nobody has joined with your link yet." : `${joined} student${joined === 1 ? "" : "s"} joined with your link 🙌`}
+          {joined === 0 ? "Nobody has joined with your link yet." : `${joined} student${joined === 1 ? "" : "s"} joined with your link`}
         </p>
       </div>
 

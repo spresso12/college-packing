@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser, isAdmin, isProfileComplete } from "@/lib/session";
 import { unreadCount } from "@/lib/notify";
+import { Bell, User } from "lucide-react";
 
 export async function Header() {
   const user = await getCurrentUser();
@@ -28,8 +29,8 @@ export async function Header() {
               </Link>
             )}
             {isProfileComplete(user) && (
-              <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} className="relative text-lg">
-                🔔
+              <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} className="relative">
+                <Bell aria-hidden strokeWidth={1.75} className="size-5" />
                 {unread > 0 && (
                   <span className="absolute -right-2 -top-1 min-w-4 rounded-full bg-white px-1 text-center text-[10px] font-bold leading-4 text-brand-700 ring-2 ring-brand-600">
                     {unread > 9 ? "9+" : unread}
@@ -42,7 +43,7 @@ export async function Header() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={user.image} alt="" className="h-8 w-8 rounded-full object-cover ring-2 ring-white/70" />
               ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20">👤</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20"><User aria-hidden strokeWidth={1.75} className="size-4" /></span>
               )}
             </Link>
           </nav>

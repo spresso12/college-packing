@@ -1,6 +1,6 @@
 import { payAppsLabel } from "@/lib/profile-options";
 import { requireProfile } from "@/lib/session";
-import { CATEGORY_LABELS, listHotspots } from "@/lib/hotspots";
+import { listHotspots } from "@/lib/hotspots";
 import { addDays, defaultTripWindow, isDateString, isTimeString, localDateString } from "@/lib/time";
 import { MAX_DAYS_AHEAD } from "@/lib/trip-rules";
 import { prisma } from "@/lib/db";
@@ -28,7 +28,6 @@ export default async function NewTripPage({
     id: h.id,
     name: h.name,
     category: h.category,
-    icon: CATEGORY_LABELS[h.category].icon,
     servedByShuttle: h.servedByShuttle,
     terminals: h.terminals,
     lat: h.lat,

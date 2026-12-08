@@ -11,8 +11,8 @@
 import type { Prisma, PrismaClient, Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { checkGroup, intersectWindows, windowOf, type MatchableTrip } from "@/lib/matching";
-import { seatsLeft } from "@/lib/vehicle";
-import { estimateFare, perPersonRange } from "@/lib/cost";
+import { seatsLeft, type CarSize } from "@/lib/vehicle";
+import { estimateFare, perPersonRange, fareForCarSize } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
 import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
 import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
@@ -60,22 +60,24 @@ export function ridersIn(trips: { partySize: number }[]): number {
   return trips.reduce((sum, t) => sum + t.partySize, 0);
 }
 
-/** Fare estimate for a set of trips going to the same place. */
+/** Fare estimate for a set of trips going to the same place, in a car of this size. */
 export function fareFor(
   trips: { costEstimateCents: number | null; placeLat: number; placeLng: number }[],
   campus: { lat: number; lng: number },
+  size: CarSize = "STANDARD",
 ) {
   const first = trips[0];
   const km = first ? haversineKm(campus, { lat: first.placeLat, lng: first.placeLng }) : 0;
-  return estimateFare(trips.map((t) => t.costEstimateCents ?? 0), km);
+  return fareForCarSize(estimateFare(trips.map((t) => t.costEstimateCents ?? 0), km), size);
 }
 
 /** Per-person range for these trips riding together. */
 export function shareFor(
   trips: { costEstimateCents: number | null; placeLat: number; placeLng: number; partySize: number }[],
   campus: { lat: number; lng: number },
+  size: CarSize = "STANDARD",
 ) {
-  const fare = fareFor(trips, campus);
+  const fare = fareFor(trips, campus, size);
   return { fare, perPerson: perPersonRange(fare, ridersIn(trips)) };
 }
 
@@ -108,7 +110,7 @@ export async function syncPool(db: Db, poolId: string) {
 
   const trips = approved.map((m) => m.trip!);
   const window = intersectWindows(trips.map(windowOf)) ?? windowOf(trips[0]);
-  const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng });
+  const fare = fareFor(trips, { lat: pool.school.campusLat, lng: pool.school.campusLng }, pool.carSize);
   const organizerStillIn = approved.some((m) => m.userId === pool.creatorId);
   const creatorId = organizerStillIn ? pool.creatorId : approved[0].userId;
   // The app picks who books (see chooseBooker). Once booked, it never changes.
@@ -148,7 +150,7 @@ export async function syncPool(db: Db, poolId: string) {
           ? { pickupTime: autoPickupTime(window), pickupTimeAuto: true }
           : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
-      status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips) === 0 ? "FULL" : "OPEN",
+      status: pool.status === "BOOKED" ? "BOOKED" : seatsLeft(trips, pool.carSize) === 0 ? "FULL" : "OPEN",
     },
   });
 
@@ -209,5 +211,5 @@ export async function recordLeaving(db: Db, poolId: string, userId: string) {
 /** Can `trip` join this pool right now? */
 export function canJoin(pool: PoolWithMembers, trip: MatchableTrip) {
   if (pool.status !== "OPEN") return { ok: false as const, reason: "pool_closed" as const };
-  return checkGroup([...approvedTrips(pool), trip]);
+  return checkGroup([...approvedTrips(pool), trip], pool.carSize);
 }
