@@ -50,6 +50,9 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Prop
                 ✈️ Flight {formatTime(trip.flightTime, timeZone)}
               </span>
             )}
+            {trip.sameGenderOnly && (
+              <span className="rounded-full bg-pink-100 px-2 py-0.5 text-pink-800">Same-gender ride</span>
+            )}
             {trip.airportTerminal && (
               <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">🛄 {trip.airportTerminal}</span>
             )}

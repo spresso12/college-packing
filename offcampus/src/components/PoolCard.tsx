@@ -54,6 +54,7 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
       </div>
       <p className="mt-2 text-xs text-slate-600">
         ~{formatRange(share)} each{isMember ? "" : " if you join"} <span className="text-slate-400">(estimate)</span>
+        {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-pink-100 px-2 py-0.5 text-pink-800">Same-gender</span>}
         {note && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
       </p>
     </Link>

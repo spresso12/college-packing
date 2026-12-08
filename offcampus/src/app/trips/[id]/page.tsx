@@ -15,6 +15,9 @@ import { JoinPanel } from "@/components/JoinPanel";
 import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
+import { blockUser } from "@/app/safety/actions";
+import { rideAgainLabel, rideAgainStats } from "@/lib/rides";
+import { cancelType, departureOf, reliabilityLabel } from "@/lib/reliability";
 
 export default async function TripPage({
   params,
@@ -41,6 +44,7 @@ export default async function TripPage({
   if (!trip) notFound();
 
   const isMine = trip.userId === user.id;
+  const rideAgain = rideAgainLabel((await rideAgainStats([trip.userId])).get(trip.userId));
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
   const { from, to } = routeLabel(trip.direction, trip.placeName);
@@ -72,7 +76,12 @@ export default async function TripPage({
   return (
     <div className="space-y-4 pt-4">
       {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
-      {left && <div className="rounded-2xl bg-slate-100 p-3 text-sm">You left the pool. Your trip is back on the ride board.</div>}
+      {left && (
+        <div className={`rounded-2xl p-3 text-sm ${left === "late" ? "bg-amber-50 text-amber-900" : "bg-slate-100"}`}>
+          You left the pool. Your trip is back on the ride board.
+          {left === "late" && " Because it was less than 3 hours before the ride, it counted as a late cancel (−10 reliability)."}
+        </div>
+      )}
       {withdrawn && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Request withdrawn.</div>}
       {posted && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
@@ -134,7 +143,10 @@ export default async function TripPage({
             {trip.user.classYear && <span className="font-normal text-slate-500"> · {trip.user.classYear}</span>}
           </p>
           {trip.user.bio && <p className="text-slate-600">{trip.user.bio}</p>}
-          <p className="mt-1 text-xs text-slate-500">Reliability {trip.user.reliabilityScore}/100</p>
+          <p className="mt-1 text-xs text-slate-500">
+            Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
+          </p>
+          {rideAgain && <p className="text-xs text-slate-500">{rideAgain}</p>}
         </div>
       </section>
 
@@ -206,6 +218,21 @@ export default async function TripPage({
         />
       )}
 
+      {/* ── Visitor: report or block ── */}
+      {!isMine && (
+        <details className="card text-sm">
+          <summary className="cursor-pointer text-slate-500">Report or block {trip.user.firstName}</summary>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Link href={`/report?user=${trip.userId}`} className="btn-secondary py-2">Report</Link>
+            <form action={blockUser}>
+              <input type="hidden" name="userId" value={trip.userId} />
+              <button type="submit" className="btn-secondary w-full py-2 text-red-700">Block</button>
+            </form>
+          </div>
+          <p className="hint mt-2">Blocking hides you from each other everywhere on OffCampus. They aren&apos;t told.</p>
+        </details>
+      )}
+
       {/* ── Owner: cancel ── */}
       {isMine && isActive && (
         <details className="card">
@@ -214,6 +241,9 @@ export default async function TripPage({
             <input type="hidden" name="tripId" value={trip.id} />
             <p className="text-sm text-slate-600">
               It will be removed from the ride board{poolHasOthers ? " and you'll leave your pool" : ""}. You can always post a new one.
+              {poolHasOthers && pool && cancelType({ othersInPool: approvedMembers(pool).length - 1, departure: departureOf(pool) }) === "LATE_CANCEL" && (
+                <strong className="mt-1 block text-red-700">It&apos;s less than 3 hours before the ride: this counts as a late cancel (−10 reliability).</strong>
+              )}
             </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>
           </form>

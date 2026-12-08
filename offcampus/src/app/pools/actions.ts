@@ -9,7 +9,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { canJoin, findPoolForTrip, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
+import { canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup } from "@/lib/matching";
 import { pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
@@ -155,11 +155,14 @@ export async function leavePool(formData: FormData) {
   const member = await prisma.poolMember.findUnique({ where: { poolId_userId: { poolId, userId: user.id } } });
   if (!member || (member.status !== "APPROVED" && member.status !== "REQUESTED")) redirect(`/pools/${poolId}`);
 
+  let late = false;
   await prisma.$transaction(async (tx) => {
     if (member.status === "REQUESTED") {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
     }
+    // Free 3+ hours before departure; a late cancel lowers reliability.
+    late = (await recordLeaving(tx, poolId, user.id)) === "LATE_CANCEL";
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName ?? "Someone"} left the pool`);
     // My trip goes back on the board so I can find another ride.
@@ -172,8 +175,7 @@ export async function leavePool(formData: FormData) {
     await syncPool(tx, poolId);
   });
 
-  // Cancellation rules (late leave = lower reliability) arrive in Milestone 5.
-  const flag = member.status === "REQUESTED" ? "withdrawn=1" : "left=1";
+  const flag = member.status === "REQUESTED" ? "withdrawn=1" : late ? "left=late" : "left=1";
   redirect(member.tripId ? `/trips/${member.tripId}?${flag}` : "/trips");
 }
 

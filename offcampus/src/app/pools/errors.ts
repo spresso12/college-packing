@@ -29,5 +29,10 @@ export const POOL_ERRORS: Record<string, string> = {
   fare_needed: "Enter the fare from the app so everyone knows exactly what to pay you.",
   someone_paid: "Someone has already paid, so the booking can't be undone. Sort it out in the chat.",
   too_early: "You can report a missing payment once the ride has started.",
+  // Ride day and after
+  checkin_early: "Check-ins open an hour before the ride.",
+  noshow_early: "You can report a no-show once the ride's time window has started.",
+  noshow_checked_in: "They checked in as picked up, so they can't be reported as a no-show. Use Report if something's wrong.",
+  rating_closed: "Ratings close 14 days after the ride.",
   trip_gone: "That student's trip is no longer open, so the request was closed.",
 };

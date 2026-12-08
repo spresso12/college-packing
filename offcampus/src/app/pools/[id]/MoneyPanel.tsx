@@ -37,7 +37,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   const isBooker = booker.userId === meId;
   const isOrganizer = pool.creatorId === meId;
   const bookerName = isBooker ? "You" : booker.user.firstName;
-  const booked = pool.status === "BOOKED";
+  const booked = pool.status === "BOOKED" || (pool.status === "COMPLETED" && pool.bookedAt !== null);
   const uberSplit = pool.splitMethod === "UBER_SPLIT_FARE";
   const name = (m: (typeof members)[number]) => (m.userId === meId ? "You" : m.user.firstName);
 
@@ -62,6 +62,15 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   const waitingOn = members.filter((m) => !m.shareConfirmedAt);
   const canBook = members.length >= 2 && waitingOn.length === 0;
   const others = members.filter((m) => m.userId !== booker.userId);
+
+  // A finished ride that nobody marked as booked here: nothing to track.
+  if (pool.status === "COMPLETED" && !pool.bookedAt) {
+    return (
+      <section id="money" className="card text-sm text-slate-600">
+        This ride wasn&apos;t marked as booked in OffCampus, so there are no payments to track here.
+      </section>
+    );
+  }
 
   return (
     <section id="money" className="card scroll-mt-20 space-y-4 text-sm">

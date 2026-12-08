@@ -6,8 +6,9 @@ import { requireProfile } from "@/lib/session";
 import { removeTripFromPools } from "@/lib/pools";
 
 /**
- * Cancels one of your own trips. If it's in a pool, you leave the pool and
- * any join requests it made are withdrawn. (Late-cancel penalties: Milestone 5.)
+ * Cancels one of your own trips. If it's in a pool, you leave the pool (a
+ * late cancel if it's less than 3 hours before departure) and any join
+ * requests it made are withdrawn.
  */
 export async function cancelTrip(formData: FormData) {
   const user = await requireProfile();
@@ -19,7 +20,7 @@ export async function cancelTrip(formData: FormData) {
 
   await prisma.$transaction(async (tx) => {
     await tx.trip.update({ where: { id: trip.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-    await removeTripFromPools(tx, trip.id);
+    await removeTripFromPools(tx, trip.id, undefined, true);
   });
   redirect("/trips?cancelled=1");
 }

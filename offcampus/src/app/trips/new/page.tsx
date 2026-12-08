@@ -44,6 +44,7 @@ export default async function NewTripPage({
         <TripForm
           hotspots={options}
           campusSpots={campusSpots}
+          sameGenderLabel={user.gender ? { WOMAN: "women", MAN: "men", NONBINARY: "non-binary students" }[user.gender] : null}
           campusLabel="Campus"
           today={today}
           maxDate={addDays(today, MAX_DAYS_AHEAD)}

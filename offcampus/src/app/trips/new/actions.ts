@@ -35,6 +35,7 @@ const TripSchema = z.object({
   airportTerminal: z.string().trim().max(40),
   campusSpotId: z.string(),
   campusSpotNote: z.string().trim().max(80, "Keep the campus spot short (80 characters)."),
+  sameGenderOnly: z.string(),
 });
 
 export async function createTrip(_prev: TripFormState, formData: FormData): Promise<TripFormState> {
@@ -116,6 +117,10 @@ export async function createTrip(_prev: TripFormState, formData: FormData): Prom
   }
   const campusSpotNote = input.campusSpotId ? input.campusSpotNote || null : null;
 
+  // ── Same-gender ride (needs a gender in the profile) ──
+  const sameGenderOnly = input.sameGenderOnly === "on";
+  if (sameGenderOnly && !user.gender) return { error: "Add your gender in your profile to post a same-gender ride." };
+
   // ── Anti-spam ──
   const activeTrips = await prisma.trip.count({
     where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: new Date() } },
@@ -142,6 +147,8 @@ export async function createTrip(_prev: TripFormState, formData: FormData): Prom
       airportTerminal,
       campusSpotId,
       campusSpotNote,
+      sameGenderOnly,
+      riderGender: user.gender, // private copy, used only for matching
     },
   });
 

@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/session";
 import { checkAdult } from "@/lib/age";
 import { BIO_MAX, classYearOptions, isValidPhotoDataUrl } from "@/lib/profile-options";
+import { normalizePhone } from "@/lib/payments";
 
 export type ProfileState = { error?: string; saved?: boolean } | undefined;
 
@@ -20,6 +21,8 @@ const ProfileSchema = z.object({
   photo: z.string(), // "" means "keep the current photo"
   birthDate: z.string(),
   acceptTerms: z.string(),
+  emergencyName: z.string().trim().max(60, "Emergency contact name is too long."),
+  emergencyPhone: z.string().trim().max(30),
 });
 
 export async function saveProfile(_prev: ProfileState, formData: FormData): Promise<ProfileState> {
@@ -33,6 +36,8 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
     photo: String(formData.get("photo") ?? ""),
     birthDate: String(formData.get("birthDate") ?? ""),
     acceptTerms: String(formData.get("acceptTerms") ?? ""),
+    emergencyName: String(formData.get("emergencyName") ?? ""),
+    emergencyPhone: String(formData.get("emergencyPhone") ?? ""),
   };
   const fail = (error: string): ProfileState => ({ error });
 
@@ -68,7 +73,15 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
     termsAcceptedAt = new Date();
   }
 
+  // Emergency contact: optional, private. Both or neither.
+  const emergencyPhone = input.emergencyPhone ? normalizePhone(input.emergencyPhone) : null;
+  if (input.emergencyPhone && !emergencyPhone) return fail("Check your emergency contact's phone number.");
+  if (Boolean(input.emergencyName) !== Boolean(emergencyPhone)) {
+    return fail("Add both a name and a phone number for your emergency contact (or leave both empty).");
+  }
+
   const isFirstTime = !user.profileCompletedAt;
+  const gender = (input.gender || null) as Gender | null;
 
   await prisma.user.update({
     where: { id: user.id },
@@ -76,13 +89,23 @@ export async function saveProfile(_prev: ProfileState, formData: FormData): Prom
       firstName: input.firstName,
       classYear: input.classYear,
       bio: input.bio || null,
-      gender: (input.gender || null) as Gender | null,
+      gender,
+      emergencyContactName: input.emergencyName || null,
+      emergencyContactPhone: emergencyPhone,
       image,
       ageVerifiedAt,
       termsAcceptedAt,
       profileCompletedAt: user.profileCompletedAt ?? new Date(),
     },
   });
+
+  // Upcoming trips keep a private copy of gender for same-gender matching.
+  if (gender !== user.gender) {
+    await prisma.trip.updateMany({
+      where: { userId: user.id, status: { in: ["OPEN", "POOLED"] } },
+      data: { riderGender: gender, ...(gender ? {} : { sameGenderOnly: false }) },
+    });
+  }
 
   revalidatePath("/", "layout"); // refresh the header avatar everywhere
 

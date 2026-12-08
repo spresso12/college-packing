@@ -76,11 +76,14 @@ running `npm run dev`. Copy it into your browser.
 | 2. Trips + ride board | `/board` (filters, break mode), `/trips/new` (hotspots + place search), `/trips`, `/trips/[id]`, `/admin` |
 | 3. Matching + pools | Suggested matches on `/trips/[id]`, "Open pools" + "Fits your trip" on `/board`, `/pools/[id]` (request, approve, leave, pickup plan), "My pools" on `/trips` |
 | 4. Chat + deep links | On `/pools/[id]`: group chat, booker, confirm your share, Uber/Lyft "Book it" links, Uber Split Fare or Venmo/Cash App/Zelle payback, paid / didn't-pay tracking |
+| 5. Reliability + safety | Late-cancel and no-show penalties, "would ride again" ratings, check-ins and share link on `/pools/[id]`, `/share/[token]`, `/report`, blocking, same-gender rides, emergency contact on `/profile`, `/admin/reports`, rate limits |
 
 Key logic lives in small tested files in `src/lib/`: `time.ts` (local time ↔ UTC), `geo.ts`
 (distances), `vehicle.ts` (who and what fits in one car), `trip-rules.ts` (valid departure windows),
 `geocode.ts` (place search), `matching.ts` (who can share a car), `cost.ts` (per-person estimate),
-`pickup.ts` (pickup spot choices and times), `pools.ts` (keeping a pool up to date).
+`pickup.ts` (pickup spot choices and times), `pools.ts` (keeping a pool up to date),
+`reliability.ts` (cancel rules and score changes), `rides.ts` (finishing rides, ratings, share links),
+`rate-limit.ts` (limits on sign-in emails and reports).
 
 **Privacy:** the airport terminal is public. The campus pickup/drop-off spot and the pool's pickup plan
 are only shown to the trip owner and approved members of the same pool.
@@ -106,6 +109,46 @@ OffCampus never handles money. On the pool page, members see a **Booking & payin
 The **group chat** (members only) checks for new messages every 4 seconds and posts automatic
 notes like "Priya joined the pool". The logic is in `src/lib/payments.ts` (fare split, phone and
 handle checks, deep links) and `src/lib/chat.ts`.
+
+## Reliability and safety (Milestone 5)
+**Reliability score** (starts at 100, shown to possible matches):
+| What happened | Change |
+|---|---|
+| Leave or cancel 3+ hours before the pool leaves (or nobody else had joined yet) | 0 |
+| Leave or cancel less than 3 hours before | −10 |
+| Marked "didn't show up" by a pool-mate | −20 |
+| Marked "didn't pay" by the booker | −15 |
+| Finish a ride | +2 |
+
+"Leaves" means the agreed pickup time, or the start of the window if there isn't one yet. The rules
+are in `src/lib/reliability.ts`. Moderators can undo any penalty from `/admin/reports`.
+
+**Finishing rides.** 3 hours after a pool's window ends, it's marked finished the next time someone
+opens a page (`src/lib/rides.ts`). Pools with 2+ riders become *completed* (everyone gets +2 and can
+rate each other 👍/👎 for 14 days). Pools with one rider are cancelled. Milestone 6 moves this to a
+scheduled job.
+
+**Ride day** (on the pool page, members only):
+- **Check-ins:** "I've been picked up" and "I arrived safely", from 1 hour before the window.
+  Late-night and early-morning pools get a highlighted 🌙 safe-ride check-in.
+- **Share link:** a private link a friend can open without an account. It shows the destination,
+  pickup time and spot, riders' first names and check-ins, never phone numbers. It stops working
+  12 hours after the ride, or when you tap "Stop sharing". If you add an **emergency contact** in
+  your profile, one tap texts them the link.
+- **Didn't show up:** after the window starts, a rider can mark someone who never checked in.
+
+**Same-gender rides.** If you set your gender in your profile, you can tick "Same-gender riders only"
+when posting a trip. You'll only be matched with, and only shown to, riders of the same gender.
+
+**Report and block.** "Report or block" is next to every rider and chat message. Safety and harassment
+reports flag the account for a moderator. Blocking hides both people from each other and takes
+you out of any pool you share, without a penalty. Unblock from your profile.
+
+**Moderator queue:** `/admin/reports` (admins only) lists open reports (safety first), flagged
+accounts (Mark OK / Suspend / Ban; suspending signs them out) and recent penalties with Undo.
+
+**Rate limits:** 5 sign-in emails per address and 20 per network per hour, 10 reports per day,
+15 chat messages per minute.
 
 ## Useful commands
 | Command | What it does |

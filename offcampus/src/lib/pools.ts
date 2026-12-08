@@ -15,6 +15,8 @@ import { seatsLeft } from "@/lib/vehicle";
 import { estimateFare, perPersonRange } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
 import { pickupOutsideWindow } from "@/lib/pickup";
+import { isLateNight } from "@/lib/trips";
+import { cancelType, departureOf, recordReliability } from "@/lib/reliability";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -121,6 +123,10 @@ export async function syncPool(db: Db, poolId: string) {
       ...bookerChange,
       estFareLowCents: fare.lowCents,
       estFareHighCents: fare.highCents,
+      // Late-night / early-morning rides get safe-ride check-ins.
+      needsSafeRideCheckin: isLateNight({ earliestDeparture: window.start, latestDeparture: window.end }, pool.school.timezone),
+      // Same-gender rides: if any rider asked for it, the whole pool is restricted.
+      sameGenderOnly: trips.some((t) => t.sameGenderOnly),
       // If the shared window moved, a pickup time outside it no longer works.
       ...(pickupOutsideWindow(pool.pickupTime, window) ? { pickupTime: null } : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
@@ -145,17 +151,38 @@ export async function syncPool(db: Db, poolId: string) {
  * requested -> WITHDRAWN), except `keepPoolId`. Used when a trip joins a
  * different pool or is cancelled.
  */
-export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: string) {
+export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: string, penalize = false) {
   const memberships = await db.poolMember.findMany({
-    where: { tripId, status: { in: ["APPROVED", "REQUESTED"] }, ...(keepPoolId ? { poolId: { not: keepPoolId } } : {}) },
+    where: {
+      tripId,
+      status: { in: ["APPROVED", "REQUESTED"] },
+      pool: { status: { in: [...ACTIVE_POOL_STATUSES] } },
+      ...(keepPoolId ? { poolId: { not: keepPoolId } } : {}),
+    },
   });
   for (const m of memberships) {
+    if (penalize && m.status === "APPROVED") await recordLeaving(db, m.poolId, m.userId);
     await db.poolMember.update({
       where: { id: m.id },
       data: m.status === "APPROVED" ? { status: "LEFT", leftAt: new Date() } : { status: "WITHDRAWN" },
     });
     if (m.status === "APPROVED") await syncPool(db, m.poolId);
   }
+}
+
+/**
+ * Logs what leaving costs (call BEFORE marking the member as LEFT):
+ * free 3+ hours before departure, a late cancel after that. Leaving a pool
+ * where nobody else has been approved is always free.
+ */
+export async function recordLeaving(db: Db, poolId: string, userId: string) {
+  const pool = await db.pool.findUniqueOrThrow({
+    where: { id: poolId },
+    select: { pickupTime: true, windowStart: true, members: { where: { status: "APPROVED", userId: { not: userId } }, select: { id: true } } },
+  });
+  const type = cancelType({ othersInPool: pool.members.length, departure: departureOf(pool) });
+  if (type) await recordReliability(db, userId, poolId, type);
+  return type;
 }
 
 /** Can `trip` join this pool right now? */

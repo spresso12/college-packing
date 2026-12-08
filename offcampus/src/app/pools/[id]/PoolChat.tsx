@@ -111,6 +111,9 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
                 {m.senderId !== meId && <p className="text-xs font-semibold text-slate-600">{m.senderName}</p>}
                 <p className="break-words whitespace-pre-wrap">{m.body}</p>
                 <p className={`mt-0.5 text-right text-[10px] ${m.senderId === meId ? "text-indigo-200" : "text-slate-400"}`}>
+                  {m.senderId !== meId && (
+                    <a href={`/report?message=${m.id}`} className="mr-2 underline">Report</a>
+                  )}
                   {time(m.createdAt)}
                 </p>
               </div>
@@ -137,7 +140,7 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
         <p className="text-center text-xs text-slate-500">This pool is over, so the chat is read-only.</p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <p className="hint">Be kind. Don&apos;t share your room number. Report anything unsafe (coming in Milestone 5).</p>
+      <p className="hint">Be kind. Don&apos;t share your room number. Tap &ldquo;Report&rdquo; on any message that crosses a line.</p>
     </section>
   );
 }

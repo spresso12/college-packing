@@ -286,6 +286,9 @@ model Trip {
   flightNumber   String? // manual entry in v1
   flightTime     DateTime?
   sameGenderOnly Boolean   @default(false)
+  // PRIVATE copy of the poster's (optional) gender, so matching can honor
+  // same-gender rides without extra lookups. Never shown to anyone.
+  riderGender    Gender?
 
   // Optional fare guess the student types in (total for the car, in cents).
   costEstimateCents Int?
@@ -435,6 +438,13 @@ model PoolMember {
   paidAt             DateTime? // the rider says they accepted the Split Fare / paid the booker
   paymentConfirmedAt DateTime? // the booker confirms they got it
   paymentFlaggedAt   DateTime? // the booker says this rider never paid
+
+  // Another rider reported that this rider never showed up.
+  noShowAt DateTime?
+
+  // Secret link this rider can send to a friend to follow their trip
+  // (/share/<token>). Null = not shared. Works until 12 hours after the ride.
+  shareToken String? @unique
 
   // Safe-ride check-ins.
   pickupConfirmedAt DateTime?
@@ -709,4 +719,14 @@ model DriverProfile {
   insuranceVerifiedAt DateTime?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
+}
+
+// One row per rate-limited action (e.g. "signin-email:maya@stanford.edu").
+// Counting recent rows works across all servers, unlike an in-memory counter.
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
 }

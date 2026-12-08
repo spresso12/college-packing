@@ -13,19 +13,22 @@ import { approvedMembers, poolInclude, syncPool } from "@/lib/pools";
 import { postSystemMessage } from "@/lib/chat";
 import { normalizeCashtag, normalizePhone, normalizeVenmo, normalizeZelle, parseDollars } from "@/lib/payments";
 import { formatDollars } from "@/lib/trips";
+import { recordReliability, undoReliability } from "@/lib/reliability";
 
-// How much a rider's reliability score drops when the booker says they never paid.
-// (Not exported: a "use server" file may only export async functions.)
-const UNPAID_PENALTY = 15;
 
 function fail(poolId: string, code: string): never {
   redirect(`/pools/${poolId}?error=${code}#money`);
 }
 
-/** Loads a live pool where `user` is an approved member. */
+/** True once the ride was booked (including after it's over), so riders can still pay up. */
+function isBooked(pool: { status: string; bookedAt: Date | null }) {
+  return pool.status === "BOOKED" || (pool.status === "COMPLETED" && pool.bookedAt !== null);
+}
+
+/** Loads a live (or finished) pool where `user` is an approved member. */
 async function loadMemberPool(user: CurrentUser, poolId: string) {
   const pool = await prisma.pool.findFirst({
-    where: { id: poolId, schoolId: user.schoolId, status: { in: ["OPEN", "FULL", "BOOKED"] } },
+    where: { id: poolId, schoolId: user.schoolId, status: { in: ["OPEN", "FULL", "BOOKED", "COMPLETED"] } },
     include: poolInclude,
   });
   if (!pool) redirect("/trips");
@@ -43,7 +46,7 @@ export async function confirmShare(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   const { pool, me } = await loadMemberPool(user, poolId);
-  if (pool.status === "BOOKED") fail(poolId, "already_booked");
+  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const isBooker = pool.bookerId === user.id;
   let phone: string | null = null;
@@ -69,7 +72,7 @@ export async function setSplitMethod(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
   if (pool.bookerId !== user.id) fail(poolId, "not_booker");
-  if (pool.status === "BOOKED") fail(poolId, "already_booked");
+  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const method: SplitMethod = formData.get("method") === "PAY_BOOKER" ? "PAY_BOOKER" : "UBER_SPLIT_FARE";
   const handles = { payVenmo: null as string | null, payCashtag: null as string | null, payZelle: null as string | null };
@@ -104,7 +107,7 @@ export async function setBooker(formData: FormData) {
   const bookerId = String(formData.get("bookerId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
   if (pool.creatorId !== user.id) fail(poolId, "not_organizer");
-  if (pool.status === "BOOKED") fail(poolId, "already_booked");
+  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
   const newBooker = approvedMembers(pool).find((m) => m.userId === bookerId);
   if (!newBooker) fail(poolId, "not_member");
   if (bookerId === pool.bookerId) redirect(`/pools/${poolId}#money`);
@@ -127,7 +130,7 @@ export async function markBooked(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
   if (pool.bookerId !== user.id) fail(poolId, "not_booker");
-  if (pool.status === "BOOKED") fail(poolId, "already_booked");
+  if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const members = approvedMembers(pool);
   if (members.length < 2) fail(poolId, "too_few");
@@ -158,7 +161,7 @@ export async function updateFare(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
-  if (pool.bookerId !== user.id || pool.status !== "BOOKED") fail(poolId, "not_booker");
+  if (pool.bookerId !== user.id || !isBooked(pool)) fail(poolId, "not_booker");
   const fare = parseDollars(String(formData.get("fare") ?? ""));
   if (fare === null) fail(poolId, "fare");
   await prisma.$transaction(async (tx) => {
@@ -190,7 +193,7 @@ export async function markPaid(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   const { pool, me } = await loadMemberPool(user, poolId);
-  if (pool.status !== "BOOKED") fail(poolId, "not_booked");
+  if (!isBooked(pool)) fail(poolId, "not_booked");
   if (me.paidAt) redirect(`/pools/${poolId}#money`);
 
   await prisma.$transaction(async (tx) => {
@@ -207,7 +210,7 @@ export async function confirmPayment(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const memberId = String(formData.get("memberId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
-  if (pool.bookerId !== user.id || pool.status !== "BOOKED") fail(poolId, "not_booker");
+  if (pool.bookerId !== user.id || !isBooked(pool)) fail(poolId, "not_booker");
   const member = approvedMembers(pool).find((m) => m.id === memberId && m.userId !== user.id);
   if (!member) fail(poolId, "not_member");
 
@@ -231,7 +234,7 @@ export async function flagUnpaid(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const memberId = String(formData.get("memberId") ?? "");
   const { pool } = await loadMemberPool(user, poolId);
-  if (pool.bookerId !== user.id || pool.status !== "BOOKED") fail(poolId, "not_booker");
+  if (pool.bookerId !== user.id || !isBooked(pool)) fail(poolId, "not_booker");
   if (pool.windowStart > new Date()) fail(poolId, "too_early");
   const member = approvedMembers(pool).find((m) => m.id === memberId && m.userId !== user.id);
   if (!member || member.paymentConfirmedAt) fail(poolId, "not_member");
@@ -239,12 +242,7 @@ export async function flagUnpaid(formData: FormData) {
 
   await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: member.id }, data: { paymentFlaggedAt: new Date() } });
-    await tx.reliabilityEvent.create({ data: { userId: member.userId, poolId, type: "UNPAID_SHARE", delta: -UNPAID_PENALTY } });
-    const rider = await tx.user.findUniqueOrThrow({ where: { id: member.userId }, select: { reliabilityScore: true } });
-    await tx.user.update({
-      where: { id: member.userId },
-      data: { reliabilityScore: Math.max(0, rider.reliabilityScore - UNPAID_PENALTY) },
-    });
+    await recordReliability(tx, member.userId, poolId, "UNPAID_SHARE");
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${member.user.firstName} hasn't paid their share yet`);
   });
   redirect(`/pools/${poolId}#money`);
@@ -256,10 +254,6 @@ async function removeUnpaidPenalty(
   userId: string,
   poolId: string,
 ) {
-  const events = await tx.reliabilityEvent.findMany({ where: { userId, poolId, type: "UNPAID_SHARE" } });
-  if (events.length === 0) return;
-  const restore = events.reduce((sum, e) => sum - e.delta, 0);
-  await tx.reliabilityEvent.deleteMany({ where: { id: { in: events.map((e) => e.id) } } });
-  const rider = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { reliabilityScore: true } });
-  await tx.user.update({ where: { id: userId }, data: { reliabilityScore: Math.min(100, rider.reliabilityScore + restore) } });
+  const events = await tx.reliabilityEvent.findMany({ where: { userId, poolId, type: "UNPAID_SHARE" }, select: { id: true } });
+  await undoReliability(tx, events.map((e) => e.id));
 }

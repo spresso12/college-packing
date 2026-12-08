@@ -6,6 +6,7 @@
 //   3. Same destination: the same hotspot, or within DESTINATION_RADIUS_KM.
 //   4. Their departure windows overlap by at least MIN_OVERLAP_MINUTES.
 //   5. Everyone (people + luggage) fits in one car (see vehicle.ts).
+//   6. If anyone asked for a same-gender ride, everyone has the same gender.
 //
 // These are pure functions (no database), so they're fully covered by tests.
 // Imports are relative (not "@/...") so the seed script can use this file too.
@@ -26,6 +27,9 @@ export type MatchableTrip = RiderGroup & {
   placeLng: number;
   earliestDeparture: Date;
   latestDeparture: Date;
+  // Same-gender rides (optional; private, never shown).
+  sameGenderOnly?: boolean;
+  riderGender?: "WOMAN" | "MAN" | "NONBINARY" | null;
 };
 
 export type TimeWindow = { start: Date; end: Date };
@@ -67,7 +71,8 @@ export type MatchFailure =
   | "different_destination"
   | "no_time_overlap"
   | "too_many_people"
-  | "too_much_luggage";
+  | "too_much_luggage"
+  | "gender_mismatch";
 
 export type GroupCheck = { ok: true; window: TimeWindow } | { ok: false; reason: MatchFailure };
 
@@ -92,10 +97,22 @@ export function checkGroup(trips: MatchableTrip[]): GroupCheck {
   const fit = fitsInOneCar(trips);
   if (!fit.ok) return { ok: false, reason: fit.reason };
 
+  if (!sameGenderOk(trips)) return { ok: false, reason: "gender_mismatch" };
+
   return { ok: true, window };
 }
 
 /** Friendly explanations for each failure, shown in the app. */
+/**
+ * Same-gender rides: if anyone in the group asked for one, every rider must
+ * have told us the same gender. Riders who didn't set a gender can't join.
+ */
+export function sameGenderOk(trips: Pick<MatchableTrip, "sameGenderOnly" | "riderGender">[]): boolean {
+  if (!trips.some((t) => t.sameGenderOnly)) return true;
+  const first = trips[0].riderGender;
+  return Boolean(first) && trips.every((t) => t.riderGender === first);
+}
+
 export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   same_person: "That's your own trip.",
   different_school: "That trip is at a different school.",
@@ -104,6 +121,7 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   no_time_overlap: `Your departure windows don't overlap by at least ${MIN_OVERLAP_MINUTES} minutes.`,
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",
+  gender_mismatch: "This is a same-gender ride, so it can't be shared with you.",
 };
 
 export type Match<T> = { trip: T; window: TimeWindow; overlapMinutes: number };

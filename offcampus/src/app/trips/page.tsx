@@ -6,14 +6,17 @@ import { TripCard } from "@/components/TripCard";
 import { PoolCard } from "@/components/PoolCard";
 import { ACTIVE_POOL_STATUSES, approvedMembers, poolInclude } from "@/lib/pools";
 import { formatDayLabel } from "@/lib/time";
+import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
 
 export default async function MyTripsPage({ searchParams }: { searchParams: Promise<{ cancelled?: string }> }) {
   const user = await requireProfile();
   const { cancelled } = await searchParams;
   const now = new Date();
   const tz = user.school.timezone;
+  // Close rides that have finished (gives +2 reliability, opens ratings).
+  await completeFinishedPools(user.schoolId);
 
-  const [upcoming, past, myPools, sentRequests] = await Promise.all([
+  const [upcoming, past, myPools, sentRequests, toRate] = await Promise.all([
     prisma.trip.findMany({
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: now } },
       include: tripCardInclude,
@@ -40,6 +43,17 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
       where: { userId: user.id, status: "REQUESTED", pool: { status: { in: [...ACTIVE_POOL_STATUSES] }, windowEnd: { gte: now } } },
       include: { pool: { select: { id: true, placeName: true, windowStart: true } } },
     }),
+    // Recently finished rides I haven't rated anyone in yet.
+    prisma.pool.findMany({
+      where: {
+        status: "COMPLETED",
+        completedAt: { gte: new Date(now.getTime() - RATING_DAYS * 86_400_000) },
+        members: { some: { userId: user.id, status: "APPROVED" } },
+        ratings: { none: { raterId: user.id } },
+      },
+      select: { id: true, placeName: true },
+      take: 3,
+    }),
   ]);
 
   const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
@@ -55,6 +69,12 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
       </div>
 
       {cancelled && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Trip cancelled.</div>}
+
+      {toRate.map((p) => (
+        <Link key={p.id} href={`/pools/${p.id}#rate`} className="card block border-emerald-300 bg-emerald-50 text-sm">
+          🏁 How was your ride to {p.placeName}? <span className="font-semibold text-emerald-800">Rate your riders →</span>
+        </Link>
+      ))}
 
       {needsAnswer.map((p) => {
         const n = p.members.filter((m) => m.status === "REQUESTED").length;

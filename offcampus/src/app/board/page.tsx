@@ -15,7 +15,7 @@ type Filters = { to?: string; date?: string; dir?: string };
 
 // The ride board: upcoming trips from students at your school.
 // Filters live in the URL (?to=sfo&date=2026-12-12&dir=FROM_CAMPUS) so they're shareable.
-export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters & { blocked?: string }> }) {
   const user = await requireProfile();
   const school = user.school;
   const tz = school.timezone;
@@ -35,6 +35,8 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     latestDeparture: { gte: now }, // hide trips whose window has passed
     userId: { notIn: blocked },
     user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
+    // Same-gender rides only show to students they could actually match with.
+    OR: user.gender ? [{ sameGenderOnly: false }, { riderGender: user.gender }] : [{ sameGenderOnly: false }],
   };
   if (filters.to === "other") {
     where.hotspotId = null;
@@ -66,6 +68,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       : null;
   const pools = sortForBoard(
     (await openPools(user.schoolId, user.id))
+      .filter((p) => !p.sameGenderOnly || approvedTrips(p).every((t) => t.riderGender && t.riderGender === user.gender))
       .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
       .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
@@ -100,6 +103,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </div>
         <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
       </div>
+
+      {filters.blocked && (
+        <div className="rounded-2xl bg-slate-100 p-3 text-sm">Blocked. You won&apos;t see each other on OffCampus. Undo it in your profile.</div>
+      )}
 
       {school.breakModeOn && (
         <div className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900">

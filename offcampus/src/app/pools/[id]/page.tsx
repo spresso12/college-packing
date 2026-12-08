@@ -18,6 +18,12 @@ import { listMessages, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { MoneyPanel } from "./MoneyPanel";
 import { PoolChat } from "./PoolChat";
 import { POOL_ERRORS } from "../errors";
+import { headers } from "next/headers";
+import { SafetyPanel } from "./SafetyPanel";
+import { RatePanel } from "./RatePanel";
+import { reportNoShow } from "../ride-actions";
+import { completeFinishedPools, RATING_DAYS, rideAgainLabel, rideAgainStats } from "@/lib/rides";
+import { cancelType, departureOf, FREE_CANCEL_HOURS } from "@/lib/reliability";
 
 type Search = { error?: string; requested?: string; approved?: string; pickup?: string; booked?: string };
 
@@ -28,6 +34,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const tz = user.school.timezone;
   const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
 
+  // Close any rides that have finished, so this page shows the right state.
+  await completeFinishedPools(user.schoolId);
   const pool = await prisma.pool.findFirst({ where: { id, schoolId: user.schoolId }, include: poolInclude });
   if (!pool) notFound();
 
@@ -40,6 +48,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const isOrganizer = pool.creatorId === user.id && isMember;
   const isRequested = me?.status === "REQUESTED";
   const isLive = pool.status === "OPEN" || pool.status === "FULL" || pool.status === "BOOKED";
+  const isDone = pool.status === "COMPLETED";
+  const started = pool.windowStart <= new Date();
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
   const trips = approvedTrips(pool);
@@ -84,6 +94,23 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     });
     for (const u of sharing) phones.set(u.id, u.phone!);
   }
+
+  // "Would ride again" totals for everyone shown on this page.
+  const stats = await rideAgainStats(pool.members.map((m) => m.userId));
+  // My own ratings, after a completed ride.
+  const myRatings = new Map<string, boolean>();
+  if (isMember && isDone) {
+    const rows = await prisma.rating.findMany({ where: { poolId: pool.id, raterId: user.id } });
+    for (const r of rows) myRatings.set(r.rateeId, r.wouldRideAgain);
+  }
+  const ratingOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
+
+  // What leaving would cost me right now.
+  const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
+
+  // The site's address, for share links.
+  const h = await headers();
+  const siteUrl = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host") ?? "localhost:3000"}`;
 
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
@@ -138,7 +165,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       </section>
 
       {/* Members */}
-      <section className="card space-y-3">
+      <section id="riders" className="card scroll-mt-20 space-y-3">
         <h2 className="font-semibold">Riders</h2>
         {members.map((m) => (
           <div key={m.id} className="flex items-center gap-3 text-sm">
@@ -157,6 +184,21 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 reliability {m.user.reliabilityScore}
                 {m.trip!.airportTerminal && ` · 🛄 ${m.trip!.airportTerminal}`}
               </p>
+              {rideAgainLabel(stats.get(m.userId)) && <p className="text-xs text-slate-500">{rideAgainLabel(stats.get(m.userId))}</p>}
+              {m.noShowAt && <p className="text-xs font-medium text-red-700">👻 Reported as a no-show</p>}
+              {/* Other members: report, or say they never showed up */}
+              {isMember && m.userId !== user.id && (
+                <div className="mt-1 flex flex-wrap gap-3 text-xs">
+                  <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="text-slate-500 underline">Report or block</Link>
+                  {(isLive || isDone) && started && !m.noShowAt && !m.pickupConfirmedAt && (
+                    <form action={reportNoShow}>
+                      <input type="hidden" name="poolId" value={pool.id} />
+                      <input type="hidden" name="memberId" value={m.id} />
+                      <button type="submit" className="text-red-600 underline">Didn&apos;t show up</button>
+                    </form>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -182,6 +224,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                       {r.trip!.largeBags === 1 ? "" : "s"} · can leave {formatWindow(r.trip!.earliestDeparture, r.trip!.latestDeparture, tz)}
                       {r.trip!.airportTerminal && ` · 🛄 ${r.trip!.airportTerminal}`}
                     </p>
+                    {rideAgainLabel(stats.get(r.userId)) && <p className="text-xs text-slate-500">{rideAgainLabel(stats.get(r.userId))}</p>}
                     {spotLabel(r.trip!) && (
                       <p className="text-xs text-slate-500">
                         {pool.direction === "FROM_CAMPUS" ? "Pickup" : "Drop-off"} preference: {spotLabel(r.trip!)}
@@ -215,10 +258,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
 
       {/* What I can do here */}
-      {!isLive ? (
+      {!isLive && !(isMember && isDone) ? (
         <div className="card text-sm text-slate-600">This pool is {pool.status.toLowerCase()}.</div>
       ) : isMember ? (
         <>
+          {isDone && <div className="rounded-2xl bg-slate-100 p-3 text-sm">🏁 This ride is over. Thanks for riding together!</div>}
           {/* ── Pickup plan: members only ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
@@ -269,7 +313,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               })}
             </ul>
 
-            {isOrganizer && (
+            {isOrganizer && isLive && (
               <details className="rounded-xl border border-slate-200 p-3" open={!pool.pickupSpot}>
                 <summary className="cursor-pointer font-semibold text-indigo-700">
                   {pool.pickupSpot ? "Change pickup" : "Set pickup"}
@@ -315,6 +359,20 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             )}
           </section>
 
+          <SafetyPanel
+            pool={pool}
+            meId={user.id}
+            timeZone={tz}
+            siteUrl={siteUrl}
+            emergencyContact={
+              user.emergencyContactName && user.emergencyContactPhone
+                ? { name: user.emergencyContactName, phone: user.emergencyContactPhone }
+                : null
+            }
+          />
+
+          {isDone && <RatePanel pool={pool} meId={user.id} myRatings={myRatings} open={ratingOpen} />}
+
           <MoneyPanel
             pool={pool}
             meId={user.id}
@@ -331,10 +389,19 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             canSend={isLive}
             maxLength={MAX_MESSAGE_LENGTH}
           />
-          <details className="card">
+          {isLive && <details className="card">
             <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
+              {leaveCost === "LATE_CANCEL" && (
+                <p className="rounded-xl bg-red-50 p-2 text-sm text-red-800">
+                  It&apos;s less than {FREE_CANCEL_HOURS} hours before the ride, so leaving now is a <strong>late cancel</strong> and
+                  lowers your reliability score by 10.
+                </p>
+              )}
+              {leaveCost === "ON_TIME_CANCEL" && (
+                <p className="text-xs text-emerald-700">Free to leave: it&apos;s more than {FREE_CANCEL_HOURS} hours before the ride.</p>
+              )}
               <p className="text-sm text-slate-600">
                 {pool.status === "BOOKED" && (
                   <strong className="block text-red-700">
@@ -346,7 +413,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               </p>
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>
             </form>
-          </details>
+          </details>}
         </>
       ) : isRequested ? (
         <div className="card space-y-2 text-sm">

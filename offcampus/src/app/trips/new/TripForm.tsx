@@ -26,6 +26,8 @@ type Props = {
   hotspots: HotspotOption[];
   campusSpots: CampusSpotOption[];
   campusLabel: string;
+  // e.g. "women": shown as "Only ride with other women". Null if no gender in the profile.
+  sameGenderLabel: string | null;
   today: string; // YYYY-MM-DD in the school's timezone
   maxDate: string;
   initialHotspotId?: string;
@@ -33,7 +35,7 @@ type Props = {
   initial?: { direction?: "FROM_CAMPUS" | "TO_CAMPUS"; date?: string; earliest?: string; latest?: string };
 };
 
-export function TripForm({ hotspots, campusSpots, campusLabel, today, maxDate, initialHotspotId, initial }: Props) {
+export function TripForm({ hotspots, campusSpots, campusLabel, sameGenderLabel, today, maxDate, initialHotspotId, initial }: Props) {
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(createTrip, undefined);
   const [direction, setDirection] = useState<"FROM_CAMPUS" | "TO_CAMPUS">(initial?.direction ?? "FROM_CAMPUS");
   const [destination, setDestination] = useState<Destination>(() => {
@@ -282,6 +284,23 @@ export function TripForm({ hotspots, campusSpots, campusLabel, today, maxDate, i
           <input type="hidden" name="flightTime" value="" />
         </>
       )}
+
+      {/* ── Same-gender ride (optional) ── */}
+      <div className="rounded-xl bg-slate-50 p-3">
+        {sameGenderLabel ? (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="sameGenderOnly" className="mt-0.5" />
+            <span>
+              Only ride with other {sameGenderLabel}
+              <span className="block text-xs text-slate-500">You&apos;ll only be matched with students who share your gender.</span>
+            </span>
+          </label>
+        ) : (
+          <p className="text-xs text-slate-500">
+            Want a same-gender ride? Add your gender (private) in your <a href="/profile" className="text-indigo-600 underline">profile</a>.
+          </p>
+        )}
+      </div>
 
       {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
 

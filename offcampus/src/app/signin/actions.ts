@@ -4,6 +4,8 @@
 import { signIn } from "@/auth";
 import { domainFromEmail } from "@/lib/email-domain";
 import { findSchoolForEmail } from "@/lib/school";
+import { headers } from "next/headers";
+import { HOUR, isRateLimited } from "@/lib/rate-limit";
 
 export type SignInState = { error?: string } | undefined;
 
@@ -19,6 +21,12 @@ export async function requestSignInLink(_prev: SignInState, formData: FormData):
     return {
       error: `OffCampus isn't available for @${domain} yet. Sign up with your school email, like you@stanford.edu.`,
     };
+  }
+
+  // Anti-abuse: at most 5 sign-in emails per address and 20 per network per hour.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if ((await isRateLimited(`signin-email:${email}`, 5, HOUR)) || (await isRateLimited(`signin-ip:${ip}`, 20, HOUR))) {
+    return { error: "Too many sign-in emails. Wait an hour, or use the most recent link we sent you." };
   }
 
   // Sends the email and redirects to /signin/check-email.

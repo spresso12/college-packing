@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGroup, findMatches, intersectWindows, sameDestination, type MatchableTrip } from "./matching";
+import { checkGroup, findMatches, intersectWindows, sameDestination, sameGenderOk, type MatchableTrip } from "./matching";
 
 // Times are written in UTC to keep the tests simple.
 const t = (hhmm: string) => new Date(`2026-12-12T${hhmm}:00Z`);
@@ -138,5 +138,26 @@ describe("findMatches", () => {
     const matches = findMatches(mine, [short, wrongWay, long]);
     expect(matches.map((m) => m.trip.id)).toEqual([long.id, short.id]);
     expect(matches[0].overlapMinutes).toBe(90);
+  });
+});
+
+describe("same-gender rides", () => {
+  it("ignores gender when nobody asked for a same-gender ride", () => {
+    expect(checkGroup([trip({ riderGender: "WOMAN" }), trip({ riderGender: "MAN" })]).ok).toBe(true);
+    expect(checkGroup([trip(), trip()]).ok).toBe(true);
+  });
+
+  it("allows riders of the same gender", () => {
+    expect(checkGroup([trip({ sameGenderOnly: true, riderGender: "WOMAN" }), trip({ riderGender: "WOMAN" })]).ok).toBe(true);
+  });
+
+  it("blocks a different gender when anyone asked for same-gender", () => {
+    const result = checkGroup([trip({ riderGender: "MAN" }), trip({ sameGenderOnly: true, riderGender: "WOMAN" })]);
+    expect(result).toEqual({ ok: false, reason: "gender_mismatch" });
+  });
+
+  it("blocks riders who didn't set a gender", () => {
+    expect(sameGenderOk([{ sameGenderOnly: true, riderGender: "WOMAN" }, { riderGender: null }])).toBe(false);
+    expect(sameGenderOk([{ sameGenderOnly: true, riderGender: null }, { riderGender: null }])).toBe(false);
   });
 });

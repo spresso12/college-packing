@@ -14,6 +14,8 @@ type Props = {
     bio: string;
     gender: string;
     image: string | null;
+    emergencyName: string;
+    emergencyPhone: string;
   };
   needsAgeCheck: boolean;
   needsTerms: boolean;
@@ -65,6 +67,17 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
         </select>
         <p className="hint">Only used if you choose a same-gender pool. Never shown on your profile.</p>
       </div>
+
+      <fieldset className="space-y-2">
+        <legend className="label">
+          Emergency contact <span className="font-normal text-slate-400">(optional, private)</span>
+        </legend>
+        <div className="grid grid-cols-2 gap-2">
+          <input name="emergencyName" maxLength={60} defaultValue={initial.emergencyName} placeholder="Name" className="input" aria-label="Emergency contact name" />
+          <input name="emergencyPhone" type="tel" maxLength={30} defaultValue={initial.emergencyPhone} placeholder="Phone" className="input" aria-label="Emergency contact phone" />
+        </div>
+        <p className="hint">Never shown to other students. On ride day, you can text them a link to follow your trip.</p>
+      </fieldset>
 
       {needsAgeCheck && (
         <div>
