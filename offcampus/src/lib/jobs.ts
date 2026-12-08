@@ -1,8 +1,10 @@
 // Scheduled jobs: things that happen because time passed, not because
 // someone clicked a button.
 //
-// They run in two ways (both are safe to repeat, so overlap is fine):
-//   • /api/cron, called by a scheduler (Vercel Cron or cron-job.org), and
+// They run in three ways (all safe to repeat, so overlap is fine):
+//   • /api/tick, called every 5 minutes by GitHub Actions
+//     (.github/workflows/tick.yml), so the 30-minute reminder goes out on time,
+//   • /api/cron, called by a scheduler (Vercel Cron, once a day), and
 //   • at most every 5 minutes when someone uses the app (see kickScheduledJobs),
 //     so everything also works in development with no scheduler.
 import { after } from "next/server";
@@ -15,6 +17,8 @@ import { notify, type NewNotification } from "@/lib/notify";
 
 // Send the "your ride leaves soon" reminder this long before departure.
 export const REMINDER_HOURS = 2;
+// And a last one this long before: "Your ride leaves in 30 minutes".
+export const FINAL_REMINDER_MINUTES = 30;
 
 const HOUR = 3600_000;
 
@@ -56,6 +60,22 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
     if (pool.members.length < 2 || untilDeparture <= 0 || untilDeparture > REMINDER_HOURS * HOUR) continue;
     const tz = tzBySchool.get(pool.schoolId) ?? "America/Los_Angeles";
     const where = pool.pickupSpot ? `Pickup: ${pool.pickupSpot}.` : "No pickup spot yet: agree on one in the pool chat.";
+
+    // 30 minutes (or less) to go: the last reminder, sent to everyone in the pool.
+    if (untilDeparture <= FINAL_REMINDER_MINUTES * MINUTE) {
+      for (const m of pool.members) {
+        notifications.push({
+          userId: m.userId,
+          type: "DEPARTURE_REMINDER",
+          title: `Your ride to ${pool.placeName} leaves in ${Math.max(1, Math.round(untilDeparture / MINUTE))} minutes (${formatTime(departure, tz)})`,
+          body: `${where} Head to the meeting spot now and tap "I'm here" when you arrive.`,
+          url: `/pools/${pool.id}`,
+          dedupeKey: `reminder30:${pool.id}:${m.userId}`,
+        });
+      }
+      continue; // too late for the 2-hour reminder: just send this one
+    }
+
     for (const m of pool.members) {
       const booking =
         m.userId === pool.bookerId && pool.status !== "BOOKED" ? " You're booking: tap Book it once everyone is ready." : "";

@@ -112,8 +112,24 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
     ? compatibleTrips(await myOpenTrips(user.id), trips)
     : [];
 
+  // The one time everyone leaves (see autoPickupTime in lib/pickup.ts).
+  const leaveAt = pool.pickupTime ?? pool.windowStart;
+
   return (
     <div className="space-y-4 pt-4">
+      <Link href="/board" className="text-sm text-brand-600">← Rides</Link>
+      {/* ── The leave time: the most important thing on this page, so it's first and big ── */}
+      <section className="rounded-3xl bg-brand-700 px-5 py-6 text-center text-white shadow-md" aria-label="Leave time">
+        <p className="text-xs font-semibold tracking-[0.2em] text-white/80 uppercase">Leave at</p>
+        <p className="mt-1 text-6xl leading-none font-bold tracking-tight">{formatTime(leaveAt, tz)}</p>
+        <p className="mt-2 text-xl font-semibold">{formatDayLabel(leaveAt, tz)}</p>
+        <p className="mt-3 text-xs text-white/75">
+          {pool.pickupTimeAuto
+            ? `The first time everyone can make (${formatWindow(pool.windowStart, pool.windowEnd, tz)}). Updates if riders change.`
+            : `Set by ${organizerName}. Everyone can make ${formatWindow(pool.windowStart, pool.windowEnd, tz)}.`}
+        </p>
+      </section>
+
       {search.error && (
         <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[search.error] ?? "Something went wrong."}</div>
       )}
@@ -131,19 +147,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       {search.approved && <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">✅ Approved.</div>}
 
       <div>
-        <Link href="/board" className="text-sm text-brand-600">← Rides</Link>
-        <h1 className="mt-1 text-2xl font-bold">
+        <h1 className="text-2xl font-bold">
           {icon} {from} → {to}
         </h1>
-        {/* One time for everyone. The window is when they *could* all go. */}
-        <p className="text-lg font-semibold text-stone-900">
-          🕒 Leave {formatDayLabel(pool.pickupTime ?? pool.windowStart, tz)} at {formatTime(pool.pickupTime ?? pool.windowStart, tz)}
-        </p>
-        <p className="text-xs text-stone-500">
-          {pool.pickupTimeAuto
-            ? `The first time everyone can make (${formatWindow(pool.windowStart, pool.windowEnd, tz)}). Updates if riders change.`
-            : `Set by ${organizerName}. Everyone can make ${formatWindow(pool.windowStart, pool.windowEnd, tz)}.`}
-        </p>
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
             {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}

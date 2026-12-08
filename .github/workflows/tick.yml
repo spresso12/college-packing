@@ -1,0 +1,19 @@
+# Every 5 minutes, ask OffCampus to run its scheduled jobs, so ride reminders
+# (2 hours and 30 minutes before) go out on time. Free for public repositories.
+#
+# Note: GitHub pauses scheduled workflows after 60 days without any commits.
+# If reminders stop, open the Actions tab on GitHub and re-enable "Tick".
+name: Tick
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: # lets you run it by hand from the Actions tab
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Run OffCampus scheduled jobs
+        run: curl --fail --silent --show-error --max-time 60 https://offcampusrides.com/api/tick

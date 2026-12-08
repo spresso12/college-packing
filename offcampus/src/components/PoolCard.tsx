@@ -38,10 +38,11 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
           {pool.status === "BOOKED" ? "Booked ✓" : "Pool"}
         </span>
       </div>
-      <p className="text-sm text-stone-700">
-        {showDay && `${formatDayLabel(pool.pickupTime ?? pool.windowStart, timeZone)} · `}
-        {/* One leave time for the whole pool (see autoPickupTime in lib/pickup.ts). */}
-        Leaves at <strong>{formatTime(pool.pickupTime ?? pool.windowStart, timeZone)}</strong>
+      {/* One leave time for the whole pool (see autoPickupTime in lib/pickup.ts), shown big. */}
+      <p className="mt-1 text-stone-700">
+        <span className="text-xs font-semibold tracking-wide text-brand-700 uppercase">Leaves at </span>
+        <span className="text-2xl font-bold text-stone-900">{formatTime(pool.pickupTime ?? pool.windowStart, timeZone)}</span>
+        {showDay && <span className="text-sm"> · {formatDayLabel(pool.pickupTime ?? pool.windowStart, timeZone)}</span>}
       </p>
       <div className="mt-2 flex items-center gap-2">
         <div className="flex -space-x-2">
