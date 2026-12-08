@@ -152,33 +152,9 @@ export function meetingSpotMessage(spot: string, note: string | null, who: strin
   return `${lead}: ${spot}${when ? ` at ${when}` : ""}${note ? `. ${note}` : ""}`;
 }
 
-// ─────────────── Finding each other in a crowd ───────────────
-// Each pool gets a "meet code": a color and a word, e.g. "Purple Otter".
-// At a busy spot, riders hold up their phone showing it, or ask "Purple Otter?"
-
-const CODE_COLORS = [
-  { name: "Purple", hex: "#7c3aed" },
-  { name: "Orange", hex: "#ea580c" },
-  { name: "Teal", hex: "#0d9488" },
-  { name: "Pink", hex: "#db2777" },
-  { name: "Blue", hex: "#2563eb" },
-  { name: "Green", hex: "#16a34a" },
-  { name: "Red", hex: "#dc2626" },
-  { name: "Gold", hex: "#ca8a04" },
-] as const;
-const CODE_WORDS = [
-  "Otter", "Falcon", "Maple", "Comet", "Pebble", "Tiger", "Cactus", "Lantern",
-  "Walrus", "Rocket", "Mango", "Panda", "Willow", "Koala", "Banjo", "Pretzel",
-] as const;
-
-/** The pool's meet code. The same pool always gets the same code. */
-export function meetCode(poolId: string): { label: string; hex: string } {
-  let hash = 0;
-  for (const ch of poolId) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  const color = CODE_COLORS[hash % CODE_COLORS.length];
-  const word = CODE_WORDS[Math.floor(hash / CODE_COLORS.length) % CODE_WORDS.length];
-  return { label: `${color.name} ${word}`, hex: color.hex };
-}
+// ─────────────── Finding each other ───────────────
+// Riders find each other through the group chat: "I'm here" (MeetPanel)
+// posts "{name} is at the meeting spot", and anyone can just message.
 
 /** Longest car description the booker can enter, e.g. "White Toyota Camry · 8ABC123". */
 export const CAR_DESCRIPTION_MAX = 60;
@@ -234,8 +210,8 @@ export function meetingMapUrl(pool: {
 }): string | null {
   if (!pool.pickupSpot) return null;
   if (pool.direction === "TO_CAMPUS" && pool.hotspot) {
-    const terminal = Object.values(terminalSpots(pool.hotspot.slug)).find((t) => t.spot === pool.pickupSpot);
-    if (terminal) return mapSearchUrl(terminal.map);
+    // Airports: no map link. The terminal's directions say where to go.
+    if (Object.keys(terminalSpots(pool.hotspot.slug)).length > 0) return null;
     const place = placeMapQuery(pool.hotspot.slug);
     if (place && pool.pickupLat != null) return mapSearchUrl(place);
   }
@@ -243,5 +219,4 @@ export function meetingMapUrl(pool: {
 }
 
 /** How riders find each other once they're at the meeting spot. */
-export const FIND_EACH_OTHER =
-  "When you get there, open your ride in OffCampus and hold up your meet code (a color and a word) so the others can spot you, or message your group in the chat.";
+export const FIND_EACH_OTHER = "When you get there, message your group in the chat to say you've arrived.";

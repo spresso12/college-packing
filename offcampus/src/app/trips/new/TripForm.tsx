@@ -325,9 +325,6 @@ export function TripForm({
                 <Ico as={MapPin} className="mr-1" />Meet at: {destination.hotspot.terminalSpots[terminal].spot}
               </p>
               <p className="mt-0.5 text-stone-700">{destination.hotspot.terminalSpots[terminal].note}</p>
-              <a href={mapSearchUrl(destination.hotspot.terminalSpots[terminal].map)} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand-600 underline">
-                Open in Maps ↗
-              </a>
               <p className="mt-1 text-stone-600">{FIND_EACH_OTHER}</p>
               <p className="mt-1 text-stone-600">You only see riders arriving at {terminal} too.</p>
             </div>

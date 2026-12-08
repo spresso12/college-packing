@@ -3,16 +3,16 @@
 // OffCampus riders meet in person at the meeting spot FIRST, and only then
 // does one of them call the Uber/Lyft. Before the car is called there's no
 // license plate to look for, so this panel helps riders find each other:
-// big photos, a "how to find me" note, and who's already there.
+// big photos, a "how to find me" note, and who's already there. Tapping
+// "I'm here" tells the group chat.
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
 import { formatTime } from "@/lib/time";
-import { FIND_ME_MAX, meetCode, meetOpensAt, meetProgress } from "@/lib/meetup";
+import { FIND_ME_MAX, meetOpensAt, meetProgress } from "@/lib/meetup";
 import { Avatar } from "@/components/Avatar";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
 import { shownScore } from "@/lib/reliability";
 import { arriveAtSpot, setFindMeNote } from "../ride-actions";
-import { MeetCode } from "./MeetCode";
 import { MapPin } from "lucide-react";
 import { Ico } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -25,8 +25,6 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
   const opensAt = meetOpensAt(pool);
   const open = now >= opensAt;
   const { here, total, everyoneHere } = meetProgress(members);
-  const code = meetCode(pool.id);
-  const names = members.map((m) => m.user.firstName).join(" · ");
 
   return (
     <section id="meet" className="card scroll-mt-20 space-y-3 text-sm">
@@ -39,9 +37,6 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
           </span>
         )}
       </div>
-
-      {/* A shared color + word, so riders can recognize each other at a busy spot */}
-      <MeetCode label={code.label} hex={code.hex} names={names} />
 
       {/* Everyone, with big photos so you can spot them */}
       <ul className="space-y-2">
@@ -88,6 +83,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
           <button type="submit" className="btn-primary w-full py-3"><Ico as={MapPin} className="mr-1" />I&apos;m here</button>
+          <p className="mt-1 text-center text-sm text-stone-600">Tells your group in the chat that you&apos;ve arrived.</p>
         </form>
       )}
 

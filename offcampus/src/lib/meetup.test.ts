@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoMeetingSpot, meetCode, meetingSpotMessage, meetOpensAt, meetProgress, spotNote } from "./meetup";
+import { autoMeetingSpot, meetingSpotMessage, meetOpensAt, meetProgress, spotNote } from "./meetup";
 
 describe("meetOpensAt", () => {
   const windowStart = new Date("2026-12-12T14:00:00Z");
@@ -66,11 +66,3 @@ describe("spot text", () => {
   });
 });
 
-describe("meetCode", () => {
-  it("is the same every time for a pool, and differs between pools", () => {
-    expect(meetCode("pool-1")).toEqual(meetCode("pool-1"));
-    const codes = new Set(["a", "b", "c", "d", "e", "f"].map((id) => meetCode(`cmx${id}pool`).label));
-    expect(codes.size).toBeGreaterThan(1);
-    expect(meetCode("pool-1").label).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/);
-  });
-});
