@@ -13,9 +13,9 @@ import type { Trip } from "@prisma/client";
 
 type Filters = { to?: string; date?: string; dir?: string };
 
-// The ride board: upcoming trips from students at your school.
+// "Find a ride" (the Rides tab; the URL is still /board): upcoming trips from students at your school.
 // Filters live in the URL (?to=sfo&date=2026-12-12&dir=FROM_CAMPUS) so they're shareable.
-export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters & { blocked?: string }> }) {
+export default async function BoardPage({ searchParams }: { searchParams: Promise<Filters & { blocked?: string; welcome?: string }> }) {
   const user = await requireProfile();
   const school = user.school;
   const tz = school.timezone;
@@ -36,7 +36,11 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     userId: { notIn: blocked },
     user: { status: { in: ["ACTIVE", "FLAGGED"] } }, // hide suspended/banned users
     // Same-gender rides only show to students they could actually match with.
-    OR: user.gender ? [{ sameGenderOnly: false }, { riderGender: user.gender }] : [{ sameGenderOnly: false }],
+    AND: [
+      { OR: user.gender ? [{ sameGenderOnly: false }, { riderGender: user.gender }] : [{ sameGenderOnly: false }] },
+      // "Uber Split Fare only" trips only show to students who'll split in Uber.
+      ...(user.payApps.includes("UBER") ? [] : [{ appSplitOnly: false }]),
+    ],
   };
   if (filters.to === "other") {
     where.hotspotId = null;
@@ -69,6 +73,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
   const pools = sortForBoard(
     (await openPools(user.schoolId, user.id))
       .filter((p) => !p.sameGenderOnly || approvedTrips(p).every((t) => t.riderGender && t.riderGender === user.gender))
+      .filter((p) => !p.appSplitOnly || user.payApps.includes("UBER"))
       .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
       .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
@@ -92,25 +97,54 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
     else groups.push({ title, trips: [trip] });
   }
 
+  // For the welcome card: the next few airport rides.
+  const airportTrips = filters.welcome
+    ? trips.filter((t) => t.hotspot?.category === "AIRPORT" && t.userId !== user.id).sort((a, b) => a.earliestDeparture.getTime() - b.earliestDeparture.getTime()).slice(0, 3)
+    : [];
+
   const hasFilters = Boolean(filters.to || filters.date || filters.dir);
+  // "Get a ride alert" keeps the current filters (place, day, direction).
+  const alertParams = new URLSearchParams();
+  if (filters.to && filters.to !== "other") alertParams.set("to", filters.to);
+  if (filters.date) alertParams.set("date", filters.date);
+  if (filters.dir) alertParams.set("dir", filters.dir);
+  const alertLink = `/alerts${alertParams.size ? `?${alertParams}` : ""}`;
 
   return (
     <div className="space-y-5 pt-4">
       <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Ride board</h1>
-          <p className="text-sm text-slate-600">Upcoming trips from {school.shortName} students</p>
-        </div>
+        <h1 className="text-2xl font-bold">Find a ride</h1>
         <Link href="/trips/new" className="btn-primary shrink-0 px-3 py-2">+ Post trip</Link>
       </div>
 
+      {filters.welcome && (
+        // First visit after signing up: show the airport rides right away.
+        <section className="card space-y-3 border-brand-300 bg-brand-50/60">
+          <div>
+            <h2 className="text-lg font-bold">Welcome, {user.firstName}! 👋</h2>
+            <p className="text-sm text-stone-700">
+              {airportTrips.length > 0
+                ? "Next airport rides. Going too? Post your trip and we'll match you."
+                : "Post your next airport trip and we'll match you."}
+            </p>
+          </div>
+          {airportTrips.map((trip) => (
+            <TripCard key={trip.id} trip={trip} timeZone={tz} isMine={false} showDay />
+          ))}
+          <div className="grid grid-cols-2 gap-2">
+            <Link href="/trips/new" className="btn-primary py-2">Post a trip</Link>
+            <Link href="/invite" className="btn-secondary py-2">Invite friends</Link>
+          </div>
+        </section>
+      )}
+
       {filters.blocked && (
-        <div className="rounded-2xl bg-slate-100 p-3 text-sm">Blocked. You won&apos;t see each other on OffCampus. Undo it in your profile.</div>
+        <div className="rounded-2xl bg-stone-100 p-3 text-sm">Blocked. You won&apos;t see each other. Undo it in your profile.</div>
       )}
 
       {school.breakModeOn && (
-        <div className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900">
-          ✈️ <strong>Break mode:</strong> airport rides are shown first. Post your flight early to find a match!
+        <div className="rounded-2xl border border-sandstone/60 bg-sandstone-light p-3 text-sm text-stone-800">
+          ✈️ <strong>Break mode:</strong> airport rides first. Post your flight early.
         </div>
       )}
 
@@ -138,13 +172,13 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </select>
         <button type="submit" className="btn-secondary col-span-2 py-2">Filter</button>
         {hasFilters && (
-          <Link href="/board" className="col-span-2 text-center text-xs text-slate-500 underline">Clear filters</Link>
+          <Link href="/board" className="col-span-2 text-center text-xs text-stone-500 underline">Clear filters</Link>
         )}
       </form>
 
       {pools.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-500">🚗 Open pools: join a group that&apos;s already forming</h2>
+          <h2 className="text-sm font-semibold text-stone-500">🚗 Open pools</h2>
           {pools.map((p) => (
             <PoolCard
               key={p.id}
@@ -163,13 +197,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         <div className="card space-y-3 py-8 text-center">
           <p className="text-3xl">🚗</p>
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
-          <p className="text-sm text-slate-600">Post yours. Others going the same way will be able to find you.</p>
           <Link href="/trips/new" className="btn-primary">Post a trip</Link>
+          <p className="text-sm">
+            or <Link href={alertLink} className="font-semibold text-brand-600 underline">get a ride alert</Link> when someone does
+          </p>
         </div>
       ) : (
         groups.map((group) => (
           <section key={group.title} className="space-y-2">
-            <h2 className="text-sm font-semibold text-slate-500">{group.title}</h2>
+            <h2 className="text-sm font-semibold text-stone-500">{group.title}</h2>
             {group.trips.map((trip) => (
               <TripCard
                 key={trip.id}
@@ -183,6 +219,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         ))
       )}
 
+      {(groups.length > 0 || pools.length > 0) && (
+        <Link href={alertLink} className="card flex items-center justify-between text-sm">
+          <span>
+            <span className="block font-semibold">🔔 Don&apos;t see your ride?</span>
+            <span className="text-stone-600">Get an alert when someone posts it.</span>
+          </span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
     </div>
   );
 }

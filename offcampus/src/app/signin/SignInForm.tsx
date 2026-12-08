@@ -5,7 +5,7 @@
 import { startTransition, useActionState } from "react";
 import { requestSignInLink, type SignInState } from "./actions";
 
-export function SignInForm() {
+export function SignInForm({ invite }: { invite: string }) {
   const [state, formAction, pending] = useActionState<SignInState, FormData>(requestSignInLink, undefined);
 
   // Submitting by hand (instead of <form action>) stops React from clearing the
@@ -18,6 +18,8 @@ export function SignInForm() {
 
   return (
     <form onSubmit={onSubmit} className="space-y-3">
+      {/* From an invite link (/join/CODE): remembered so we know who invited them. */}
+      <input type="hidden" name="invite" value={invite} />
       <label className="label" htmlFor="email">
         School email
       </label>

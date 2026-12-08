@@ -18,8 +18,8 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
     <section id="rate" className="card scroll-mt-20 space-y-3 text-sm">
       <div>
         <h2 className="font-semibold">How was the ride?</h2>
-        <p className="text-slate-600">
-          Would you ride with them again? Only the totals are shown to other students, never who said what.
+        <p className="text-stone-600">
+          Would you ride with them again? Others only see totals, never who said what.
         </p>
       </div>
       {others.map((m) => {
@@ -35,7 +35,7 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
                   name="value"
                   value="yes"
                   aria-pressed={current === true}
-                  className={`rounded-full border px-3 py-1 ${current === true ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-300"}`}
+                  className={`rounded-full border px-3 py-1 ${current === true ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-stone-300"}`}
                 >
                   👍 Yes
                 </button>
@@ -43,13 +43,13 @@ export function RatePanel({ pool, meId, myRatings, open }: Props) {
                   name="value"
                   value="no"
                   aria-pressed={current === false}
-                  className={`rounded-full border px-3 py-1 ${current === false ? "border-red-500 bg-red-50 text-red-700" : "border-slate-300"}`}
+                  className={`rounded-full border px-3 py-1 ${current === false ? "border-red-500 bg-red-50 text-red-700" : "border-stone-300"}`}
                 >
                   👎 No
                 </button>
               </form>
             ) : (
-              <span className="text-xs text-slate-500">{current === undefined ? "Not rated" : current ? "👍" : "👎"}</span>
+              <span className="text-xs text-stone-500">{current === undefined ? "Not rated" : current ? "👍" : "👎"}</span>
             )}
           </div>
         );

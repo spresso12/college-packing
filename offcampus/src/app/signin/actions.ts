@@ -4,10 +4,38 @@
 import { signIn } from "@/auth";
 import { domainFromEmail } from "@/lib/email-domain";
 import { findSchoolForEmail } from "@/lib/school";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { INVITE_COOKIE, isInviteCode } from "@/lib/invites";
 import { HOUR, isRateLimited } from "@/lib/rate-limit";
+import { isReviewEmail, reviewSignInToken } from "@/lib/app-review";
 
-export type SignInState = { error?: string } | undefined;
+export type SignInState = { error?: string; go?: string } | undefined;
+
+const SIGNIN_EMAIL_COOKIE = "oc_signin_email";
+
+/**
+ * The code from the sign-in email, typed in by hand. Returns the same
+ * address the email's link points to, so Auth.js signs them in.
+ */
+export async function enterSignInCode(_prev: SignInState, formData: FormData): Promise<SignInState> {
+  const email = (await cookies()).get(SIGNIN_EMAIL_COOKIE)?.value;
+  if (!email) return { error: "That took too long. Ask for a new code." };
+  const code = String(formData.get("code") ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (await isRateLimited(`signin-code:${email}`, 10, 15 * 60_000)) {
+    return { error: "Too many tries. Ask for a new code." };
+  }
+  // Apple's App Review account (see src/lib/app-review.ts).
+  if (isReviewEmail(email)) {
+    const token = await reviewSignInToken(email, code);
+    if (!token) return { error: "That code isn't right." };
+    return { go: `/api/auth/callback/resend?${new URLSearchParams({ callbackUrl: "/board", token, email })}` };
+  }
+  if (!isInviteCode(code)) return { error: "The code has 8 letters and numbers." };
+  // The page does a full load of this address (see CodeForm), so the
+  // sign-in cookie Auth.js sets there is saved properly.
+  return { go: `/api/auth/callback/resend?${new URLSearchParams({ callbackUrl: "/board", token: code, email })}` };
+}
 
 export async function requestSignInLink(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -29,7 +57,25 @@ export async function requestSignInLink(_prev: SignInState, formData: FormData):
     return { error: "Too many sign-in emails. Wait an hour, or use the most recent link we sent you." };
   }
 
-  // Sends the email and redirects to /signin/check-email.
-  // (signIn works by throwing a redirect, so don't wrap it in try/catch.)
-  await signIn("resend", { email, redirectTo: "/board" });
+  // Came from an invite link? Remember the code until their account is created
+  // (see createUser in src/auth.ts). Only the code is stored, nothing personal.
+  const invite = String(formData.get("invite") ?? "");
+  if (isInviteCode(invite)) {
+    (await cookies()).set(INVITE_COOKIE, invite, { httpOnly: true, sameSite: "lax", maxAge: 7 * 86_400, path: "/" });
+  }
+
+  // Remembered for 15 minutes so /signin/check-email can take the typed code.
+  (await cookies()).set(SIGNIN_EMAIL_COOKIE, email, { httpOnly: true, sameSite: "lax", maxAge: 15 * 60, path: "/" });
+  // The App Review account gets no email: the reviewer types the code Apple was given.
+  if (isReviewEmail(email)) redirect("/signin/check-email");
+
+  // Sends the email. `redirect: false` so we go to our own page next: the
+  // code form there must post to /signin/check-email, not an Auth.js address.
+  const next = String(await signIn("resend", { email, redirectTo: "/board", redirect: false }));
+  // A blocked sign-in comes back as an error address like /signin?error=school.
+  if (next.includes("error=")) {
+    const at = next.indexOf("/signin?");
+    redirect(at >= 0 ? next.slice(at) : "/signin?error=AccessDenied");
+  }
+  redirect("/signin/check-email");
 }

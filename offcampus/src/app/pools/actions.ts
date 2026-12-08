@@ -13,7 +13,11 @@ import { canJoin, findPoolForTrip, poolInclude, recordLeaving, removeTripFromPoo
 import { checkGroup } from "@/lib/matching";
 import { pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
-import { formatTime } from "@/lib/time";
+import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
+import { AIRPORT_MEET_NOTE, meetingSpotMessage, spotNote } from "@/lib/meetup";
+import { hasUnsettledShare } from "@/lib/rides";
+import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
+import { forMembers, queueNotifications } from "@/lib/notify";
 
 // Anti-spam: how many join requests one student can have waiting at once.
 const MAX_PENDING_REQUESTS = 5;
@@ -38,6 +42,9 @@ export async function requestToJoin(formData: FormData) {
     where: { id: myTripId, userId: user.id, status: "OPEN", latestDeparture: { gte: new Date() } },
   });
   if (!myTrip) fail(backTo, "trip");
+
+  // Owe a booker money from an earlier ride? Settle up before joining another.
+  if (await hasUnsettledShare(user.id)) fail(backTo, "settle_up");
 
   const pending = await prisma.poolMember.count({ where: { userId: user.id, status: "REQUESTED" } });
   if (pending >= MAX_PENDING_REQUESTS) fail(backTo, "too_many");
@@ -100,6 +107,17 @@ export async function requestToJoin(formData: FormData) {
     create: { poolId: pool.id, userId: user.id, tripId: myTrip.id, status: "REQUESTED" },
   });
 
+  const tz = user.school.timezone;
+  queueNotifications([
+    {
+      userId: pool.creatorId,
+      type: "JOIN_REQUEST",
+      title: `${user.firstName} wants to join your ride to ${pool.placeName}`,
+      body: `${formatDayLabel(myTrip.earliestDeparture, tz)}, ${formatWindow(myTrip.earliestDeparture, myTrip.latestDeparture, tz)}. Approve or decline in OffCampus.`,
+      url: poolPath,
+    },
+  ]);
+
   redirect(`${poolPath}?requested=1`);
 }
 
@@ -121,6 +139,15 @@ export async function respondToRequest(formData: FormData) {
 
   if (!approve) {
     await prisma.poolMember.update({ where: { id: member.id }, data: { status: "DECLINED" } });
+    queueNotifications([
+      {
+        userId: member.userId,
+        type: "POOL_UPDATED",
+        title: `Your request for the ride to ${pool.placeName} wasn't accepted`,
+        body: "Your trip is still listed in Rides, and other rides may fit. Check your suggested matches.",
+        url: member.tripId ? `/trips/${member.tripId}` : "/board",
+      },
+    ]);
     redirect(poolPath);
   }
 
@@ -143,6 +170,24 @@ export async function respondToRequest(formData: FormData) {
     const name = pool.members.find((m) => m.id === member.id)?.user.firstName ?? "Someone";
     await postSystemMessage(tx, pool.id, member.userId, `${name} joined the pool`);
   });
+
+  const joinerName = pool.members.find((m) => m.id === member.id)?.user.firstName ?? "Someone";
+  const othersInPool = pool.members.filter((m) => m.status === "APPROVED").map((m) => m.userId);
+  queueNotifications([
+    {
+      userId: member.userId,
+      type: "JOIN_APPROVED",
+      title: `You're in! Ride to ${pool.placeName}`,
+      body: `${user.firstName} approved your request. Say hi in the pool chat and confirm your share.`,
+      url: poolPath,
+    },
+    ...forMembers(othersInPool, user.id, {
+      type: "POOL_UPDATED",
+      title: `${joinerName} joined your ride to ${pool.placeName}`,
+      body: "The cost per person just went down. Check the pool for the new split.",
+      url: poolPath,
+    }),
+  ]);
 
   redirect(`${poolPath}?approved=1`);
 }
@@ -175,19 +220,41 @@ export async function leavePool(formData: FormData) {
     await syncPool(tx, poolId);
   });
 
+  if (member.status === "APPROVED") {
+    const pool = await prisma.pool.findUnique({
+      where: { id: poolId },
+      select: { placeName: true, status: true, members: { where: { status: "APPROVED" }, select: { userId: true } } },
+    });
+    if (pool && pool.status !== "CANCELLED") {
+      queueNotifications(
+        forMembers(pool.members.map((m) => m.userId), user.id, {
+          type: "POOL_UPDATED",
+          title: `${user.firstName ?? "A rider"} left your ride to ${pool.placeName}`,
+          body: "Seats and the cost per person have updated. Check the pool.",
+          url: `/pools/${poolId}`,
+        }),
+      );
+    }
+  }
+
   const flag = member.status === "REQUESTED" ? "withdrawn=1" : late ? "left=late" : "left=1";
   redirect(member.tripId ? `/trips/${member.tripId}?${flag}` : "/trips");
 }
 
 /**
- * The organizer sets where and when the car picks everyone up.
- * Only approved members of the pool ever see this.
+ * The organizer sets where everyone meets (and when). Riders meet there in
+ * person, then one of them books the car. Only approved members see this.
+ *   spot=auto          → let the app choose from the riders' picks
+ *   spot=spot:<id>     → a meeting spot from the list
+ *   spot=terminal:<t>  → an airport terminal (rides back from the airport)
+ *   spot=other         → somewhere specific: a landmark AND the street
  */
 export async function setPickup(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
   const spot = String(formData.get("spot") ?? "");
   const spotOther = String(formData.get("spotOther") ?? "").trim();
+  const spotStreet = String(formData.get("spotStreet") ?? "").trim();
   const time = String(formData.get("time") ?? "");
   const note = String(formData.get("note") ?? "").trim();
 
@@ -198,25 +265,40 @@ export async function setPickup(formData: FormData) {
   if (!pool) redirect("/trips");
   const poolPath = `/pools/${pool.id}`;
   if (pool.creatorId !== user.id) fail(poolPath, "not_organizer");
-  if (spotOther.length > 80 || note.length > 80) fail(poolPath, "pickup_note");
+  if (spotOther.length > 80 || spotStreet.length > 60 || note.length > 200) fail(poolPath, "pickup_note");
+
+  // "Let the app choose": hand it back to the automatic pick.
+  if (spot === "auto") {
+    await prisma.$transaction(async (tx) => {
+      await tx.pool.update({ where: { id: pool.id }, data: { pickupAuto: true, pickupSpot: null } });
+      await applyAutoMeetingSpot(tx, pool.id);
+    });
+    redirect(`${poolPath}?pickup=1#meet`);
+  }
 
   // Work out the spot's name and map point from what was picked.
   // Coordinates come from the database, never from the browser.
   let pickup: { pickupSpot: string; pickupLat: number | null; pickupLng: number | null };
-  if (spot.startsWith("campus:") && pool.direction === "FROM_CAMPUS") {
-    const campusSpot = await prisma.campusSpot.findFirst({
-      where: { id: spot.slice("campus:".length), schoolId: user.schoolId, isActive: true },
-    });
-    if (!campusSpot) fail(poolPath, "pickup_spot");
-    pickup = { pickupSpot: campusSpot.name, pickupLat: campusSpot.lat, pickupLng: campusSpot.lng };
+  // The spot's own "where exactly to stand" line.
+  let defaultNote: string | null = null;
+  if (spot.startsWith("spot:")) {
+    const allowed =
+      pool.direction === "FROM_CAMPUS" ? await campusMeetingSpots(prisma, user.schoolId) : await placeMeetingSpots(prisma, pool);
+    const chosen = allowed.find((s) => s.id === spot.slice("spot:".length));
+    if (!chosen) fail(poolPath, "pickup_spot");
+    pickup = { pickupSpot: chosen.name, pickupLat: chosen.lat, pickupLng: chosen.lng };
+    defaultNote = spotNote(chosen);
   } else if (spot.startsWith("terminal:") && pool.direction === "TO_CAMPUS") {
     const terminal = spot.slice("terminal:".length);
     if (!pool.hotspot?.terminals.includes(terminal)) fail(poolPath, "pickup_spot");
     pickup = { pickupSpot: `${pool.hotspot.name}, ${terminal} arrivals`, pickupLat: pool.hotspot.lat, pickupLng: pool.hotspot.lng };
-  } else if (spot === "place" && pool.direction === "TO_CAMPUS") {
-    pickup = { pickupSpot: pool.placeName, pickupLat: pool.placeLat, pickupLng: pool.placeLng };
-  } else if (spot === "other" && spotOther) {
+    defaultNote = AIRPORT_MEET_NOTE;
+  } else if (spot === "other") {
+    // Somewhere specific: both a landmark ("In front of Blue Bottle Coffee")
+    // and the street the car stops on, so nobody has to guess.
+    if (!spotOther || !spotStreet) fail(poolPath, "pickup_specific");
     pickup = { pickupSpot: spotOther, pickupLat: null, pickupLng: null };
+    defaultNote = `Car stops on ${spotStreet}.`;
   } else {
     fail(poolPath, "pickup_spot");
   }
@@ -228,13 +310,27 @@ export async function setPickup(formData: FormData) {
     if (!pickupTime) fail(poolPath, "pickup_time");
   }
 
+  // The spot's own "where exactly" line, plus the organizer's extra detail (if any).
+  const savedNote = [defaultNote, note].filter(Boolean).join(" ") || null;
   await prisma.$transaction(async (tx) => {
     await tx.pool.update({
       where: { id: pool.id },
-      data: { ...pickup, pickupTime, pickupNote: note || null },
+      // The organizer chose, so the app stops changing it automatically.
+      data: { ...pickup, pickupTime, pickupNote: savedNote, pickupAuto: false },
     });
-    const when = pickupTime ? ` at ${formatTime(pickupTime, user.school.timezone)}` : "";
-    await postSystemMessage(tx, pool.id, user.id, `${user.firstName ?? "The organizer"} set the pickup: ${pickup.pickupSpot}${when}`);
+    // Post it to the pool chat, so everyone has the exact spot in one place.
+    const whenText = pickupTime ? formatTime(pickupTime, user.school.timezone) : null;
+    await postSystemMessage(tx, pool.id, user.id, meetingSpotMessage(pickup.pickupSpot, savedNote, user.firstName ?? "The organizer", whenText));
   });
+  const members = await prisma.poolMember.findMany({ where: { poolId: pool.id, status: "APPROVED" }, select: { userId: true } });
+  const when = pickupTime ? ` at ${formatTime(pickupTime, user.school.timezone)}` : "";
+  queueNotifications(
+    forMembers(members.map((m) => m.userId), user.id, {
+      type: "POOL_UPDATED",
+      title: `Meeting spot set for your ride to ${pool.placeName}`,
+      body: `${pickup.pickupSpot}${when}.`,
+      url: poolPath,
+    }),
+  );
   redirect(`${poolPath}?pickup=1`);
 }

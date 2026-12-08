@@ -29,10 +29,10 @@ export default async function ReportPage({
   return (
     <div className="space-y-4 pt-4">
       <div>
-        <Link href={poolId || message ? `/pools/${poolId ?? message!.poolId}` : "/board"} className="text-sm text-indigo-600">← Back</Link>
+        <Link href={poolId || message ? `/pools/${poolId ?? message!.poolId}` : "/board"} className="text-sm text-brand-600">← Back</Link>
         <h1 className="mt-1 text-2xl font-bold">Report {target.firstName}</h1>
-        <p className="text-sm text-slate-600">
-          Moderators read every report. {target.firstName} won&apos;t be told who reported them.
+        <p className="text-sm text-stone-600">
+          {target.firstName} won&apos;t be told who reported them.
         </p>
       </div>
 
@@ -42,7 +42,7 @@ export default async function ReportPage({
       </div>
 
       {message && (
-        <blockquote className="card border-l-4 border-l-slate-400 text-sm text-slate-700">&ldquo;{message.body}&rdquo;</blockquote>
+        <blockquote className="card border-l-4 border-l-stone-400 text-sm text-stone-700">&ldquo;{message.body}&rdquo;</blockquote>
       )}
 
       <div className="card">

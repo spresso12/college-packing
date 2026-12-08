@@ -2,13 +2,15 @@
 //
 // Before booking:  everyone sees their share and confirms it. The booker
 //                  picks Uber Split Fare or "pay me back", then taps Book it.
-// After booking:   riders accept the Split Fare (or pay the booker), tap
-//                  "I paid", and the booker confirms or reports who didn't.
+// After booking:   riders accept the Split Fare (or pay the booker) AT THE
+//                  MEETING SPOT, before getting in the car, tap "I paid", and
+//                  the booker confirms or reports who didn't.
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers, shareFor } from "@/lib/pools";
 import { formatRange } from "@/lib/cost";
 import { formatDollars } from "@/lib/trips";
 import { cashAppLink, formatPhone, lyftLink, splitFare, uberLink, venmoLink } from "@/lib/payments";
+import { payAppsLabel } from "@/lib/profile-options";
 import {
   confirmPayment,
   confirmShare,
@@ -59,6 +61,12 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
     : pool.direction === "FROM_CAMPUS" ? campusPoint : place;
   const end = pool.direction === "FROM_CAMPUS" ? place : campusPoint;
 
+  // Who can split in Uber? Split Fare only works if everyone can.
+  const everyoneUber = members.every((m) => m.user.payApps.includes("UBER"));
+  const noUber = members.filter((m) => !m.user.payApps.includes("UBER"));
+  const atSpot = members.filter((m) => m.atMeetingSpotAt);
+  const everyoneHere = atSpot.length === members.length;
+
   const waitingOn = members.filter((m) => !m.shareConfirmedAt);
   const canBook = members.length >= 2 && waitingOn.length === 0;
   const others = members.filter((m) => m.userId !== booker.userId);
@@ -66,8 +74,8 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
   // A finished ride that nobody marked as booked here: nothing to track.
   if (pool.status === "COMPLETED" && !pool.bookedAt) {
     return (
-      <section id="money" className="card text-sm text-slate-600">
-        This ride wasn&apos;t marked as booked in OffCampus, so there are no payments to track here.
+      <section id="money" className="card text-sm text-stone-600">
+        This ride wasn&apos;t marked as booked, so there are no payments to track.
       </section>
     );
   }
@@ -76,17 +84,17 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
     <section id="money" className="card scroll-mt-20 space-y-4 text-sm">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Booking &amp; paying</h2>
-        <span className="text-xs text-slate-400">OffCampus never handles money</span>
+        <span className="text-xs text-stone-400">OffCampus never handles money</span>
       </div>
 
       {/* ── Who books, and how we split ── */}
-      <div className="rounded-xl bg-slate-50 p-3">
+      <div className="rounded-xl bg-stone-50 p-3">
         <p>
           <strong>{bookerName}</strong> {isBooker ? "book" : "books"} the ride.{" "}
           {uberSplit ? (
             <>
               {isBooker ? "You add" : `${booker.user.firstName} adds`} everyone to <strong>Uber Split Fare</strong>, so Uber
-              charges each rider&apos;s card directly. Nobody has to pay anyone back.
+              charges each rider directly.
             </>
           ) : (
             <>
@@ -97,8 +105,27 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
         </p>
         {uberSplit && !isBooker && (
           <p className="mt-1 text-xs text-amber-800">
-            ⚠️ Accept the Split Fare invite in your Uber app before the ride ends. If you don&apos;t, Uber charges{" "}
-            {booker.user.firstName} for your share.
+            ⚠️ Accept the Split Fare invite in your Uber app at the meeting spot, before you get in. If you don&apos;t, Uber
+            charges {booker.user.firstName} for your share.
+          </p>
+        )}
+        {pool.appSplitOnly && (
+          <p className="mt-1 text-xs font-medium text-emerald-800">💳 A rider asked to split in Uber only.</p>
+        )}
+        {/* How each rider said they can pay (from their profiles). */}
+        <ul className="mt-2 space-y-0.5 border-t border-stone-200 pt-2 text-xs text-stone-600">
+          {members.map((m) => (
+            <li key={m.id}>
+              {m.user.payApps.includes("UBER") ? "💳" : "💸"} {name(m)}: {payAppsLabel(m.user.payApps) || "hasn't said"}
+            </li>
+          ))}
+        </ul>
+        {uberSplit && !everyoneUber && !booked && (
+          <p className="mt-2 text-xs font-medium text-red-700">
+            {listNames(noUber.map((m) => (m.userId === meId ? "you" : m.user.firstName ?? "someone")))}{" "}
+            {noUber.length === 1 && noUber[0].userId !== meId ? "doesn't" : "don't"} have Uber, so Split Fare can&apos;t include{" "}
+            {noUber.length === 1 && noUber[0].userId !== meId ? "them" : "everyone"}.{" "}
+            {isBooker ? "Switch to \"pay me back\" below." : `${bookerName} should switch to "pay me back".`}
           </p>
         )}
       </div>
@@ -107,7 +134,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
         <form action={setBooker} className="flex items-end gap-2">
           <input type="hidden" name="poolId" value={pool.id} />
           <div className="flex-1">
-            <label className="text-xs font-medium text-slate-600" htmlFor="bookerId">Who books?</label>
+            <label className="text-xs font-medium text-stone-600" htmlFor="bookerId">Who books?</label>
             <select id="bookerId" name="bookerId" defaultValue={booker.userId} className="input py-2">
               {members.map((m) => <option key={m.userId} value={m.userId}>{name(m)}</option>)}
             </select>
@@ -122,7 +149,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
           <div className="space-y-2">
             <p className="font-medium">
               1. Confirm your share: about {formatRange(myEstimate)}
-              {me.trip!.partySize > 1 && ` (${me.trip!.partySize} seats)`} <span className="font-normal text-slate-400">(estimate)</span>
+              {me.trip!.partySize > 1 && ` (${me.trip!.partySize} seats)`}
             </p>
             {me.shareConfirmedAt ? (
               <p className="text-emerald-700">✓ You&apos;re in for your share.</p>
@@ -131,11 +158,11 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                 <input type="hidden" name="poolId" value={pool.id} />
                 {uberSplit && !isBooker && (
                   <>
-                    <label className="text-xs font-medium text-slate-600" htmlFor="phone">
-                      Your phone number (so {booker.user.firstName} can add you to Split Fare in Uber)
+                    <label className="text-xs font-medium text-stone-600" htmlFor="phone">
+                      Phone number (so {booker.user.firstName} can add you to Split Fare)
                     </label>
                     <input id="phone" name="phone" type="tel" required defaultValue={myPhone ? formatPhone(myPhone) : ""} placeholder="(650) 555-1234" className="input" />
-                    <label className="flex items-start gap-2 text-xs text-slate-600">
+                    <label className="flex items-start gap-2 text-xs text-stone-600">
                       <input type="checkbox" name="sharePhone" required className="mt-0.5" />
                       Share my number with {booker.user.firstName} for this pool only. Other riders won&apos;t see it.
                     </label>
@@ -146,7 +173,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                 </button>
               </form>
             )}
-            <ul className="space-y-0.5 text-xs text-slate-600">
+            <ul className="space-y-0.5 text-xs text-stone-600">
               {members.map((m) => (
                 <li key={m.id}>
                   {m.shareConfirmedAt ? "✅" : "⏳"} {name(m)}{" "}
@@ -158,21 +185,23 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
 
           {/* ── Booker: how to split ── */}
           {isBooker && (
-            <details className="rounded-xl border border-slate-200 p-3">
-              <summary className="cursor-pointer font-semibold text-indigo-700">Change how we split</summary>
+            <details className="rounded-xl border border-stone-200 p-3">
+              <summary className="cursor-pointer font-semibold text-brand-700">Change how we split</summary>
               <form action={setSplitMethod} className="mt-3 space-y-2">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="method" value="UBER_SPLIT_FARE" defaultChecked={uberSplit} className="mt-1" />
-                  <span>
-                    <strong>Uber Split Fare</strong> (recommended). Uber charges each rider. Riders share their phone number with you so
-                    you can add them.
+                  <input type="radio" name="method" value="UBER_SPLIT_FARE" defaultChecked={uberSplit} disabled={!everyoneUber} className="mt-1" />
+                  <span className={everyoneUber ? "" : "text-stone-400"}>
+                    <strong>Uber Split Fare.</strong> Uber charges each rider and shows who accepted. Riders share their number
+                    with you so you can add them.
+                    {!everyoneUber && " Not available: not everyone has Uber."}
                   </span>
                 </label>
                 <label className="flex items-start gap-2">
-                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} className="mt-1" />
-                  <span>
-                    <strong>Pay me back.</strong> You pay the whole fare (Uber or Lyft) and riders send you their share. Add at least one:
+                  <input type="radio" name="method" value="PAY_BOOKER" defaultChecked={!uberSplit} disabled={pool.appSplitOnly} className="mt-1" />
+                  <span className={pool.appSplitOnly ? "text-stone-400" : ""}>
+                    {pool.appSplitOnly && "Not available: a rider asked to split in Uber only. "}
+                    <strong>Pay me back.</strong> You pay the whole fare and riders send you their share. Add at least one:
                   </span>
                 </label>
                 <div className="grid gap-2 pl-6">
@@ -191,18 +220,26 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
           <div className="space-y-2">
             <p className="font-medium">2. {isBooker ? "Book it" : `${booker.user.firstName} books it`}</p>
             {!canBook ? (
-              <p className="text-slate-600">
+              <p className="text-stone-600">
                 {members.length < 2
                   ? "Waiting for at least one more rider."
                   : `Waiting for ${listNames(waitingOn.map((m) => (m.userId === meId ? "you" : m.user.firstName ?? "someone")))} to confirm.`}{" "}
-                {isBooker && "The Book it buttons unlock when everyone has confirmed."}
+                {isBooker && "Booking unlocks when everyone confirms."}
               </p>
             ) : !isBooker ? (
-              <p className="text-slate-600">Everyone&apos;s confirmed. {booker.user.firstName} can book now.</p>
+              <p className="text-stone-600">
+                Everyone&apos;s confirmed. {booker.user.firstName} books once you&apos;re all at the meeting spot (
+                {atSpot.length} of {members.length} there).
+              </p>
             ) : (
               <div className="space-y-3">
+                <p className={`rounded-xl p-2 text-xs ${everyoneHere ? "bg-emerald-50 text-emerald-900" : "bg-stone-50 text-stone-700"}`}>
+                  {everyoneHere
+                    ? "✅ Everyone is at the meeting spot. Book now."
+                    : `Meet first, then book: ${atSpot.length} of ${members.length} at the meeting spot.`}
+                </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <a href={uberLink(start, end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-slate-800">
+                  <a href={uberLink(start, end)} target="_blank" rel="noreferrer" className="btn-primary bg-black py-2 hover:bg-stone-800">
                     Open Uber
                   </a>
                   <a href={lyftLink(start, end)} target="_blank" rel="noreferrer" className={`btn-secondary py-2 ${uberSplit ? "pointer-events-none opacity-40" : ""}`} aria-disabled={uberSplit}>
@@ -210,14 +247,14 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                   </a>
                 </div>
                 <p className="hint">
-                  The app opens with {start.name} → {end.name} filled in.
-                  {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " That's a lot of suitcases: pick UberXL if the regular car looks too small."}
-                  {uberSplit && " Split Fare is an Uber feature, so book with Uber."}
+                  Opens with {start.name} → {end.name} filled in.
+                  {trips.reduce((n, t) => n + t.largeBags, 0) >= 3 && " Lots of suitcases: consider UberXL."}
+                  {uberSplit && " Split Fare only works in Uber."}
                 </p>
                 {uberSplit && (
                   <ol className="list-decimal space-y-1 rounded-xl bg-amber-50 p-3 pl-7 text-xs text-amber-900">
-                    <li>Request the ride in Uber.</li>
-                    <li>Swipe up, tap your payment method, then <strong>Split Fare</strong>.</li>
+                    <li>Request the ride in Uber from the meeting spot.</li>
+                    <li>Right away, swipe up, tap your payment method, then <strong>Split Fare</strong>.</li>
                     <li>
                       Add:{" "}
                       {others.map((m, i) => (
@@ -227,16 +264,18 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                         </span>
                       ))}
                     </li>
-                    <li>They have to accept before the ride ends, or Uber charges you their share. You can report anyone who doesn&apos;t.</li>
+                    <li>
+                      Everyone accepts <strong>before you get in</strong>. Then tap &ldquo;Got it&rdquo; for each rider here.
+                    </li>
                   </ol>
                 )}
                 <form action={markBooked} className="space-y-2">
                   <input type="hidden" name="poolId" value={pool.id} />
-                  <label className="text-xs font-medium text-slate-600" htmlFor="fare">
-                    Fare shown in the app {uberSplit ? "(optional)" : "(needed so riders know exactly what to send)"}
+                  <label className="text-xs font-medium text-stone-600" htmlFor="fare">
+                    Fare shown in the app {uberSplit ? "(optional)" : "(so riders know what to send)"}
                   </label>
                   <div className="relative">
-                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-500">$</span>
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-stone-500">$</span>
                     <input id="fare" name="fare" inputMode="decimal" required={!uberSplit} placeholder="58.40" className="input pl-7" />
                   </div>
                   <button type="submit" className="btn-primary w-full py-2">I booked it</button>
@@ -252,6 +291,14 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
             ✅ Booked{pool.actualFareCents != null && <> · <strong>{formatDollars(pool.actualFareCents)}</strong> total</>}.
             {uberSplit ? " Paid through Uber Split Fare." : ` Pay ${isBooker ? "you" : booker.user.firstName} back below.`}
           </p>
+          {pool.status === "BOOKED" && (
+            <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+              ⏱️ <strong>Pay before you get in the car.</strong>{" "}
+              {uberSplit
+                ? "Accept the Split Fare invite now."
+                : "Send your share now, while you're all together."}
+            </p>
+          )}
 
           {!isBooker && (
             <div className="space-y-2">
@@ -265,14 +312,14 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                 Your share: {owed(meId) != null ? formatDollars(owed(meId)!) : `about ${formatRange(myEstimate)}`}
               </p>
               {me.paymentConfirmedAt ? (
-                <p className="text-emerald-700">✓ {booker.user.firstName} confirmed your payment. You&apos;re all set.</p>
+                <p className="text-emerald-700">✓ {booker.user.firstName} confirmed your payment.</p>
               ) : me.paidAt && !me.paymentFlaggedAt ? (
-                <p className="text-slate-600">✓ You said you paid. Waiting for {booker.user.firstName} to confirm.</p>
+                <p className="text-stone-600">✓ You said you paid. Waiting for {booker.user.firstName} to confirm.</p>
               ) : (
                 <>
                   {uberSplit ? (
-                    <p className="text-slate-600">
-                      Open your Uber app and accept the <strong>Split Fare</strong> invite from {booker.user.firstName}.
+                    <p className="text-stone-600">
+                      Accept the <strong>Split Fare</strong> invite from {booker.user.firstName} in Uber, before you get in.
                     </p>
                   ) : (
                     <PayButtons pool={pool} cents={owed(meId)} bookerName={booker.user.firstName ?? "the booker"} />
@@ -299,7 +346,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                     ? m.userId === meId ? "🕓 you said you paid" : "🕓 says they paid"
                     : m.userId === meId ? "⏳ you haven't paid yet" : "⏳ hasn't paid yet";
               return (
-                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-2">
+                <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-stone-50 p-2">
                   <span>
                     <strong>{name(m)}</strong>
                     {owed(m.userId) != null && ` · ${formatDollars(owed(m.userId)!)}`} · {status}
@@ -311,14 +358,28 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
                         <input type="hidden" name="memberId" value={m.id} />
                         <button type="submit" className="btn-secondary px-2 py-1 text-xs">Got it</button>
                       </form>
-                      {!m.paymentFlaggedAt && pool.windowStart <= new Date() && (
-                        <form action={flagUnpaid}>
-                          <input type="hidden" name="poolId" value={pool.id} />
-                          <input type="hidden" name="memberId" value={m.id} />
-                          <button type="submit" className="btn-secondary border-red-300 px-2 py-1 text-xs text-red-700">Didn&apos;t pay</button>
-                        </form>
-                      )}
                     </span>
+                  )}
+                  {isBooker && !m.paymentConfirmedAt && !m.paymentFlaggedAt && pool.windowStart <= new Date() && (
+                    <details className="w-full text-xs">
+                      <summary className="cursor-pointer font-medium text-red-700">Didn&apos;t pay?</summary>
+                      <form action={flagUnpaid} className="mt-2 space-y-2">
+                        <input type="hidden" name="poolId" value={pool.id} />
+                        <input type="hidden" name="memberId" value={m.id} />
+                        <textarea
+                          name="note"
+                          maxLength={500}
+                          rows={2}
+                          placeholder="What happened? (optional)"
+                          className="input py-2 text-xs"
+                          aria-label="What happened"
+                        />
+                        <p className="text-stone-500">Only moderators see this note. {m.user.firstName}&apos;s track record will show 1 unpaid share.</p>
+                        <button type="submit" className="btn-secondary w-full border-red-300 py-1.5 text-red-700">
+                          Report {m.user.firstName} for not paying
+                        </button>
+                      </form>
+                    </details>
                   )}
                 </li>
               );
@@ -326,14 +387,15 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
           </ul>
           {isBooker && (
             <p className="hint">
-              Tap &ldquo;Got it&rdquo; when a payment arrives. If someone never pays, tap &ldquo;Didn&apos;t pay&rdquo; once the ride has
-              started: their reliability score drops, and other students see it.
+              Tap &ldquo;Got it&rdquo; when a payment arrives. Once the ride starts, &ldquo;Didn&apos;t pay?&rdquo; lowers their
+              reliability, shows on their track record and blocks new rides until they settle up. Two in 90 days goes to a
+              moderator.
             </p>
           )}
 
           {isBooker && (
-            <details className="rounded-xl border border-slate-200 p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-slate-700">Fix the fare or undo the booking</summary>
+            <details className="rounded-xl border border-stone-200 p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-stone-700">Fix the fare or undo the booking</summary>
               <form action={updateFare} className="mt-3 flex gap-2">
                 <input type="hidden" name="poolId" value={pool.id} />
                 <input name="fare" inputMode="decimal" required placeholder="Final fare, e.g. 61.20" className="input flex-1 py-2" aria-label="Final fare" />
@@ -357,7 +419,7 @@ export function MoneyPanel({ pool, meId, myPhone, phones, campus }: Props) {
 function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents: number | undefined; bookerName: string }) {
   const note = `OffCampus ride to ${pool.placeName}`;
   if (cents == null) {
-    return <p className="text-slate-600">Waiting for {bookerName} to enter the fare.</p>;
+    return <p className="text-stone-600">Waiting for {bookerName} to enter the fare.</p>;
   }
   return (
     <div className="space-y-2">
@@ -374,11 +436,11 @@ function PayButtons({ pool, cents, bookerName }: { pool: PoolWithMembers; cents:
         )}
       </div>
       {pool.payZelle && (
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-stone-600">
           Zelle: in your bank app, send <strong>{formatDollars(cents)}</strong> to <strong>{formatPhone(pool.payZelle)}</strong>.
         </p>
       )}
-      <p className="hint">These open the payment app with the amount filled in. You still tap Pay there.</p>
+      <p className="hint">The amount is filled in. You still tap Pay in the app.</p>
     </div>
   );
 }

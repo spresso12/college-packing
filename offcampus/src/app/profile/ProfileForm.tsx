@@ -4,7 +4,7 @@ import Link from "next/link";
 import { startTransition, useActionState } from "react";
 import { saveProfile, type ProfileState } from "./actions";
 import { PhotoPicker } from "./PhotoPicker";
-import { BIO_MAX, GENDER_OPTIONS } from "@/lib/profile-options";
+import { BIO_MAX, GENDER_OPTIONS, PAY_APP_OPTIONS } from "@/lib/profile-options";
 
 type Props = {
   classYears: string[];
@@ -16,6 +16,7 @@ type Props = {
     image: string | null;
     emergencyName: string;
     emergencyPhone: string;
+    payApps: string[];
   };
   needsAgeCheck: boolean;
   needsTerms: boolean;
@@ -40,7 +41,6 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
       <div>
         <label className="label" htmlFor="firstName">First name</label>
         <input id="firstName" name="firstName" required maxLength={40} defaultValue={initial.firstName} className="input" />
-        <p className="hint">Only your first name is shown to other students.</p>
       </div>
 
       <div>
@@ -54,29 +54,46 @@ export function ProfileForm({ classYears, initial, needsAgeCheck, needsTerms }: 
       </div>
 
       <div>
-        <label className="label" htmlFor="bio">Short bio <span className="font-normal text-slate-400">(optional)</span></label>
+        <label className="label" htmlFor="bio">Short bio <span className="font-normal text-stone-400">(optional)</span></label>
         <textarea id="bio" name="bio" rows={3} maxLength={BIO_MAX} defaultValue={initial.bio} className="input" placeholder="Major, dorm, where you usually travel…" />
       </div>
 
       <div>
-        <label className="label" htmlFor="gender">Gender <span className="font-normal text-slate-400">(optional)</span></label>
+        <label className="label" htmlFor="gender">Gender <span className="font-normal text-stone-400">(optional)</span></label>
         <select id="gender" name="gender" defaultValue={initial.gender} className="input">
           {GENDER_OPTIONS.map((g) => (
             <option key={g.value} value={g.value}>{g.label}</option>
           ))}
         </select>
-        <p className="hint">Only used if you choose a same-gender pool. Never shown on your profile.</p>
+        <p className="hint">Only used for same-gender rides. Never shown.</p>
       </div>
+
+      <fieldset id="pay" className="scroll-mt-20 space-y-2">
+        <legend className="label">How can you pay your share?</legend>
+        <div className="space-y-1.5">
+          {PAY_APP_OPTIONS.map((o) => (
+            <label key={o.value} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name="payApps" value={o.value} defaultChecked={initial.payApps.includes(o.value)} className="mt-0.5" />
+              <span>
+                <span className="font-medium">{o.label}</span>
+                {o.inApp && <span className="ml-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">most reliable</span>}
+                {o.hint && <span className="block text-xs text-stone-500">{o.hint}</span>}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="hint">Riders see this before matching.</p>
+      </fieldset>
 
       <fieldset className="space-y-2">
         <legend className="label">
-          Emergency contact <span className="font-normal text-slate-400">(optional, private)</span>
+          Emergency contact <span className="font-normal text-stone-400">(optional, private)</span>
         </legend>
         <div className="grid grid-cols-2 gap-2">
           <input name="emergencyName" maxLength={60} defaultValue={initial.emergencyName} placeholder="Name" className="input" aria-label="Emergency contact name" />
           <input name="emergencyPhone" type="tel" maxLength={30} defaultValue={initial.emergencyPhone} placeholder="Phone" className="input" aria-label="Emergency contact phone" />
         </div>
-        <p className="hint">Never shown to other students. On ride day, you can text them a link to follow your trip.</p>
+        <p className="hint">Never shown to others. On ride day you can text them a link to follow your trip.</p>
       </fieldset>
 
       {needsAgeCheck && (

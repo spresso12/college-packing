@@ -7,6 +7,15 @@ import type { ChatMessage } from "@/lib/chat";
 
 const POLL_MS = 4000;
 
+// One-tap messages for ride day, so riders can coordinate at the meeting
+// spot without typing (and without swapping phone numbers).
+const QUICK_REPLIES = [
+  "On my way 🚶",
+  "Running 5 min late, sorry!",
+  "I'm here. Where are you?",
+  "Can't find you. What are you wearing?",
+];
+
 type Props = {
   poolId: string;
   meId: string;
@@ -14,9 +23,11 @@ type Props = {
   timeZone: string;
   canSend: boolean; // false once the pool is over
   maxLength: number;
+  pinned?: string | null; // the meeting spot, kept at the top of the chat
+  showQuickReplies?: boolean; // on ride day
 };
 
-export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, maxLength }: Props) {
+export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, maxLength, pinned, showQuickReplies }: Props) {
   const [messages, setMessages] = useState(initialMessages);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -64,53 +75,65 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
   }, [messages.length]);
 
-  async function send(event: React.FormEvent) {
-    event.preventDefault();
-    if (!draft.trim() || sending) return;
+  /** Sends a message. Returns true if it worked. */
+  async function sendText(text: string): Promise<boolean> {
+    if (!text.trim() || sending) return false;
     setSending(true);
     setError(null);
     const res = await fetch(`/api/pools/${poolId}/messages`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body: draft }),
+      body: JSON.stringify({ body: text }),
     }).catch(() => null);
     setSending(false);
-    if (!res) return setError("Couldn't send. Check your connection.");
+    if (!res) {
+      setError("Couldn't send. Check your connection.");
+      return false;
+    }
     const data = (await res.json()) as { message?: ChatMessage; error?: string };
-    if (!res.ok || !data.message) return setError(data.error ?? "Couldn't send.");
+    if (!res.ok || !data.message) {
+      setError(data.error ?? "Couldn't send.");
+      return false;
+    }
     addMessages([data.message]);
-    setDraft("");
+    return true;
+  }
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    if (await sendText(draft)) setDraft("");
   }
 
   const time = (iso: string) =>
     new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 
   return (
-    <section className="card space-y-3">
+    <section id="chat" className="card scroll-mt-20 space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Group chat</h2>
-        <span className="text-xs text-slate-400">🔒 Riders in this pool only</span>
+        <span className="text-xs text-stone-400">🔒 Pool only</span>
       </div>
+      {pinned && <p className="rounded-xl bg-brand-50 p-2 text-xs text-brand-900">📌 {pinned}</p>}
 
       <div ref={listRef} className="max-h-80 space-y-2 overflow-y-auto pr-1" aria-live="polite">
         {messages.length === 0 && (
-          <p className="py-4 text-center text-sm text-slate-500">Say hi and sort out the details here 👋</p>
+          <p className="py-4 text-center text-sm text-stone-500">Say hi 👋</p>
         )}
         {messages.map((m) =>
           m.kind === "SYSTEM" ? (
-            <p key={m.id} className="text-center text-xs text-slate-500">
+            <p key={m.id} className="text-center text-xs text-stone-500">
               {m.body} · {time(m.createdAt)}
             </p>
           ) : (
             <div key={m.id} className={`flex ${m.senderId === meId ? "justify-end" : "justify-start"}`}>
               <div
                 className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${
-                  m.senderId === meId ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-900"
+                  m.senderId === meId ? "bg-brand-600 text-white" : "bg-stone-100 text-stone-900"
                 }`}
               >
-                {m.senderId !== meId && <p className="text-xs font-semibold text-slate-600">{m.senderName}</p>}
+                {m.senderId !== meId && <p className="text-xs font-semibold text-stone-600">{m.senderName}</p>}
                 <p className="break-words whitespace-pre-wrap">{m.body}</p>
-                <p className={`mt-0.5 text-right text-[10px] ${m.senderId === meId ? "text-indigo-200" : "text-slate-400"}`}>
+                <p className={`mt-0.5 text-right text-[10px] ${m.senderId === meId ? "text-brand-200" : "text-stone-400"}`}>
                   {m.senderId !== meId && (
                     <a href={`/report?message=${m.id}`} className="mr-2 underline">Report</a>
                   )}
@@ -122,6 +145,21 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
         )}
       </div>
 
+      {canSend && showQuickReplies && (
+        <div className="flex flex-wrap gap-2">
+          {QUICK_REPLIES.map((text) => (
+            <button
+              key={text}
+              type="button"
+              disabled={sending}
+              onClick={() => sendText(text)}
+              className="rounded-full border border-stone-300 px-3 py-1 text-xs text-stone-700 hover:bg-stone-50"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
       {canSend ? (
         <form onSubmit={send} className="flex gap-2">
           <input
@@ -137,10 +175,10 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
           </button>
         </form>
       ) : (
-        <p className="text-center text-xs text-slate-500">This pool is over, so the chat is read-only.</p>
+        <p className="text-center text-xs text-stone-500">This pool is over. Chat is read-only.</p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <p className="hint">Be kind. Don&apos;t share your room number. Tap &ldquo;Report&rdquo; on any message that crosses a line.</p>
+      <p className="hint">No need to swap phone numbers. Don&apos;t share your room number.</p>
     </section>
   );
 }

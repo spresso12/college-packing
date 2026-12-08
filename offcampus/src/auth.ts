@@ -8,6 +8,20 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/db";
 import { findSchoolForEmail } from "@/lib/school";
 import { sendEmail, signInEmail } from "@/lib/email";
+import { cookies } from "next/headers";
+import { INVITE_COOKIE, newInviteCode } from "@/lib/invites";
+
+/** The invite (from an /join/CODE link) that brought this browser here, if any. */
+async function inviteFromCookie(schoolId: string): Promise<string | null> {
+  try {
+    const code = (await cookies()).get(INVITE_COOKIE)?.value;
+    if (!code) return null;
+    const invite = await prisma.invite.findFirst({ where: { code, schoolId, isActive: true }, select: { id: true } });
+    return invite?.id ?? null;
+  } catch {
+    return null; // never block sign-up over an invite
+  }
+}
 
 // The Prisma adapter saves users, sessions and sign-in tokens in our database.
 // We override `createUser` so every new user is attached to their school.
@@ -21,8 +35,9 @@ const adapter: typeof baseAdapter = {
     // The signIn callback below already blocks unknown domains; this is a backstop.
     if (!school) throw new Error("No school uses this email domain.");
 
+    const invitedById = await inviteFromCookie(school.id);
     return prisma.user.create({
-      data: { email, emailVerified: data.emailVerified, schoolId: school.id },
+      data: { email, emailVerified: data.emailVerified, schoolId: school.id, invitedById },
     });
   },
 };
@@ -38,9 +53,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Resend({
       from: process.env.EMAIL_FROM ?? "OffCampus <onboarding@resend.dev>",
       maxAge: 15 * 60, // sign-in links expire after 15 minutes
+      // The token is an 8-character code (like K7Q2MX4P) instead of a long
+      // random string, so it can also be TYPED into the app. That matters on
+      // iPhone: tapping the email link opens Safari, not the OffCampus app.
+      // (31^8 ≈ 850 billion codes, valid 15 minutes: too many to guess.)
+      generateVerificationToken: newInviteCode,
       // We send the email ourselves so development can print it to the terminal.
-      async sendVerificationRequest({ identifier, url }) {
-        await sendEmail({ to: identifier, ...signInEmail(url) });
+      async sendVerificationRequest({ identifier, url, token }) {
+        await sendEmail({ to: identifier, ...signInEmail(url, token) });
       },
     }),
   ],

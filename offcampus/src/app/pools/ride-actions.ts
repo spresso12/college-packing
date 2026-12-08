@@ -1,12 +1,15 @@
 "use server";
-// Day-of-ride and after-ride actions: safe-ride check-ins, the share-status
-// link, no-show reports and "would ride again" ratings.
+// Day-of-ride and after-ride actions: meeting-spot check-ins ("I'm here"),
+// safe-ride check-ins, the share-status link, no-show reports and
+// "would ride again" ratings.
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
 import { postSystemMessage } from "@/lib/chat";
-import { recordReliability } from "@/lib/reliability";
+import { flagIfRepeated, recordReliability } from "@/lib/reliability";
 import { newShareToken, RATING_DAYS } from "@/lib/rides";
+import { forMembers, queueNotifications } from "@/lib/notify";
+import { CAR_DESCRIPTION_MAX, FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
 
 function back(poolId: string, hash = "", code?: string): never {
   redirect(`/pools/${poolId}${code ? `?error=${code}` : ""}${hash}`);
@@ -22,6 +25,100 @@ async function myMembership(user: CurrentUser, poolId: string) {
   return member;
 }
 
+/**
+ * "I'm at the meeting spot." OffCampus riders meet in person BEFORE anyone
+ * books, so the booker only calls the car once everyone is standing there.
+ * Opens 1 hour before the pickup time. Send step=undo to take it back
+ * ("I stepped away").
+ */
+export async function arriveAtSpot(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const undo = formData.get("step") === "undo";
+  const member = await myMembership(user, poolId);
+  const pool = member.pool;
+  if (!["OPEN", "FULL", "BOOKED"].includes(pool.status)) back(poolId, "#meet");
+  if (Date.now() < meetOpensAt(pool).getTime()) back(poolId, "#meet", "not_here");
+
+  if (undo) {
+    if (member.atMeetingSpotAt) {
+      await prisma.$transaction(async (tx) => {
+        await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: null } });
+        await postSystemMessage(tx, poolId, user.id, `${user.firstName} stepped away from the meeting spot`);
+      });
+    }
+    back(poolId, "#meet");
+  }
+  if (member.atMeetingSpotAt) back(poolId, "#meet");
+
+  const { everyoneHere, memberIds } = await prisma.$transaction(async (tx) => {
+    await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: new Date() } });
+    await postSystemMessage(tx, poolId, user.id, `${user.firstName} is at the meeting spot 📍`);
+    const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true, atMeetingSpotAt: true } });
+    return { everyoneHere: members.length > 1 && members.every((m) => m.atMeetingSpotAt), memberIds: members.map((m) => m.userId) };
+  });
+
+  // Last one there: tell the group it's time to book (the booker if one is
+  // chosen, otherwise everyone). Booked already? Nothing to do.
+  if (everyoneHere && !pool.bookedAt) {
+    const to = pool.bookerId ? [pool.bookerId] : memberIds;
+    queueNotifications(
+      forMembers(to, null, {
+        type: "POOL_UPDATED",
+        title: "Everyone's at the meeting spot",
+        body: pool.bookerId
+          ? "Everyone's here. Book the ride now, and add everyone to Split Fare before you get in."
+          : "Everyone's here. Decide who books, then call the car.",
+        url: `/pools/${poolId}#money`,
+        dedupeKey: `everyone-here:${poolId}`,
+      }),
+    );
+  }
+  back(poolId, "#meet");
+}
+
+/**
+ * The booker copies the car from the Uber/Lyft app (color, model, plate), so
+ * everyone at the meeting spot knows which car is theirs.
+ */
+export async function setCarDescription(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const car = String(formData.get("car") ?? "").trim().slice(0, CAR_DESCRIPTION_MAX);
+  const member = await myMembership(user, poolId);
+  const pool = member.pool;
+  if (pool.bookerId !== user.id || pool.status !== "BOOKED") back(poolId, "#meet");
+  if (car === (pool.carDescription ?? "")) back(poolId, "#meet");
+
+  const others = await prisma.$transaction(async (tx) => {
+    await tx.pool.update({ where: { id: poolId }, data: { carDescription: car || null } });
+    if (car) await postSystemMessage(tx, poolId, user.id, `🚗 Your car: ${car}`);
+    const members = await tx.poolMember.findMany({ where: { poolId, status: "APPROVED" }, select: { userId: true } });
+    return members.map((m) => m.userId);
+  });
+  if (car) {
+    queueNotifications(
+      forMembers(others, user.id, {
+        type: "POOL_UPDATED",
+        title: "Your car is on the way",
+        body: `Look for: ${car}. Pay or accept Split Fare before you get in.`,
+        url: `/pools/${poolId}#meet`,
+      }),
+    );
+  }
+  back(poolId, "#meet");
+}
+
+/** A short "how to find me" note for the pool, e.g. "red jacket, big blue suitcase". */
+export async function setFindMeNote(formData: FormData) {
+  const user = await requireProfile();
+  const poolId = String(formData.get("poolId") ?? "");
+  const note = String(formData.get("findMe") ?? "").trim().slice(0, FIND_ME_MAX);
+  const member = await myMembership(user, poolId);
+  if (!["OPEN", "FULL", "BOOKED"].includes(member.pool.status)) back(poolId, "#meet"); // ride is over
+  await prisma.poolMember.update({ where: { id: member.id }, data: { findMeNote: note || null } });
+  back(poolId, "#meet");
+}
 /** Safe-ride check-in: "I've been picked up" / "I arrived safely". */
 export async function checkIn(formData: FormData) {
   const user = await requireProfile();
@@ -82,14 +179,19 @@ export async function reportNoShow(formData: FormData) {
     include: { user: { select: { firstName: true } } },
   });
   if (!target) back(poolId, "#riders");
-  if (target.noShowAt || target.pickupConfirmedAt) back(poolId, "#riders", target.pickupConfirmedAt ? "noshow_checked_in" : undefined);
+  if (target.noShowAt || target.pickupConfirmedAt || target.atMeetingSpotAt) {
+    back(poolId, "#riders", target.pickupConfirmedAt || target.atMeetingSpotAt ? "noshow_checked_in" : undefined);
+  }
+  // Optional: what happened. Only moderators see it.
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
 
   await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: target.id }, data: { noShowAt: new Date() } });
     await recordReliability(tx, target.userId, poolId, "NO_SHOW");
+    await flagIfRepeated(tx, target.userId, "NO_SHOW");
     // Also put it in the moderator queue, so a wrong report can be undone.
     await tx.report.create({
-      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "NO_SHOW", details: "Reported from the pool page." },
+      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "NO_SHOW", details: note || "Reported from the pool page." },
     });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${target.user.firstName} didn't show up`);
   });

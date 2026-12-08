@@ -34,6 +34,9 @@ model School {
   campusLat   Float
   campusLng   Float
   timezone    String   @default("America/Los_Angeles")
+  // The school's color for buttons and the header, e.g. "#8C1515" (Stanford
+  // cardinal). Empty = the app's default color.
+  brandColor  String?
   isActive    Boolean  @default(true)
   // Break / finals-week mode: pushes airport trips to the top of the ride board.
   breakModeOn Boolean  @default(false)
@@ -75,10 +78,12 @@ model Hotspot {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  trips    Trip[]
-  pools    Pool[]
-  waitlist WaitlistRequest[]
-  clusters DestinationCluster[]
+  trips        Trip[]
+  pools        Pool[]
+  // Meeting spots at this place, for rides back to campus.
+  meetingSpots CampusSpot[]
+  waitlist     WaitlistRequest[]
+  clusters     DestinationCluster[]
 
   @@unique([schoolId, slug])
 }
@@ -94,16 +99,30 @@ enum HotspotCategory {
 
 // Named pickup / drop-off spots on campus (e.g. "Tresidder Union").
 // Configured per school in prisma/schools.ts, like hotspots.
+// A meeting spot: a landmark where riders meet in person BEFORE one of them
+// books the Uber/Lyft. (The name is from when these were campus-only.)
+//   hotspotId = null → on campus
+//   hotspotId set    → at that destination, e.g. downtown Palo Alto, for rides back
 model CampusSpot {
-  id        String  @id @default(cuid())
+  id        String    @id @default(cuid())
   schoolId  String
-  school    School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  school    School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  hotspotId String?
+  hotspot   Hotspot?  @relation(fields: [hotspotId], references: [id], onDelete: Cascade)
   slug      String
-  name      String
+  name      String // the landmark, e.g. "Arrillaga Family Dining Commons"
+  // Exactly where to stand, e.g. "At the curb by the main entrance, facing the bike racks".
+  meetNote  String?
+  // The road the car stops on, e.g. "Santa Teresa St". Must allow rideshare pickups.
+  street    String?
+  // lat/lng = the curb point the Uber/Lyft pickup pin goes to.
   lat       Float
   lng       Float
-  sortOrder Int     @default(100)
-  isActive  Boolean @default(true)
+  // When someone checked in person that Uber AND Lyft allow a pickup at this pin.
+  // Null = not checked yet (see LAUNCH_CHECKLIST.md).
+  checkedAt DateTime?
+  sortOrder Int       @default(100)
+  isActive  Boolean   @default(true)
 
   trips Trip[]
 
@@ -147,10 +166,19 @@ model User {
   // Only shared with a pool if the user opts in for that pool.
   phone                 String?
 
-  reliabilityScore Int        @default(100) // 0–100, lowered by late cancels / no-shows
-  role             Role       @default(USER)
-  status           UserStatus @default(ACTIVE)
-  flagReason       String? // why a user was flagged as suspicious
+  reliabilityScore Int @default(100) // 0–100, lowered by late cancels / no-shows
+
+  // Which apps they can pay their share with. UBER means they have the Uber
+  // app and will accept Uber's Split Fare invite: the fare is charged inside
+  // Uber, so we can see it was accepted. The rest are pay-the-booker-back apps.
+  payApps PayApp[] @default([])
+
+  // Email me about matches, join requests, pool changes and reminders.
+  // (Sign-in emails are always sent.) Push is per device: see PushSubscription.
+  emailNotifications Boolean    @default(true)
+  role               Role       @default(USER)
+  status             UserStatus @default(ACTIVE)
+  flagReason         String? // why a user was flagged as suspicious
 
   invitedById  String?
   invitedBy    Invite?   @relation("InvitedVia", fields: [invitedById], references: [id])
@@ -193,6 +221,15 @@ enum UserStatus {
   FLAGGED // still active, but a moderator should look
   SUSPENDED // temporarily can't sign in
   BANNED
+  DELETED // the student deleted their account (personal details are wiped)
+}
+
+enum PayApp {
+  UBER // will accept Uber Split Fare (charged in the Uber app)
+  LYFT // has Lyft (Lyft has no split feature: the booker pays, riders pay back)
+  VENMO
+  CASH_APP
+  ZELLE
 }
 
 enum Gender {
@@ -289,6 +326,10 @@ model Trip {
   // PRIVATE copy of the poster's (optional) gender, so matching can honor
   // same-gender rides without extra lookups. Never shown to anyone.
   riderGender    Gender?
+  // Copy of "will accept Uber Split Fare" from the poster's profile (shown as a badge).
+  canUberSplit   Boolean   @default(false)
+  // Only match with riders who'll split the fare in the Uber app (no Venmo pay-backs).
+  appSplitOnly   Boolean   @default(false)
 
   // Optional fare guess the student types in (total for the car, in cents).
   costEstimateCents Int?
@@ -360,17 +401,25 @@ model Pool {
   windowEnd   DateTime
 
   // Agreed pickup, set by the organizer. Only approved members can see these.
-  pickupTime DateTime?
-  pickupSpot String? // e.g. "Tresidder Union" or "SFO Terminal 2 (arrivals)"
-  pickupNote String? // e.g. "by the bike racks"
-  pickupLat  Float? // used for the Uber/Lyft "Book it" links (Milestone 4)
-  pickupLng  Float?
+  pickupTime     DateTime?
+  pickupSpot     String? // e.g. "Tresidder Union" or "SFO Terminal 2 (arrivals)"
+  pickupNote     String? // e.g. "by the bike racks"
+  pickupLat      Float? // used for the Uber/Lyft "Book it" links (Milestone 4)
+  pickupLng      Float?
+  // true = the app chose the meeting spot (from riders' picks), and it keeps
+  // updating as riders join. false once the organizer picks one themselves.
+  pickupAuto     Boolean   @default(false)
+  // After booking, the booker copies the car from the Uber/Lyft app,
+  // e.g. "White Toyota Camry · 8ABC123", so everyone knows which car is theirs.
+  carDescription String?
 
   estFareLowCents  Int?
   estFareHighCents Int?
 
   sameGenderOnly    Boolean @default(false)
   genderRestriction Gender?
+  // A rider asked to split only in the Uber app, so "pay me back" isn't allowed.
+  appSplitOnly      Boolean @default(false)
 
   // Late-night / early-morning pools ask members to confirm pickup and arrival.
   needsSafeRideCheckin Boolean @default(false)
@@ -445,6 +494,11 @@ model PoolMember {
   // Secret link this rider can send to a friend to follow their trip
   // (/share/<token>). Null = not shared. Works until 12 hours after the ride.
   shareToken String? @unique
+
+  // Meet, then book: the rider tapped "I'm at the meeting spot".
+  atMeetingSpotAt DateTime?
+  // "Red jacket, black suitcase": helps the others spot them. Pool members only.
+  findMeNote      String?
 
   // Safe-ride check-ins.
   pickupConfirmedAt DateTime?
@@ -628,7 +682,8 @@ model Invite {
   school      School   @relation(fields: [schoolId], references: [id])
   createdById String?
   createdBy   User?    @relation("InviteCreator", fields: [createdById], references: [id])
-  label       String? // e.g. "Branner Hall group chat"
+  label       String? // e.g. "Branner Hall group chat" (admin invites). Null = a student's personal link.
+  isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
 
   signups User[] @relation("InvitedVia")
@@ -636,18 +691,24 @@ model Invite {
 
 // ─────────────────────────── Notifications ───────────────────────────
 
+// One row per notification. It always shows in the in-app list (the 🔔 page)
+// and is also emailed and/or pushed to the student's devices.
 model Notification {
-  id        String              @id @default(cuid())
+  id        String           @id @default(cuid())
   userId    String
-  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   type      NotificationType
-  channel   NotificationChannel
-  payload   Json?
-  // Prevents sending the same notification twice (e.g. "reminder:<poolId>").
-  dedupeKey String?             @unique
-  sentAt    DateTime?
+  title     String // "Priya wants to join your ride to SFO"
+  body      String // one or two short sentences
+  url       String // where tapping it goes, e.g. "/pools/abc"
+  // Prevents sending the same notification twice (e.g. "reminder:<poolId>:<userId>").
+  dedupeKey String?          @unique
+  emailedAt DateTime?
+  pushedAt  DateTime?
   readAt    DateTime?
-  createdAt DateTime            @default(now())
+  createdAt DateTime         @default(now())
+
+  @@index([userId, createdAt])
 }
 
 enum NotificationType {
@@ -658,12 +719,6 @@ enum NotificationType {
   DEPARTURE_REMINDER
   WAITLIST_MATCH
   SAFE_RIDE_CHECKIN
-}
-
-enum NotificationChannel {
-  EMAIL
-  PUSH
-  IN_APP
 }
 
 model PushSubscription {

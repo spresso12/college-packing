@@ -30,7 +30,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <div className="card mt-6 space-y-2 py-8 text-center">
         <p className="text-3xl">🔗</p>
         <h1 className="text-xl font-bold">This link isn&apos;t active</h1>
-        <p className="text-sm text-slate-600">The rider turned sharing off, or the trip ended more than 12 hours ago.</p>
+        <p className="text-sm text-stone-600">The rider turned sharing off, or the trip ended more than 12 hours ago.</p>
       </div>
     );
   }
@@ -49,9 +49,9 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
   return (
     <div className="space-y-4 pt-4">
       <div>
-        <p className="text-sm text-slate-500">Trip status</p>
+        <p className="text-sm text-stone-500">Trip status</p>
         <h1 className="text-2xl font-bold">{name}&apos;s ride</h1>
-        <p className="text-slate-700">
+        <p className="text-stone-700">
           {from === "Campus" ? pool.school.campusLabel : from} → {to === "Campus" ? pool.school.campusLabel : to}
         </p>
       </div>
@@ -73,7 +73,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         <h2 className="font-semibold">Check-ins</h2>
         <ol className="space-y-1">
           {steps.map((s) => (
-            <li key={s.label} className={s.done ? "text-emerald-700" : "text-slate-500"}>
+            <li key={s.label} className={s.done ? "text-emerald-700" : "text-stone-500"}>
               {s.done ? "✅" : "⬜"} {s.label}
             </li>
           ))}
@@ -84,7 +84,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
       <p className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">
         Worried? Call {name} first. If you think they&apos;re in danger, call <a href="tel:911" className="font-semibold underline">911</a>.
       </p>
-      <p className="text-center text-xs text-slate-400">OffCampus helps students share rides. It doesn&apos;t provide transportation.</p>
+      <p className="text-center text-xs text-stone-400">OffCampus helps students share rides. It doesn&apos;t provide transportation.</p>
     </div>
   );
 }

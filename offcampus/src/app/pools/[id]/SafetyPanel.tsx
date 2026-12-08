@@ -24,20 +24,20 @@ export function SafetyPanel({ pool, meId, timeZone, siteUrl, emergencyContact }:
   const smsBody = shareUrl ? `I'm taking a shared ride to ${pool.placeName} with other students. Follow my trip: ${shareUrl}` : "";
 
   return (
-    <section id="safety" className={`card scroll-mt-20 space-y-3 text-sm ${lateNight ? "border-violet-300 bg-violet-50/40" : ""}`}>
+    <section id="safety" className={`card scroll-mt-20 space-y-3 text-sm ${lateNight ? "border-stone-400 bg-stone-50" : ""}`}>
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">{lateNight ? "🌙 Safe-ride check-in" : "Ride-day safety"}</h2>
-        <span className="text-xs text-slate-400">In danger? Call 911</span>
+        <span className="text-xs text-stone-400">In danger? Call 911</span>
       </div>
       {lateNight && (
-        <p className="text-violet-900">
-          This is a late-night or early-morning ride, so please check in when you&apos;re picked up and when you arrive.
+        <p className="text-stone-800">
+          Check in when you&apos;re picked up and when you arrive.
         </p>
       )}
 
       {/* Check-ins */}
       {!checkInOpen ? (
-        <p className="text-slate-600">Check-ins open an hour before the ride.</p>
+        <p className="text-stone-600">Check-ins open an hour before the ride.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <form action={checkIn}>
@@ -57,7 +57,7 @@ export function SafetyPanel({ pool, meId, timeZone, siteUrl, emergencyContact }:
         </div>
       )}
       {checkInOpen && (
-        <ul className="space-y-0.5 text-xs text-slate-600">
+        <ul className="space-y-0.5 text-xs text-stone-600">
           {members.map((m) => (
             <li key={m.id}>
               {m.userId === meId ? "You" : m.user.firstName}:{" "}
@@ -68,10 +68,10 @@ export function SafetyPanel({ pool, meId, timeZone, siteUrl, emergencyContact }:
       )}
 
       {/* Share-status link */}
-      <div className="space-y-2 border-t border-slate-100 pt-3">
+      <div className="space-y-2 border-t border-stone-100 pt-3">
         <p className="font-medium">Let a friend follow your trip</p>
         {!linkWorks ? (
-          <p className="text-slate-600">This ride is over, so share links no longer work.</p>
+          <p className="text-stone-600">This ride is over, so share links no longer work.</p>
         ) : shareUrl ? (
           <>
             <input readOnly value={shareUrl} className="input py-2 text-xs" aria-label="Your share link" />
@@ -89,8 +89,8 @@ export function SafetyPanel({ pool, meId, timeZone, siteUrl, emergencyContact }:
               </form>
             </div>
             <p className="hint">
-              Anyone with the link sees where you&apos;re going, the pickup time and spot, riders&apos; first names and your
-              check-ins. No phone numbers. It stops working 12 hours after the ride.
+              Anyone with the link sees your destination, pickup time and spot, riders&apos; first names and check-ins. No
+              phone numbers. Expires 12 hours after the ride.
             </p>
           </>
         ) : (
@@ -99,8 +99,8 @@ export function SafetyPanel({ pool, meId, timeZone, siteUrl, emergencyContact }:
             <button type="submit" className="btn-secondary w-full py-2">🔗 Create my share link</button>
             {!emergencyContact && (
               <p className="hint mt-1">
-                Tip: add an emergency contact in your <a href="/profile" className="text-indigo-600 underline">profile</a> to text it to
-                them in one tap.
+                Add an emergency contact in your <a href="/profile" className="text-brand-600 underline">profile</a> to text it in
+                one tap.
               </p>
             )}
           </form>

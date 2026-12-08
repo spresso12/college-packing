@@ -7,6 +7,8 @@
 //   4. Their departure windows overlap by at least MIN_OVERLAP_MINUTES.
 //   5. Everyone (people + luggage) fits in one car (see vehicle.ts).
 //   6. If anyone asked for a same-gender ride, everyone has the same gender.
+//   7. If anyone asked to split only in the Uber app, everyone will accept
+//      Uber Split Fare (so nobody has to be trusted to pay back by Venmo).
 //
 // These are pure functions (no database), so they're fully covered by tests.
 // Imports are relative (not "@/...") so the seed script can use this file too.
@@ -30,6 +32,9 @@ export type MatchableTrip = RiderGroup & {
   // Same-gender rides (optional; private, never shown).
   sameGenderOnly?: boolean;
   riderGender?: "WOMAN" | "MAN" | "NONBINARY" | null;
+  // Paying: will this rider accept Uber Split Fare? Does this rider insist everyone does?
+  canUberSplit?: boolean;
+  appSplitOnly?: boolean;
 };
 
 export type TimeWindow = { start: Date; end: Date };
@@ -72,7 +77,8 @@ export type MatchFailure =
   | "no_time_overlap"
   | "too_many_people"
   | "too_much_luggage"
-  | "gender_mismatch";
+  | "gender_mismatch"
+  | "app_split_required";
 
 export type GroupCheck = { ok: true; window: TimeWindow } | { ok: false; reason: MatchFailure };
 
@@ -99,10 +105,11 @@ export function checkGroup(trips: MatchableTrip[]): GroupCheck {
 
   if (!sameGenderOk(trips)) return { ok: false, reason: "gender_mismatch" };
 
+  if (!appSplitOk(trips)) return { ok: false, reason: "app_split_required" };
+
   return { ok: true, window };
 }
 
-/** Friendly explanations for each failure, shown in the app. */
 /**
  * Same-gender rides: if anyone in the group asked for one, every rider must
  * have told us the same gender. Riders who didn't set a gender can't join.
@@ -113,6 +120,16 @@ export function sameGenderOk(trips: Pick<MatchableTrip, "sameGenderOnly" | "ride
   return Boolean(first) && trips.every((t) => t.riderGender === first);
 }
 
+/**
+ * "Uber Split Fare only" rides: if anyone asked for one, every rider must have
+ * said they'll accept Uber Split Fare (the "Uber app" box in their profile).
+ */
+export function appSplitOk(trips: Pick<MatchableTrip, "appSplitOnly" | "canUberSplit">[]): boolean {
+  if (!trips.some((t) => t.appSplitOnly)) return true;
+  return trips.every((t) => t.canUberSplit);
+}
+
+/** Friendly explanations for each failure, shown in the app. */
 export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   same_person: "That's your own trip.",
   different_school: "That trip is at a different school.",
@@ -122,6 +139,8 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",
   gender_mismatch: "This is a same-gender ride, so it can't be shared with you.",
+  app_split_required:
+    "Someone in this ride only splits through Uber Split Fare. Tick \"Uber app\" in your profile if you'll accept the Split Fare invite.",
 };
 
 export type Match<T> = { trip: T; window: TimeWindow; overlapMinutes: number };

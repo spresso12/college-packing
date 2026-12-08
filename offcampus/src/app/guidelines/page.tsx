@@ -8,15 +8,16 @@ export default function GuidelinesPage() {
       <p>OffCampus works because students trust each other. Please:</p>
       <h2>Be real</h2>
       <ul>
-        <li>Use your real first name and a clear photo of your face.</li>
+        <li>Use your real first name. If you add a photo, make it a clear photo of your face.</li>
         <li>One account per person. No sharing accounts.</li>
       </ul>
       <h2>Be reliable</h2>
       <ul>
         <li>Only post trips you&apos;re actually planning.</li>
         <li>Cancel as early as you can. Leaving a pool is free until 3 hours before the ride. After that it&apos;s a late cancel (−10 reliability).</li>
-        <li>Show up. Riders can report a no-show (−20 reliability). Moderators can undo reports that turn out to be wrong.</li>
-        <li>Pay your share: accept the Uber Split Fare invite, or pay the booker back right away. If the booker reports an unpaid share, you lose 15 points until it&apos;s paid.</li>
+        <li>Show up at the meeting spot and tap &ldquo;I&apos;m at the meeting spot&rdquo;. Nobody books the car until everyone is there. Riders can report a no-show (−20 reliability). Moderators can undo reports that turn out to be wrong.</li>
+        <li>Pay before you get in the car: accept the Uber Split Fare invite, or pay the booker back at the meeting spot. Uber Split Fare splits equally and doesn&apos;t split the tip. If the booker reports an unpaid share, you lose 15 points and can&apos;t join new pools until it&apos;s paid.</li>
+        <li>Your track record (rides, no-shows, unpaid shares) is shown to other riders. Two no-shows or unpaid shares in 90 days sends your account to a moderator.</li>
         <li>Every finished ride adds +2, so your score recovers over time.</li>
       </ul>
       <h2>Be respectful and safe</h2>

@@ -42,7 +42,7 @@ export function ReportForm({ userId, userName, poolId, messageId }: Props) {
 
       <div>
         <label className="label" htmlFor="details">
-          Details <span className="font-normal text-slate-400">(optional)</span>
+          Details <span className="font-normal text-stone-400">(optional)</span>
         </label>
         <textarea id="details" name="details" rows={4} maxLength={1000} className="input" placeholder="When and what happened?" />
       </div>

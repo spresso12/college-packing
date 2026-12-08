@@ -15,6 +15,7 @@ import { seatsLeft } from "@/lib/vehicle";
 import { estimateFare, perPersonRange } from "@/lib/cost";
 import { haversineKm } from "@/lib/geo";
 import { pickupOutsideWindow } from "@/lib/pickup";
+import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
 import { isLateNight } from "@/lib/trips";
 import { cancelType, departureOf, recordReliability } from "@/lib/reliability";
 
@@ -30,6 +31,8 @@ export const publicUserSelect = {
   image: true,
   classYear: true,
   reliabilityScore: true,
+  // How they can pay (shown to matches: "Uber, Venmo"). Not sensitive.
+  payApps: true,
 } satisfies Prisma.UserSelect;
 
 /** Everything needed to show a pool. */
@@ -127,6 +130,9 @@ export async function syncPool(db: Db, poolId: string) {
       needsSafeRideCheckin: isLateNight({ earliestDeparture: window.start, latestDeparture: window.end }, pool.school.timezone),
       // Same-gender rides: if any rider asked for it, the whole pool is restricted.
       sameGenderOnly: trips.some((t) => t.sameGenderOnly),
+      // "Uber Split Fare only": if any rider asked, the booker can't switch to "pay me back".
+      appSplitOnly: trips.some((t) => t.appSplitOnly),
+      ...(trips.some((t) => t.appSplitOnly) && pool.status !== "BOOKED" ? { splitMethod: "UBER_SPLIT_FARE" as const } : {}),
       // If the shared window moved, a pickup time outside it no longer works.
       ...(pickupOutsideWindow(pool.pickupTime, window) ? { pickupTime: null } : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
@@ -144,6 +150,10 @@ export async function syncPool(db: Db, poolId: string) {
     where: { id: { in: trips.map((t) => t.id) }, status: { in: ["OPEN", "POOLED"] } },
     data: { status: approved.length >= 2 ? "POOLED" : "OPEN" },
   });
+
+  // The app picks (or updates) the meeting spot from the riders' choices,
+  // unless the organizer already chose one themselves.
+  await applyAutoMeetingSpot(db, poolId);
 }
 
 /**

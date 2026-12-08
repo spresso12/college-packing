@@ -1,3 +1,4 @@
+import { payAppsLabel } from "@/lib/profile-options";
 import { requireProfile } from "@/lib/session";
 import { CATEGORY_LABELS, listHotspots } from "@/lib/hotspots";
 import { addDays, isDateString, isTimeString, localDateString } from "@/lib/time";
@@ -15,9 +16,9 @@ export default async function NewTripPage({
   const [hotspots, spots] = await Promise.all([
     listHotspots(user.schoolId),
     prisma.campusSpot.findMany({
-      where: { schoolId: user.schoolId, isActive: true },
+      where: { schoolId: user.schoolId, isActive: true, hotspotId: null }, // campus spots only
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true },
+      select: { id: true, name: true, meetNote: true, street: true },
     }),
   ]);
   const campusSpots: CampusSpotOption[] = spots;
@@ -36,14 +37,13 @@ export default async function NewTripPage({
 
   return (
     <div className="space-y-4 pt-4">
-      <div>
-        <h1 className="text-2xl font-bold">Post a trip</h1>
-        <p className="text-sm text-slate-600">We&apos;ll match you with {user.school.shortName} students heading the same way.</p>
-      </div>
+      <h1 className="text-2xl font-bold">Post a trip</h1>
       <div className="card">
         <TripForm
           hotspots={options}
           campusSpots={campusSpots}
+          payApps={user.payApps}
+          payAppsText={payAppsLabel(user.payApps)}
           sameGenderLabel={user.gender ? { WOMAN: "women", MAN: "men", NONBINARY: "non-binary students" }[user.gender] : null}
           campusLabel="Campus"
           today={today}

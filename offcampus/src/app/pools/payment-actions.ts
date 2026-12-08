@@ -13,7 +13,8 @@ import { approvedMembers, poolInclude, syncPool } from "@/lib/pools";
 import { postSystemMessage } from "@/lib/chat";
 import { normalizeCashtag, normalizePhone, normalizeVenmo, normalizeZelle, parseDollars } from "@/lib/payments";
 import { formatDollars } from "@/lib/trips";
-import { recordReliability, undoReliability } from "@/lib/reliability";
+import { flagIfRepeated, recordReliability, undoReliability } from "@/lib/reliability";
+import { forMembers, queueNotifications } from "@/lib/notify";
 
 
 function fail(poolId: string, code: string): never {
@@ -49,6 +50,8 @@ export async function confirmShare(formData: FormData) {
   if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const isBooker = pool.bookerId === user.id;
+  // Split Fare only works for riders who have Uber and will accept the invite.
+  if (pool.splitMethod === "UBER_SPLIT_FARE" && !user.payApps.includes("UBER")) fail(poolId, "no_uber_me");
   let phone: string | null = null;
   if (pool.splitMethod === "UBER_SPLIT_FARE" && !isBooker) {
     phone = normalizePhone(String(formData.get("phone") ?? ""));
@@ -75,6 +78,10 @@ export async function setSplitMethod(formData: FormData) {
   if (pool.status === "BOOKED" || pool.status === "COMPLETED") fail(poolId, "already_booked");
 
   const method: SplitMethod = formData.get("method") === "PAY_BOOKER" ? "PAY_BOOKER" : "UBER_SPLIT_FARE";
+  // A rider joined on the promise that everyone splits in Uber.
+  if (method === "PAY_BOOKER" && pool.appSplitOnly) fail(poolId, "app_split_only");
+  // Split Fare needs everyone (booker included) to have Uber.
+  if (method === "UBER_SPLIT_FARE" && approvedMembers(pool).some((m) => !m.user.payApps.includes("UBER"))) fail(poolId, "no_uber");
   const handles = { payVenmo: null as string | null, payCashtag: null as string | null, payZelle: null as string | null };
   if (method === "PAY_BOOKER") {
     const venmo = String(formData.get("venmo") ?? "").trim();
@@ -153,6 +160,14 @@ export async function markBooked(formData: FormData) {
         : "Pay your share using the buttons on this page.";
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} booked the ride${total}. ${next}`);
   });
+  queueNotifications(
+    forMembers(members.map((m) => m.userId), user.id, {
+      type: "POOL_UPDATED",
+      title: `Your ride to ${pool.placeName} is booked`,
+      body: `${user.firstName} booked it. ${pool.splitMethod === "UBER_SPLIT_FARE" ? "Accept the Split Fare invite in your Uber app." : "Open the pool to pay your share."}`,
+      url: `/pools/${poolId}#money`,
+    }),
+  );
   redirect(`/pools/${poolId}?booked=1#money`);
 }
 
@@ -239,10 +254,19 @@ export async function flagUnpaid(formData: FormData) {
   const member = approvedMembers(pool).find((m) => m.id === memberId && m.userId !== user.id);
   if (!member || member.paymentConfirmedAt) fail(poolId, "not_member");
   if (member.paymentFlaggedAt) redirect(`/pools/${poolId}#money`);
+  // Optional: what happened, in the booker's words. Only moderators see it.
+  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
 
   await prisma.$transaction(async (tx) => {
     await tx.poolMember.update({ where: { id: member.id }, data: { paymentFlaggedAt: new Date() } });
     await recordReliability(tx, member.userId, poolId, "UNPAID_SHARE");
+    await flagIfRepeated(tx, member.userId, "UNPAID_SHARE");
+    await tx.report.create({
+      data: {
+        schoolId: user.schoolId, reporterId: user.id, targetUserId: member.userId, poolId, reason: "PAYMENT",
+        details: note || "Marked \"didn't pay\" from the pool page.",
+      },
+    });
     await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${member.user.firstName} hasn't paid their share yet`);
   });
   redirect(`/pools/${poolId}#money`);

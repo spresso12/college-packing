@@ -52,7 +52,7 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search a place, e.g. Pinnacles or Half Moon Bay"
+        placeholder="e.g. Half Moon Bay"
         className="input"
         autoFocus
         aria-label="Search for a destination"
@@ -60,19 +60,19 @@ export function PlaceSearch({ onSelect }: { onSelect: (place: PlaceResult) => vo
       {status === "loading" && <p className="hint">Searching…</p>}
       {status === "error" && message && <p className="text-sm text-red-600">{message}</p>}
       {status === "idle" && query.trim().length >= 3 && results.length === 0 && (
-        <p className="hint">No places found nearby. Try a different name.</p>
+        <p className="hint">No places found.</p>
       )}
       {results.length > 0 && (
-        <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <ul className="divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white">
           {results.map((place) => (
             <li key={`${place.lat},${place.lng},${place.publicName}`}>
               <button
                 type="button"
                 onClick={() => onSelect(place)}
-                className="w-full px-3 py-2.5 text-left hover:bg-slate-50"
+                className="w-full px-3 py-2.5 text-left hover:bg-stone-50"
               >
                 <span className="block text-sm font-medium">{place.address || place.publicName}</span>
-                <span className="block text-xs text-slate-500">{Math.round(place.km)} km from campus</span>
+                <span className="block text-xs text-stone-500">{Math.round(place.km)} km from campus</span>
               </button>
             </li>
           ))}

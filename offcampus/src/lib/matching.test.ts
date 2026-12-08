@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGroup, findMatches, intersectWindows, sameDestination, sameGenderOk, type MatchableTrip } from "./matching";
+import { appSplitOk, checkGroup, findMatches, intersectWindows, sameDestination, sameGenderOk, type MatchableTrip } from "./matching";
 
 // Times are written in UTC to keep the tests simple.
 const t = (hhmm: string) => new Date(`2026-12-12T${hhmm}:00Z`);
@@ -159,5 +159,25 @@ describe("same-gender rides", () => {
   it("blocks riders who didn't set a gender", () => {
     expect(sameGenderOk([{ sameGenderOnly: true, riderGender: "WOMAN" }, { riderGender: null }])).toBe(false);
     expect(sameGenderOk([{ sameGenderOnly: true, riderGender: null }, { riderGender: null }])).toBe(false);
+  });
+});
+
+describe("Uber Split Fare only rides", () => {
+  it("matches when everyone will accept Split Fare", () => {
+    expect(checkGroup([trip({ appSplitOnly: true, canUberSplit: true }), trip({ canUberSplit: true })]).ok).toBe(true);
+  });
+
+  it("refuses a rider who would pay back by Venmo instead", () => {
+    const result = checkGroup([trip({ appSplitOnly: true, canUberSplit: true }), trip({ canUberSplit: false })]);
+    expect(result).toEqual({ ok: false, reason: "app_split_required" });
+  });
+
+  it("works whichever trip asked for it, including in a bigger pool", () => {
+    expect(appSplitOk([{ canUberSplit: true }, { canUberSplit: true }, { appSplitOnly: true, canUberSplit: true }])).toBe(true);
+    expect(appSplitOk([{ canUberSplit: false }, { canUberSplit: true }, { appSplitOnly: true, canUberSplit: true }])).toBe(false);
+  });
+
+  it("doesn't matter when nobody asked for it", () => {
+    expect(appSplitOk([{ canUberSplit: false }, { canUberSplit: false }])).toBe(true);
   });
 });

@@ -3,10 +3,15 @@ import { formatPhone } from "@/lib/payments";
 import { signOut } from "@/auth";
 import { classYearOptions } from "@/lib/profile-options";
 import { ProfileForm } from "./ProfileForm";
+import { DeleteAccount } from "./DeleteAccount";
 import { prisma } from "@/lib/db";
 import { reliabilityLabel } from "@/lib/reliability";
 import { unblockUser } from "@/app/safety/actions";
 import type { ReliabilityEventType } from "@prisma/client";
+import Link from "next/link";
+import { pushEnabled } from "@/lib/push";
+import { PushToggle } from "@/app/notifications/PushToggle";
+import { sendTestNotification, setEmailNotifications } from "@/app/notifications/actions";
 
 const EVENT_LABELS: Record<ReliabilityEventType, string> = {
   COMPLETED_RIDE: "finished a ride",
@@ -42,9 +47,9 @@ export default async function ProfilePage({
     <div className="space-y-6 pt-4">
       <div>
         <h1 className="text-2xl font-bold">{isOnboarding ? "Set up your profile" : "Your profile"}</h1>
-        <p className="mt-1 text-slate-600">
+        <p className="mt-1 text-stone-600">
           {isOnboarding
-            ? `You're verified as a ${user.school.shortName} student. Finish your profile to see and post rides.`
+            ? "Finish your profile to see and post rides."
             : `Signed in as ${user.email}`}
         </p>
       </div>
@@ -60,6 +65,7 @@ export default async function ProfilePage({
             image: user.image,
             emergencyName: user.emergencyContactName ?? "",
             emergencyPhone: user.emergencyContactPhone ? formatPhone(user.emergencyContactPhone) : "",
+            payApps: user.payApps,
           }}
           needsAgeCheck={!user.ageVerifiedAt}
           needsTerms={!user.termsAcceptedAt}
@@ -67,13 +73,13 @@ export default async function ProfilePage({
       </div>
 
       {!isOnboarding && (
-        <div className="card text-sm text-slate-600">
+        <div className="card text-sm text-stone-600">
           <p>
             Reliability score: <strong>{user.reliabilityScore}</strong>/100 · {reliabilityLabel(user.reliabilityScore)}
           </p>
           <p className="hint">
-            Cancelling less than 3 hours before a pool leaves (−10), not showing up (−20) or not paying your share (−15) lower it.
-            Every finished ride adds +2. Other students can see it.
+            Cancelling under 3 hours before a ride (−10), not showing up (−20) or not paying your share (−15) lower it. Each
+            finished ride adds +2. Other students see it.
           </p>
           {events.length > 0 && (
             <ul className="mt-2 space-y-0.5 text-xs">
@@ -89,11 +95,44 @@ export default async function ProfilePage({
       )}
 
       {!isOnboarding && (
+        <section id="notifications" className="card scroll-mt-20 space-y-3 text-sm">
+          <h2 className="font-semibold">Notifications</h2>
+          <p className="text-stone-600">
+            Matches, join requests, pool changes, and a reminder 2 hours before a ride. Always on the{" "}
+            <Link href="/notifications" className="text-brand-600 underline">🔔 page</Link>.
+          </p>
+          <form action={setEmailNotifications} className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-medium">Email</p>
+              <p className="text-xs text-stone-500">
+                {user.emailNotifications ? `On: sent to ${user.email}` : "Off. You'll still get sign-in emails."}
+              </p>
+            </div>
+            <input type="hidden" name="on" value={user.emailNotifications ? "false" : "true"} />
+            <button type="submit" className={`${user.emailNotifications ? "btn-secondary" : "btn-primary"} shrink-0 px-3 py-2 text-sm`}>
+              Turn {user.emailNotifications ? "off" : "on"}
+            </button>
+          </form>
+          {pushEnabled() && <PushToggle publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!} />}
+          <form action={sendTestNotification}>
+            <button type="submit" className="text-xs text-brand-600 underline">Send me a test notification</button>
+          </form>
+        </section>
+      )}
+
+      {!isOnboarding && (
+        <Link href="/invite" className="card flex items-center justify-between text-sm">
+          <span className="font-semibold">📣 Invite friends</span>
+          <span aria-hidden>→</span>
+        </Link>
+      )}
+
+      {!isOnboarding && (
         <section id="blocked" className="card space-y-2 text-sm">
           <h2 className="font-semibold">Blocked students</h2>
           {unblocked && <p className="text-emerald-700">Unblocked.</p>}
           {blocks.length === 0 ? (
-            <p className="text-slate-600">You haven&apos;t blocked anyone. You can block someone from their trip or pool.</p>
+            <p className="text-stone-600">You haven&apos;t blocked anyone.</p>
           ) : (
             blocks.map((b) => (
               <form key={b.id} action={unblockUser} className="flex items-center justify-between">
@@ -114,6 +153,8 @@ export default async function ProfilePage({
       >
         <button type="submit" className="btn-secondary w-full">Sign out</button>
       </form>
+
+      <DeleteAccount />
     </div>
   );
 }

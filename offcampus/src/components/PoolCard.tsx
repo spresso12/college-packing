@@ -29,32 +29,33 @@ export function PoolCard({ pool, timeZone, campus, showDay = false, note, isMemb
     : shareFor([...trips, { ...trips[0], partySize: 1, costEstimateCents: null }], campus).perPerson;
 
   return (
-    <Link href={`/pools/${pool.id}`} className="card block border-indigo-200 bg-indigo-50/40 transition hover:border-indigo-400">
+    <Link href={`/pools/${pool.id}`} className="card block border-brand-200 bg-brand-50/40 transition hover:border-brand-400">
       <div className="flex items-start justify-between gap-2">
         <p className="font-semibold">
           {icon} {from} → {to}
         </p>
-        <span className="shrink-0 rounded-full bg-indigo-600 px-2 py-0.5 text-xs font-semibold text-white">
+        <span className="shrink-0 rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">
           {pool.status === "BOOKED" ? "Booked ✓" : "Pool"}
         </span>
       </div>
-      <p className="text-sm text-slate-700">
+      <p className="text-sm text-stone-700">
         {showDay && `${formatDayLabel(pool.windowStart, timeZone)} · `}
-        Everyone can leave {formatWindow(pool.windowStart, pool.windowEnd, timeZone)}
+        {formatWindow(pool.windowStart, pool.windowEnd, timeZone)}
       </p>
       <div className="mt-2 flex items-center gap-2">
         <div className="flex -space-x-2">
           {members.map((m) => (
-            <Avatar key={m.id} src={m.user.image} size={28} ring />
+            <Avatar key={m.id} src={m.user.image} name={m.user.firstName} size={28} ring />
           ))}
         </div>
-        <p className="text-xs text-slate-600">
+        <p className="text-xs text-stone-600">
           {members.map((m) => m.user.firstName).join(", ")} · {ridersIn(trips)} riding · {seats} seat{seats === 1 ? "" : "s"} left
         </p>
       </div>
-      <p className="mt-2 text-xs text-slate-600">
-        ~{formatRange(share)} each{isMember ? "" : " if you join"} <span className="text-slate-400">(estimate)</span>
-        {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-pink-100 px-2 py-0.5 text-pink-800">Same-gender</span>}
+      <p className="mt-2 text-xs text-stone-600">
+        ~{formatRange(share)} each{isMember ? "" : " if you join"}
+        {pool.appSplitOnly && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">💳 Uber Split Fare only</span>}
+        {pool.sameGenderOnly && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender</span>}
         {note && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
       </p>
     </Link>

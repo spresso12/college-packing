@@ -1,51 +1,52 @@
-// Pickup planning for a pool: where the car picks everyone up, and when.
+// Meeting-spot planning for a pool: where riders meet in person (then one
+// books the car), and when.
 //
-// Leaving campus:   pickup is a campus spot (members can suggest one when
-//                   they post), drop-offs are airport terminals.
-// Coming back:      pickup is at the airport terminal (or the place itself),
-//                   drop-offs are campus spots.
+// Leaving campus:   a campus meeting spot (riders can suggest one when they post).
+// Coming back:      the airport terminal, or a meeting spot at that place
+//                   (e.g. Palo Alto Transit Center), or somewhere specific.
 //
 // These are pure functions so they're easy to test (see pickup.test.ts).
 import type { TripDirection } from "@prisma/client";
 import { addDays, isTimeString, localDateString, zonedToUtc } from "./time";
 
 export type PickupChoice = {
-  value: string; // what the <select> sends, e.g. "campus:abc123" or "terminal:Terminal 2"
+  value: string; // what the <select> sends, e.g. "spot:abc123" or "terminal:Terminal 2"
   label: string;
 };
 
-type CampusSpot = { id: string; name: string };
+type Spot = { id: string; name: string };
 
-/** The pickup spots an organizer can choose from. */
+/** The meeting spots an organizer can choose from. */
 export function pickupChoices(opts: {
   direction: TripDirection;
-  placeName: string;
   terminals: string[]; // the airport's terminals (empty for non-airports)
-  campusSpots: CampusSpot[];
+  campusSpots: Spot[];
+  placeSpots?: Spot[]; // meeting spots at the destination, for rides back
   suggestedSpotIds?: string[]; // spots members picked, listed first
 }): PickupChoice[] {
-  const { direction, placeName, terminals, campusSpots, suggestedSpotIds = [] } = opts;
+  const { direction, terminals, campusSpots, placeSpots = [], suggestedSpotIds = [] } = opts;
+  const auto = { value: "auto", label: "Let OffCampus choose (riders' most common pick)" };
+  const other = { value: "other", label: "Somewhere specific (landmark + street)…" };
 
   if (direction === "FROM_CAMPUS") {
     const suggested = campusSpots.filter((s) => suggestedSpotIds.includes(s.id));
     const rest = campusSpots.filter((s) => !suggestedSpotIds.includes(s.id));
     return [
-      ...suggested.map((s) => ({ value: `campus:${s.id}`, label: `${s.name} (a rider's pick)` })),
-      ...rest.map((s) => ({ value: `campus:${s.id}`, label: s.name })),
-      { value: "other", label: "Somewhere else…" },
+      auto,
+      ...suggested.map((s) => ({ value: `spot:${s.id}`, label: `${s.name} (a rider's pick)` })),
+      ...rest.map((s) => ({ value: `spot:${s.id}`, label: s.name })),
+      other,
     ];
   }
 
-  // Coming back to campus: meet at the airport terminal, or at the place.
+  // Coming back to campus: meet at the airport terminal, or a spot at the place.
   if (terminals.length > 0) {
-    return [
-      ...terminals.map((t) => ({ value: `terminal:${t}`, label: `${t} arrivals` })),
-      { value: "other", label: "Somewhere else…" },
-    ];
+    return [auto, ...terminals.map((t) => ({ value: `terminal:${t}`, label: `${t} arrivals` })), other];
   }
   return [
-    { value: "place", label: `At ${placeName}` },
-    { value: "other", label: "Somewhere else…" },
+    ...(placeSpots.length ? [auto] : []),
+    ...placeSpots.map((s) => ({ value: `spot:${s.id}`, label: s.name })),
+    other,
   ];
 }
 

@@ -55,16 +55,17 @@ export async function sendEmail(email: Email): Promise<void> {
 }
 
 /** The sign-in email. Kept plain so it lands in the inbox, not spam. */
-export function signInEmail(url: string): Omit<Email, "to"> {
+export function signInEmail(url: string, code: string): Omit<Email, "to"> {
   return {
-    subject: "Your OffCampus sign-in link",
-    text: `Sign in to OffCampus:\n${url}\n\nThis link expires in 15 minutes. If you didn't ask for it, you can ignore this email.`,
+    subject: `Your OffCampus sign-in code: ${code}`,
+    text: `Sign in to OffCampus:\n${url}\n\nOr type this code in the app: ${code}\n\nExpires in 15 minutes. Didn't ask for it? Ignore this email.`,
     html: `
       <div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:420px;margin:auto;padding:24px">
         <h2 style="margin:0 0 12px">Sign in to OffCampus</h2>
-        <p>Tap the button to sign in. The link expires in 15 minutes.</p>
+        <p>Tap the button, or type this code in the app. Expires in 15 minutes.</p>
+        <p style="font-family:ui-monospace,Menlo,monospace;font-size:28px;letter-spacing:6px;font-weight:700;margin:16px 0">${code}</p>
         <p style="margin:24px 0">
-          <a href="${url}" style="background:#4f46e5;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Sign in</a>
+          <a href="${url}" style="background:#8C1515;color:#fff;padding:12px 20px;border-radius:10px;text-decoration:none;font-weight:600">Sign in</a>
         </p>
         <p style="color:#64748b;font-size:13px">If you didn't ask for this, you can ignore this email.</p>
       </div>`,

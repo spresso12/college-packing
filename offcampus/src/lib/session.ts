@@ -34,12 +34,12 @@ export async function requireUser(): Promise<CurrentUser> {
 /** A profile is complete once the onboarding form has been filled in. */
 export function isProfileComplete(user: CurrentUser): boolean {
   return Boolean(
-    user.firstName && user.classYear && user.image && user.ageVerifiedAt && user.termsAcceptedAt,
+    user.firstName && user.classYear && user.ageVerifiedAt && user.termsAcceptedAt,
   );
 }
 
 /**
- * Requires sign-in AND a complete profile (photo, 18+ check, terms).
+ * Requires sign-in AND a complete profile (name, class year, 18+ check, terms; the photo is optional).
  * Only users who pass this can see or post trips.
  */
 export async function requireProfile(): Promise<CurrentUser> {

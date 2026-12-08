@@ -1,40 +1,81 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/session";
+import { prisma } from "@/lib/db";
 
 // Landing page for signed-out visitors. Signed-in users skip straight to the ride board.
-export default async function LandingPage() {
+export default async function LandingPage({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
   if (await getCurrentUser()) redirect("/board");
+  const { deleted } = await searchParams;
+  // "Now at Stanford": comes from the schools in the database, so adding a
+  // school (prisma/schools.ts) updates this line too.
+  const schools = await prisma.school.findMany({ where: { isActive: true }, select: { shortName: true }, orderBy: { createdAt: "asc" } });
+  const where = schools.map((s) => s.shortName).join(" · ") || "your campus";
 
   return (
-    <div className="space-y-8 pt-10">
-      <section className="space-y-4">
-        <h1 className="text-4xl font-extrabold leading-tight tracking-tight">
-          Split the ride.
-          <br />
-          <span className="text-indigo-600">Meet your classmates.</span>
-        </h1>
-        <p className="text-lg text-slate-600">
-          Post your trip to the airport or the city. We match you with verified students from your school leaving
-          at the same time, so you can split an Uber or Lyft.
-        </p>
-        <Link href="/signin" className="btn-primary w-full text-base">
-          Get started with your .edu email
-        </Link>
+    <div className="space-y-8 pt-6">
+      {deleted === "1" && (
+        <p className="rounded-xl bg-white p-3 text-center text-sm text-stone-700 shadow-sm">Your account was deleted. Thanks for riding with us.</p>
+      )}
+      {/* Hero: a cardinal panel with a soft pattern of "routes" behind the words. */}
+      <section className="relative overflow-hidden rounded-3xl bg-brand-600 px-6 pt-8 pb-7 text-white shadow-lg">
+        <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.12]" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice">
+          <path d="M-20 240 C 80 200, 120 120, 220 130 S 360 60, 430 20" fill="none" stroke="white" strokeWidth="2" strokeDasharray="6 8" />
+          <path d="M-20 290 C 100 260, 180 220, 260 230 S 380 180, 430 150" fill="none" stroke="white" strokeWidth="2" strokeDasharray="6 8" />
+          <circle cx="220" cy="130" r="6" fill="white" />
+          <circle cx="260" cy="230" r="6" fill="white" />
+        </svg>
+        <div className="relative space-y-4">
+          <p className="text-xs font-semibold tracking-[0.18em] text-white/75 uppercase">Now at {where}</p>
+          <h1 className="text-[2.6rem] leading-[1.05] font-semibold">
+            Split the ride.
+            <br />
+            <em className="font-normal text-sandstone-light">Meet your classmates.</em>
+          </h1>
+          <p className="text-base text-white/85">
+            Post your trip to the airport or the city. We match you with verified students leaving at the same time,
+            so you can share one Uber or Lyft.
+          </p>
+          <Link
+            href="/signin"
+            className="inline-flex w-full items-center justify-center rounded-xl bg-white px-4 py-3 text-base font-semibold text-brand-700 shadow-sm transition hover:bg-sandstone-light"
+          >
+            Get started with your school email
+          </Link>
+        </div>
       </section>
 
-      <section className="grid gap-3">
+      <section className="space-y-3">
+        <p className="eyebrow">How it works</p>
+        <ol className="space-y-3">
+          {[
+            ["Post your trip", "Where you're going and when you can leave, e.g. SFO, Friday 5–7am."],
+            ["Get matched", "We find students leaving at the same time. You approve who rides with you."],
+            ["Meet, then book", "Meet at a roadside spot on campus, then one of you books the car and the fare is split."],
+          ].map(([title, body], i) => (
+            <li key={title} className="card flex gap-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 font-serif text-lg font-semibold text-brand-700">
+                {i + 1}
+              </span>
+              <div>
+                <h2 className="font-semibold">{title}</h2>
+                <p className="text-sm text-stone-600">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="grid grid-cols-3 gap-2 text-center">
         {[
-          ["✈️", "Airport runs made cheap", "SFO at 5am for a third of the price."],
-          ["🎓", "Students only", "Everyone is verified with a school email and photo."],
-          ["🤝", "You stay in control", "Approve who joins, chat in-app, and split costs with one tap."],
+          ["✈️", "Airport runs", "a third of the price"],
+          ["🎓", "Students only", "verified school email"],
+          ["🤝", "You decide", "approve who joins"],
         ].map(([icon, title, body]) => (
-          <div key={title} className="card flex gap-3">
-            <div className="text-2xl">{icon}</div>
-            <div>
-              <h2 className="font-semibold">{title}</h2>
-              <p className="text-sm text-slate-600">{body}</p>
-            </div>
+          <div key={title} className="rounded-2xl border border-stone-200/80 bg-sandstone-light/60 px-2 py-3">
+            <div className="text-xl">{icon}</div>
+            <p className="mt-1 text-sm font-semibold">{title}</p>
+            <p className="text-xs text-stone-600">{body}</p>
           </div>
         ))}
       </section>

@@ -73,3 +73,24 @@ export async function undoReliability(db: Db, eventIds: string[]) {
   }
   await db.reliabilityEvent.deleteMany({ where: { id: { in: events.map((e) => e.id) } } });
 }
+
+// Two no-shows, or two unpaid shares, within this many days sends the account
+// to a moderator (status FLAGGED). The student can still use the app.
+export const REPEAT_WINDOW_DAYS = 90;
+export const REPEAT_LIMIT = 2;
+
+/**
+ * After a no-show or unpaid flag: if this is their 2nd in 90 days, flag the
+ * account for a moderator. Returns true if it flagged them.
+ */
+export async function flagIfRepeated(db: Db, userId: string, type: "NO_SHOW" | "UNPAID_SHARE"): Promise<boolean> {
+  const since = new Date(Date.now() - REPEAT_WINDOW_DAYS * 86_400_000);
+  const count = await db.reliabilityEvent.count({ where: { userId, type, createdAt: { gte: since } } });
+  if (count < REPEAT_LIMIT) return false;
+  const what = type === "NO_SHOW" ? "no-shows" : "unpaid shares";
+  await db.user.updateMany({
+    where: { id: userId, status: "ACTIVE" },
+    data: { status: "FLAGGED", flagReason: `${count} ${what} in the last ${REPEAT_WINDOW_DAYS} days` },
+  });
+  return true;
+}

@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -16,7 +17,7 @@ import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
 import { blockUser } from "@/app/safety/actions";
-import { rideAgainLabel, rideAgainStats } from "@/lib/rides";
+import { rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
 import { cancelType, departureOf, reliabilityLabel } from "@/lib/reliability";
 
 export default async function TripPage({
@@ -24,11 +25,11 @@ export default async function TripPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ posted?: string; left?: string; withdrawn?: string; error?: string }>;
+  searchParams: Promise<{ posted?: string; left?: string; withdrawn?: string; error?: string; edited?: string }>;
 }) {
   const user = await requireProfile();
   const { id } = await params;
-  const { posted, left, withdrawn, error } = await searchParams;
+  const { posted, left, withdrawn, error, edited } = await searchParams;
   const campus = { lat: user.school.campusLat, lng: user.school.campusLng };
   const tz = user.school.timezone;
 
@@ -45,6 +46,7 @@ export default async function TripPage({
 
   const isMine = trip.userId === user.id;
   const rideAgain = rideAgainLabel((await rideAgainStats([trip.userId])).get(trip.userId));
+  const trackRecord = trackRecordLabel((await trackRecords([trip.userId])).get(trip.userId));
   if (!isMine && (await blockedUserIds(user.id)).includes(trip.userId)) notFound();
 
   const { from, to } = routeLabel(trip.direction, trip.placeName);
@@ -77,28 +79,33 @@ export default async function TripPage({
     <div className="space-y-4 pt-4">
       {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
       {left && (
-        <div className={`rounded-2xl p-3 text-sm ${left === "late" ? "bg-amber-50 text-amber-900" : "bg-slate-100"}`}>
-          You left the pool. Your trip is back on the ride board.
-          {left === "late" && " Because it was less than 3 hours before the ride, it counted as a late cancel (−10 reliability)."}
+        <div className={`rounded-2xl p-3 text-sm ${left === "late" ? "bg-amber-50 text-amber-900" : "bg-stone-100"}`}>
+          You left the pool. Your trip is back in Rides.
+          {left === "late" && " It was less than 3 hours before the ride, so it counted as a late cancel (−10 reliability)."}
         </div>
       )}
-      {withdrawn && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Request withdrawn.</div>}
+      {withdrawn && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Request withdrawn.</div>}
+      {edited && (
+        <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
+          ✅ <strong>Changes saved.</strong>{poolHasOthers ? " Your pool has been told." : ""}
+        </div>
+      )}
       {posted && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
-          ✅ <strong>Trip posted!</strong> Students at your school can see it on the ride board.
+          ✅ <strong>Trip posted!</strong>
         </div>
       )}
 
       <div>
-        <Link href="/board" className="text-sm text-indigo-600">← Ride board</Link>
+        <Link href="/board" className="text-sm text-brand-600">← Rides</Link>
         <h1 className="mt-1 text-2xl font-bold">
           {icon} {from} → {to}
         </h1>
-        <p className="text-slate-700">
+        <p className="text-stone-700">
           {formatDayLabel(trip.earliestDeparture, tz)} · leaving {formatWindow(trip.earliestDeparture, trip.latestDeparture, tz)}
         </p>
         {trip.status !== "OPEN" && (
-          <p className="mt-1 inline-block rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-700">
+          <p className="mt-1 inline-block rounded-full bg-stone-200 px-2 py-0.5 text-xs font-semibold text-stone-700">
             {trip.status.toLowerCase()}
           </p>
         )}
@@ -121,13 +128,13 @@ export default async function TripPage({
         )}
         {canSeeSpot && campusSpot && (
           <Row label={trip.direction === "FROM_CAMPUS" ? "Campus pickup" : "Campus drop-off"}>
-            {campusSpot} <span className="text-xs text-slate-400">({isMine ? "only you and your pool" : "pool only"})</span>
+            {campusSpot} <span className="text-xs text-stone-400">({isMine ? "only you and your pool" : "pool only"})</span>
           </Row>
         )}
-        {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-xs text-slate-400">(only you)</span></Row>}
+        {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-xs text-stone-400">(only you)</span></Row>}
         {trip.costEstimateCents != null && <Row label="Fare estimate">{formatDollars(trip.costEstimateCents)} for the car</Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}
-        {isLateNight(trip, tz) && <p className="text-violet-800">🌙 Late-night trip: safe-ride check-ins will apply.</p>}
+        {isLateNight(trip, tz) && <p className="text-stone-700">🌙 Late night: safe-ride check-ins apply.</p>}
         {trip.hotspot?.servedByShuttle && (
           <p className="text-emerald-800">💡 A free campus shuttle also goes here.</p>
         )}
@@ -135,26 +142,26 @@ export default async function TripPage({
 
       {/* Who posted it */}
       <section className="card flex gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={trip.user.image ?? ""} alt="" className="h-14 w-14 shrink-0 rounded-full bg-slate-200 object-cover" />
+        <Avatar src={trip.user.image} name={trip.user.firstName} size={56} />
         <div className="text-sm">
           <p className="font-semibold">
             {isMine ? "You" : trip.user.firstName}
-            {trip.user.classYear && <span className="font-normal text-slate-500"> · {trip.user.classYear}</span>}
+            {trip.user.classYear && <span className="font-normal text-stone-500"> · {trip.user.classYear}</span>}
           </p>
-          {trip.user.bio && <p className="text-slate-600">{trip.user.bio}</p>}
-          <p className="mt-1 text-xs text-slate-500">
+          {trip.user.bio && <p className="text-stone-600">{trip.user.bio}</p>}
+          <p className="mt-1 text-xs text-stone-500">
             Reliability {trip.user.reliabilityScore}/100 · {reliabilityLabel(trip.user.reliabilityScore)}
           </p>
-          {rideAgain && <p className="text-xs text-slate-500">{rideAgain}</p>}
+          <p className="text-xs text-stone-500">{trackRecord}</p>
+          {rideAgain && <p className="text-xs text-stone-500">{rideAgain}</p>}
         </div>
       </section>
 
       {/* ── Pool status ── */}
       {pool && poolHasOthers && (
-        <Link href={`/pools/${pool.id}`} className="card block border-indigo-300 bg-indigo-50 text-sm">
-          🚗 {isMine ? "Your trip is" : "This trip is"} part of a pool with {approvedMembers(pool).length} riders.{" "}
-          <span className="font-semibold text-indigo-700">View pool →</span>
+        <Link href={`/pools/${pool.id}`} className="card block border-brand-300 bg-brand-50 text-sm">
+          🚗 In a pool with {approvedMembers(pool).length} riders.{" "}
+          <span className="font-semibold text-brand-700">View pool →</span>
         </Link>
       )}
       {pendingForMe > 0 && (
@@ -165,7 +172,7 @@ export default async function TripPage({
       )}
       {myRequests.map((r) => (
         <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-          ⏳ Waiting for approval to join a pool to {r.pool.placeName}. <span className="text-indigo-600">View →</span>
+          ⏳ Waiting to join the pool to {r.pool.placeName}. <span className="text-brand-600">View →</span>
         </Link>
       ))}
 
@@ -174,8 +181,8 @@ export default async function TripPage({
         <section className="space-y-2">
           <h2 className="font-semibold">Suggested matches</h2>
           {matches.pools.length === 0 && matches.trips.length === 0 ? (
-            <div className="card text-sm text-slate-600">
-              No matches yet. We&apos;ll show students going the same way here as they post. Widening your time window helps.
+            <div className="card text-sm text-stone-600">
+              No matches yet. A wider time window helps.
             </div>
           ) : (
             <>
@@ -190,8 +197,8 @@ export default async function TripPage({
                     <form action={requestToJoin} className="flex items-center justify-between gap-2 px-1">
                       <input type="hidden" name="myTripId" value={trip.id} />
                       <input type="hidden" name="targetTripId" value={m.trip.id} />
-                      <span className="text-xs text-slate-600">
-                        ~{formatRange(share)} each together <span className="text-slate-400">(estimate)</span>
+                      <span className="text-xs text-stone-600">
+                        ~{formatRange(share)} each together
                       </span>
                       <button type="submit" className="btn-primary px-3 py-1.5 text-xs">Request to join</button>
                     </form>
@@ -221,7 +228,7 @@ export default async function TripPage({
       {/* ── Visitor: report or block ── */}
       {!isMine && (
         <details className="card text-sm">
-          <summary className="cursor-pointer text-slate-500">Report or block {trip.user.firstName}</summary>
+          <summary className="cursor-pointer text-stone-500">Report or block {trip.user.firstName}</summary>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Link href={`/report?user=${trip.userId}`} className="btn-secondary py-2">Report</Link>
             <form action={blockUser}>
@@ -229,8 +236,15 @@ export default async function TripPage({
               <button type="submit" className="btn-secondary w-full py-2 text-red-700">Block</button>
             </form>
           </div>
-          <p className="hint mt-2">Blocking hides you from each other everywhere on OffCampus. They aren&apos;t told.</p>
+          <p className="hint mt-2">Blocking hides you from each other. They aren&apos;t told.</p>
         </details>
+      )}
+
+      {/* ── Owner: edit ── */}
+      {isMine && isActive && (
+        <Link href={`/trips/${trip.id}/edit`} className="btn-secondary block w-full text-center">
+          ✏️ Edit trip
+        </Link>
       )}
 
       {/* ── Owner: cancel ── */}
@@ -239,10 +253,10 @@ export default async function TripPage({
           <summary className="cursor-pointer text-sm font-semibold text-red-600">Cancel this trip</summary>
           <form action={cancelTrip} className="mt-3 space-y-2">
             <input type="hidden" name="tripId" value={trip.id} />
-            <p className="text-sm text-slate-600">
-              It will be removed from the ride board{poolHasOthers ? " and you'll leave your pool" : ""}. You can always post a new one.
+            <p className="text-sm text-stone-600">
+              It&apos;ll be removed from Rides{poolHasOthers ? " and you'll leave your pool" : ""}.
               {poolHasOthers && pool && cancelType({ othersInPool: approvedMembers(pool).length - 1, departure: departureOf(pool) }) === "LATE_CANCEL" && (
-                <strong className="mt-1 block text-red-700">It&apos;s less than 3 hours before the ride: this counts as a late cancel (−10 reliability).</strong>
+                <strong className="mt-1 block text-red-700">Less than 3 hours to go: this counts as a late cancel (−10 reliability).</strong>
               )}
             </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>
@@ -256,8 +270,8 @@ export default async function TripPage({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3">
-      <span className="w-28 shrink-0 text-slate-500">{label}</span>
-      <span className="text-slate-900">{children}</span>
+      <span className="w-28 shrink-0 text-stone-500">{label}</span>
+      <span className="text-stone-900">{children}</span>
     </div>
   );
 }

@@ -1,22 +1,31 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { BottomNav } from "@/components/BottomNav";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
+import { kickScheduledJobs } from "@/lib/jobs";
+import { DEFAULT_BRAND, brandColorOf } from "@/lib/brand";
+
+// Fonts: a clean sans for text, a serif for page titles. Next.js downloads
+// them at build time and serves them from our own site (no Google requests).
+const sans = Source_Sans_3({ subsets: ["latin"], variable: "--font-source-sans", display: "swap" });
+const serif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif", display: "swap" });
 
 export const metadata: Metadata = {
   title: "OffCampus",
   description: "Split rides to the airport and beyond with verified students from your school.",
-  appleWebApp: { capable: true, title: "OffCampus", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "OffCampus", statusBarStyle: "black-translucent" },
   icons: { icon: "/icon.svg", apple: "/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#4f46e5",
+  themeColor: DEFAULT_BRAND,
+  viewportFit: "cover", // lets the colored header reach behind the iPhone notch
 };
 
 // The layout wraps every page. The app is designed phone-first: content sits in
@@ -25,13 +34,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // The tab bar only appears once someone can actually use the app.
   const user = await getCurrentUser();
   const showNav = Boolean(user && isProfileComplete(user));
+  // Reminders and other timed jobs run in the background (at most every 5 min).
+  if (user) kickScheduledJobs();
+  // The school's color (see globals.css): signed-out pages use the default.
+  const brand = brandColorOf(user?.school);
 
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${serif.variable}`} style={{ "--brand": brand } as React.CSSProperties}>
       <body className="min-h-dvh">
         <Header />
         <main className="mx-auto max-w-md px-4 pb-16">{children}</main>
-        <footer className={`mx-auto max-w-md px-4 text-center text-xs text-slate-500 ${showNav ? "pb-24" : "pb-10"}`}>
+        <footer className={`mx-auto max-w-md px-4 text-center text-xs text-stone-500 ${showNav ? "pb-24" : "pb-10"}`}>
           <p>
             OffCampus helps students coordinate shared rides. It does not provide transportation and is not
             affiliated with any university.

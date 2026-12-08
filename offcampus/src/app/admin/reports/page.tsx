@@ -51,35 +51,35 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-5 pt-4">
       <div>
-        <Link href="/admin" className="text-sm text-indigo-600">← Admin</Link>
+        <Link href="/admin" className="text-sm text-brand-600">← Admin</Link>
         <h1 className="mt-1 text-2xl font-bold">Reports</h1>
-        <p className="text-sm text-slate-600">
+        <p className="text-sm text-stone-600">
           {showClosed ? "Closed reports" : "Open reports, safety first."}{" "}
-          <Link href={showClosed ? "/admin/reports" : "/admin/reports?show=closed"} className="text-indigo-600 underline">
+          <Link href={showClosed ? "/admin/reports" : "/admin/reports?show=closed"} className="text-brand-600 underline">
             {showClosed ? "Show open" : "Show closed"}
           </Link>
         </p>
       </div>
 
-      {reports.length === 0 && <div className="card text-sm text-slate-600">Nothing here. 🎉</div>}
+      {reports.length === 0 && <div className="card text-sm text-stone-600">Nothing here. 🎉</div>}
       {reports.map((r) => (
         <section key={r.id} className={`card space-y-2 text-sm ${urgent(r) === 0 ? "border-red-300" : ""}`}>
           <div className="flex items-center justify-between">
             <span className="font-semibold">{REASON_LABELS[r.reason]}</span>
-            <span className="text-xs text-slate-500">{formatDayLabel(r.createdAt, tz)} {formatTime(r.createdAt, tz)}</span>
+            <span className="text-xs text-stone-500">{formatDayLabel(r.createdAt, tz)} {formatTime(r.createdAt, tz)}</span>
           </div>
           <p>
-            <strong>{r.reporter.firstName}</strong> <span className="text-slate-500">({r.reporter.email})</span> reported{" "}
+            <strong>{r.reporter.firstName}</strong> <span className="text-stone-500">({r.reporter.email})</span> reported{" "}
             <strong>{r.targetUser?.firstName ?? "a message"}</strong>
-            {r.targetUser && <span className="text-slate-500"> ({r.targetUser.email}, reliability {r.targetUser.reliabilityScore}, {r.targetUser.status.toLowerCase()})</span>}
+            {r.targetUser && <span className="text-stone-500"> ({r.targetUser.email}, reliability {r.targetUser.reliabilityScore}, {r.targetUser.status.toLowerCase()})</span>}
           </p>
-          {r.pool && <p className="text-xs text-slate-500">Pool: {r.pool.placeName}</p>}
-          {r.message && <blockquote className="rounded-xl bg-slate-50 p-2 text-slate-700">&ldquo;{r.message.body}&rdquo;</blockquote>}
-          {r.details && <p className="whitespace-pre-wrap text-slate-700">{r.details}</p>}
-          {r.resolutionNote && <p className="text-xs text-slate-500">Note: {r.resolutionNote}</p>}
+          {r.pool && <p className="text-xs text-stone-500">Pool: {r.pool.placeName}</p>}
+          {r.message && <blockquote className="rounded-xl bg-stone-50 p-2 text-stone-700">&ldquo;{r.message.body}&rdquo;</blockquote>}
+          {r.details && <p className="whitespace-pre-wrap text-stone-700">{r.details}</p>}
+          {r.resolutionNote && <p className="text-xs text-stone-500">Note: {r.resolutionNote}</p>}
 
           {!showClosed && (
-            <div className="space-y-2 border-t border-slate-100 pt-2">
+            <div className="space-y-2 border-t border-stone-100 pt-2">
               <form action={closeReport} className="flex gap-2">
                 <input type="hidden" name="reportId" value={r.id} />
                 <input name="note" placeholder="Note (optional)" className="input flex-1 py-1.5 text-xs" aria-label="Note" />
@@ -93,28 +93,28 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       ))}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-500">Flagged, suspended and banned accounts</h2>
-        {flaggedUsers.length === 0 && <p className="text-sm text-slate-500">None.</p>}
+        <h2 className="text-sm font-semibold text-stone-500">Flagged, suspended and banned accounts</h2>
+        {flaggedUsers.length === 0 && <p className="text-sm text-stone-500">None.</p>}
         {flaggedUsers.map((u) => (
           <div key={u.id} className="card space-y-2 text-sm">
             <p>
-              <strong>{u.firstName}</strong> <span className="text-slate-500">({u.email})</span> · {u.status.toLowerCase()} · reliability {u.reliabilityScore}
+              <strong>{u.firstName}</strong> <span className="text-stone-500">({u.email})</span> · {u.status.toLowerCase()} · reliability {u.reliabilityScore}
             </p>
-            {u.flagReason && <p className="text-xs text-slate-500">{u.flagReason}</p>}
+            {u.flagReason && <p className="text-xs text-stone-500">{u.flagReason}</p>}
             <StatusButtons userId={u.id} current={u.status} />
           </div>
         ))}
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-500">Recent reliability penalties</h2>
-        <p className="text-xs text-slate-500">If one was a mistake (e.g. a false no-show report), undo it to give the points back.</p>
-        {flags.length === 0 && <p className="text-sm text-slate-500">None.</p>}
+        <h2 className="text-sm font-semibold text-stone-500">Recent reliability penalties</h2>
+        <p className="text-xs text-stone-500">If one was a mistake (e.g. a false no-show report), undo it to give the points back.</p>
+        {flags.length === 0 && <p className="text-sm text-stone-500">None.</p>}
         {flags.map((e) => (
           <div key={e.id} className="card flex items-center justify-between gap-2 text-sm">
             <span>
               <strong>{e.user.firstName}</strong> · {e.type.replace("_", " ").toLowerCase()} ({e.delta}) · {e.pool?.placeName ?? "—"} ·{" "}
-              <span className="text-slate-500">{formatDayLabel(e.createdAt, tz)}</span>
+              <span className="text-stone-500">{formatDayLabel(e.createdAt, tz)}</span>
             </span>
             <form action={undoFlag}>
               <input type="hidden" name="eventId" value={e.id} />

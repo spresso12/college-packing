@@ -1,3 +1,4 @@
+import { Avatar } from "@/components/Avatar";
 import Link from "next/link";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { isLateNight, routeLabel, type TripWithPeople } from "@/lib/trips";
@@ -21,19 +22,18 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Prop
   ].filter(Boolean);
 
   return (
-    <Link href={`/trips/${trip.id}`} className="card block transition hover:border-indigo-300">
+    <Link href={`/trips/${trip.id}`} className="card block transition hover:border-brand-300">
       <div className="flex items-start gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={trip.user.image ?? ""} alt="" className="h-10 w-10 shrink-0 rounded-full bg-slate-200 object-cover" />
+        <Avatar src={trip.user.image} name={trip.user.firstName} size={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">
             {icon} {from} → {to}
           </p>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-stone-700">
             {showDay && `${formatDayLabel(trip.earliestDeparture, timeZone)} · `}
             {formatWindow(trip.earliestDeparture, trip.latestDeparture, timeZone)}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-stone-500">
             {isMine ? "You" : trip.user.firstName}
             {trip.user.classYear && !isMine && ` · ${trip.user.classYear}`}
             {` · ${trip.partySize} ${trip.partySize === 1 ? "person" : "people"}`}
@@ -41,23 +41,28 @@ export function TripCard({ trip, timeZone, isMine, showDay = false, note }: Prop
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
             {note && <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">{note}</span>}
-            {isMine && <span className="rounded-full bg-indigo-100 px-2 py-0.5 font-medium text-indigo-700">Your trip</span>}
+            {isMine && <span className="rounded-full bg-brand-100 px-2 py-0.5 font-medium text-brand-700">Your trip</span>}
             {trip.status !== "OPEN" && (
-              <span className="rounded-full bg-slate-200 px-2 py-0.5 font-medium text-slate-700">{trip.status.toLowerCase()}</span>
+              <span className="rounded-full bg-stone-200 px-2 py-0.5 font-medium text-stone-700">{trip.status.toLowerCase()}</span>
             )}
             {trip.flightTime && (
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">
+              <span className="rounded-full bg-sandstone-light px-2 py-0.5 text-stone-800">
                 ✈️ Flight {formatTime(trip.flightTime, timeZone)}
               </span>
             )}
+            {trip.appSplitOnly ? (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">💳 Uber Split Fare riders only</span>
+            ) : (
+              trip.canUberSplit && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800">💳 Splits in Uber</span>
+            )}
             {trip.sameGenderOnly && (
-              <span className="rounded-full bg-pink-100 px-2 py-0.5 text-pink-800">Same-gender ride</span>
+              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">Same-gender ride</span>
             )}
             {trip.airportTerminal && (
-              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sky-800">🛄 {trip.airportTerminal}</span>
+              <span className="rounded-full bg-sandstone-light px-2 py-0.5 text-stone-800">🛄 {trip.airportTerminal}</span>
             )}
             {isLateNight(trip, timeZone) && (
-              <span className="rounded-full bg-violet-100 px-2 py-0.5 text-violet-800">🌙 Late night</span>
+              <span className="rounded-full bg-stone-800 px-2 py-0.5 text-sandstone-light">🌙 Late night</span>
             )}
             {trip.user.reliabilityScore < 80 && !isMine && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">Reliability {trip.user.reliabilityScore}</span>

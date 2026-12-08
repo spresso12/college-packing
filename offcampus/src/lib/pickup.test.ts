@@ -10,19 +10,24 @@ const spots = [
 
 describe("pickupChoices", () => {
   it("offers campus spots when leaving campus, riders' picks first", () => {
-    const choices = pickupChoices({ direction: "FROM_CAMPUS", placeName: "SFO", terminals: ["T1"], campusSpots: spots, suggestedSpotIds: ["b"] });
-    expect(choices.map((c) => c.value)).toEqual(["campus:b", "campus:a", "other"]);
-    expect(choices[0].label).toContain("rider's pick");
+    const choices = pickupChoices({ direction: "FROM_CAMPUS", terminals: ["T1"], campusSpots: spots, suggestedSpotIds: ["b"] });
+    expect(choices.map((c) => c.value)).toEqual(["auto", "spot:b", "spot:a", "other"]);
+    expect(choices[1].label).toContain("rider's pick");
   });
 
   it("offers terminals when coming back from an airport", () => {
-    const choices = pickupChoices({ direction: "TO_CAMPUS", placeName: "SFO", terminals: ["Terminal 1", "Terminal 2"], campusSpots: spots });
-    expect(choices.map((c) => c.value)).toEqual(["terminal:Terminal 1", "terminal:Terminal 2", "other"]);
+    const choices = pickupChoices({ direction: "TO_CAMPUS", terminals: ["Terminal 1", "Terminal 2"], campusSpots: spots });
+    expect(choices.map((c) => c.value)).toEqual(["auto", "terminal:Terminal 1", "terminal:Terminal 2", "other"]);
   });
 
-  it("offers the place itself when coming back from a non-airport", () => {
-    const choices = pickupChoices({ direction: "TO_CAMPUS", placeName: "Santa Cruz", terminals: [], campusSpots: spots });
-    expect(choices.map((c) => c.value)).toEqual(["place", "other"]);
+  it("offers the place's meeting spots when coming back from a city", () => {
+    const choices = pickupChoices({ direction: "TO_CAMPUS", terminals: [], campusSpots: spots, placeSpots: [{ id: "pa", name: "Transit Center" }] });
+    expect(choices.map((c) => c.value)).toEqual(["auto", "spot:pa", "other"]);
+  });
+
+  it("asks for somewhere specific when the place has no meeting spots", () => {
+    const choices = pickupChoices({ direction: "TO_CAMPUS", terminals: [], campusSpots: spots });
+    expect(choices.map((c) => c.value)).toEqual(["other"]);
   });
 });
 

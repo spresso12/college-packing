@@ -16,6 +16,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   // Close rides that have finished (gives +2 reliability, opens ratings).
   await completeFinishedPools(user.schoolId);
 
+  const alertCount = await prisma.waitlistRequest.count({ where: { userId: user.id, isActive: true, notifiedAt: null } });
   const [upcoming, past, myPools, sentRequests, toRate] = await Promise.all([
     prisma.trip.findMany({
       where: { userId: user.id, status: { in: ["OPEN", "POOLED"] }, latestDeparture: { gte: now } },
@@ -68,7 +69,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
         <Link href="/trips/new" className="btn-primary px-3 py-2">+ Post trip</Link>
       </div>
 
-      {cancelled && <div className="rounded-2xl bg-slate-100 p-3 text-sm">Trip cancelled.</div>}
+      {cancelled && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Trip cancelled.</div>}
 
       {toRate.map((p) => (
         <Link key={p.id} href={`/pools/${p.id}#rate`} className="card block border-emerald-300 bg-emerald-50 text-sm">
@@ -88,7 +89,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
 
       {realPools.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-500">My pools</h2>
+          <h2 className="text-sm font-semibold text-stone-500">My pools</h2>
           {realPools.map((p) => (
             <PoolCard key={p.id} pool={p} timeZone={tz} campus={campus} showDay isMember />
           ))}
@@ -97,29 +98,39 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
 
       {sentRequests.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-semibold text-slate-500">Waiting for approval</h2>
+          <h2 className="text-sm font-semibold text-stone-500">Waiting for approval</h2>
           {sentRequests.map((r) => (
             <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-              ⏳ Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-indigo-600">View →</span>
+              ⏳ Pool to {r.pool.placeName} · {formatDayLabel(r.pool.windowStart, tz)} <span className="text-brand-600">View →</span>
             </Link>
           ))}
         </section>
       )}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold text-slate-500">Upcoming trips</h2>
+        <h2 className="text-sm font-semibold text-stone-500">Upcoming trips</h2>
         {upcoming.length === 0 ? (
-          <div className="card text-sm text-slate-600">
-            No upcoming trips. <Link href="/trips/new" className="font-semibold text-indigo-600">Post one</Link>
+          <div className="card text-sm text-stone-600">
+            No upcoming trips. <Link href="/trips/new" className="font-semibold text-brand-600">Post one</Link>
           </div>
         ) : (
           upcoming.map((t) => <TripCard key={t.id} trip={t} timeZone={tz} isMine showDay />)
         )}
       </section>
 
+      <Link href="/alerts" className="card flex items-center justify-between text-sm">
+        <span>
+          <span className="block font-semibold">🔔 Ride alerts</span>
+          <span className="text-stone-600">
+            {alertCount > 0 ? `${alertCount} active` : "Get told when someone posts a ride you want."}
+          </span>
+        </span>
+        <span aria-hidden>→</span>
+      </Link>
+
       {past.length > 0 && (
         <section className="space-y-2 opacity-70">
-          <h2 className="text-sm font-semibold text-slate-500">Past &amp; cancelled</h2>
+          <h2 className="text-sm font-semibold text-stone-500">Past &amp; cancelled</h2>
           {past.map((t) => (
             <TripCard key={t.id} trip={t} timeZone={tz} isMine showDay />
           ))}

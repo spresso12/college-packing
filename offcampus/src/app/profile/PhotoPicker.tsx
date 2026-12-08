@@ -35,7 +35,7 @@ export function PhotoPicker({ current }: { current: string | null }) {
       <button
         type="button"
         onClick={() => fileInput.current?.click()}
-        className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-dashed border-slate-300 bg-slate-50"
+        className="h-20 w-20 shrink-0 overflow-hidden rounded-full border-2 border-dashed border-stone-300 bg-stone-50"
         aria-label="Choose profile photo"
       >
         {preview ? (
@@ -46,10 +46,22 @@ export function PhotoPicker({ current }: { current: string | null }) {
         )}
       </button>
       <div className="text-sm">
-        <button type="button" onClick={() => fileInput.current?.click()} className="font-semibold text-indigo-600">
+        <button type="button" onClick={() => fileInput.current?.click()} className="font-semibold text-brand-600">
           {preview ? "Change photo" : "Add a photo"}
         </button>
-        <p className="text-slate-500">Required. A clear photo of your face helps others recognize you at pickup.</p>
+        {preview && (
+          <button
+            type="button"
+            onClick={() => {
+              setPreview(null);
+              setValue("remove"); // tells the server to delete the photo
+            }}
+            className="ml-3 text-stone-500 underline"
+          >
+            Remove
+          </button>
+        )}
+        <p className="text-stone-500">Optional. Helps your pool find you.</p>
         {error && <p className="text-red-600">{error}</p>}
       </div>
       <input
