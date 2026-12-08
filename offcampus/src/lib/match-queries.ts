@@ -3,7 +3,7 @@
 // `checkGroup` / `findMatches` functions make the real decision.
 import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { checkGroup, findMatches, type Match } from "@/lib/matching";
+import { checkGroup, findMatches, type Match, type MatchFailure } from "@/lib/matching";
 import { blockedUserIds, tripCardInclude, type TripWithPeople } from "@/lib/trips";
 import type { CarSize } from "@/lib/vehicle";
 import { approvedMembers, approvedTrips, canJoin, poolInclude, type PoolWithMembers } from "@/lib/pools";
@@ -40,7 +40,18 @@ export async function openPools(schoolId: string, viewerId: string) {
 export type TripMatches = {
   trips: Match<TripWithPeople>[];
   pools: { pool: PoolWithMembers; window: { start: Date; end: Date } }[];
+  /** Going to the same place at the same time, but can't take you, and why. */
+  nearMisses: NearMiss[];
 };
+
+export type NearMiss =
+  | { kind: "pool"; pool: PoolWithMembers; reason: MatchFailure }
+  | { kind: "trip"; trip: TripWithPeople; reason: MatchFailure };
+
+// Reasons worth telling the student about: the rides line up (same place,
+// same time) and something fixable or practical is in the way. We never say a
+// ride is women-only to someone it's hidden from.
+const NEAR_MISS_REASONS: MatchFailure[] = ["too_many_people", "too_much_luggage", "no_way_to_pay", "app_split_required"];
 
 /** Suggested rides for one of my trips: other open trips and open pools. */
 export async function findMatchesForTrip(trip: Trip, viewerId: string): Promise<TripMatches> {
@@ -62,14 +73,26 @@ export async function findMatchesForTrip(trip: Trip, viewerId: string): Promise<
     take: 100,
   });
 
+  const nearMisses: NearMiss[] = [];
   const pools = (await openPools(trip.schoolId, viewerId))
     .filter((p) => p.direction === trip.direction && !p.members.some((m) => m.userId === viewerId))
     .flatMap((pool) => {
       const result = canJoin(pool, trip);
-      return result.ok ? [{ pool, window: result.window }] : [];
+      if (result.ok) return [{ pool, window: result.window }];
+      if (NEAR_MISS_REASONS.includes(result.reason as MatchFailure) && !pool.sameGenderOnly) {
+        nearMisses.push({ kind: "pool", pool, reason: result.reason as MatchFailure });
+      }
+      return [];
     });
 
-  return { trips: findMatches(trip, candidates), pools };
+  for (const c of candidates) {
+    const result = checkGroup([trip, c]);
+    if (!result.ok && NEAR_MISS_REASONS.includes(result.reason) && !c.sameGenderOnly) {
+      nearMisses.push({ kind: "trip", trip: c, reason: result.reason });
+    }
+  }
+
+  return { trips: findMatches(trip, candidates), pools, nearMisses };
 }
 
 /** Link to the "Post a trip" form, prefilled to match another trip or pool. */

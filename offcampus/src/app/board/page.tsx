@@ -69,24 +69,33 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       .filter((p) => (filters.to === "other" ? p.hotspotId === null : !filterHotspotId || p.hotspotId === filterHotspotId))
       .filter((p) => !(filters.dir === "FROM_CAMPUS" || filters.dir === "TO_CAMPUS") || p.direction === filters.dir)
       .filter((p) => !dayRange || (p.windowStart < dayRange.end && p.windowEnd >= dayRange.start))
-      .map((p) => ({ ...p, earliestDeparture: p.windowStart })),
+      .map((p) => ({ ...p, earliestDeparture: p.pickupTime ?? p.windowStart })),
     school.breakModeOn,
   );
 
   // "Fits your trip": rides that one of my open trips could join.
   const fitsMine = (groupTrips: Trip[], size: CarSize = "STANDARD") => compatibleTrips(myTrips, groupTrips, size).length > 0;
 
-  // Group trips under day headings ("Today", "Tomorrow", "Sat, Dec 12").
-  // In break mode, airport trips come first in a group of their own.
-  const groups: { title: string; trips: typeof trips }[] = [];
-  for (const trip of trips) {
+  // Everything under day headings ("Today", "Tomorrow", "Sat, Dec 12"):
+  // groups (students already riding together) and single trips mixed, in
+  // time order. In break mode, airport rides come first in their own sections.
+  type Item = { kind: "trip"; trip: (typeof trips)[number] } | { kind: "pool"; pool: (typeof pools)[number] };
+  const items = sortForBoard(
+    [
+      ...trips.map((trip) => ({ earliestDeparture: trip.earliestDeparture, hotspot: trip.hotspot, item: { kind: "trip", trip } as Item })),
+      ...pools.map((pool) => ({ earliestDeparture: pool.earliestDeparture, hotspot: pool.hotspot, item: { kind: "pool", pool } as Item })),
+    ],
+    school.breakModeOn,
+  );
+  const groups: { title: string; items: Item[] }[] = [];
+  for (const { earliestDeparture, hotspot, item } of items) {
     const title =
-      school.breakModeOn && trip.hotspot?.category === "AIRPORT"
-        ? `Airport rides · ${formatDayLabel(trip.earliestDeparture, tz, now)}`
-        : formatDayLabel(trip.earliestDeparture, tz, now);
+      school.breakModeOn && hotspot?.category === "AIRPORT"
+        ? `Airport rides · ${formatDayLabel(earliestDeparture, tz, now)}`
+        : formatDayLabel(earliestDeparture, tz, now);
     const last = groups[groups.length - 1];
-    if (last?.title === title) last.trips.push(trip);
-    else groups.push({ title, trips: [trip] });
+    if (last?.title === title) last.items.push(item);
+    else groups.push({ title, items: [item] });
   }
 
   // For the welcome card: the next few airport rides.
@@ -140,8 +149,6 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      {/* Rides leaving from where you are, soon (asks for location first). */}
-
       {/* Filters: a plain GET form, so they show up in the URL */}
       <form className="card grid grid-cols-2 gap-2 p-3" method="get">
         <select name="to" defaultValue={filters.to ?? ""} className="input col-span-2 py-2 text-sm" aria-label="Destination">
@@ -170,28 +177,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         )}
       </form>
 
-      {pools.length > 0 && (
-        <section className="space-y-3">
-          <div>
-            <h2 className="section-title">Groups you can join</h2>
-            <p className="text-sm text-stone-600">Students already riding together, with room for you.</p>
-          </div>
-          {pools.map((p) => (
-            <PoolCard
-              key={p.id}
-              pool={p}
-              timeZone={tz}
-              campus={{ lat: school.campusLat, lng: school.campusLng }}
-              showDay
-              isMember={p.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
-              meId={user.id}
-              note={!p.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(p), p.carSize) ? "Fits your trip" : undefined}
-            />
-          ))}
-        </section>
-      )}
-
-      {groups.length === 0 && pools.length === 0 ? (
+      {groups.length === 0 ? (
         <div className="card space-y-3 py-8 text-center">
           <HeroIcon as={Car} className="text-stone-600" />
           <p className="font-semibold">{hasFilters ? "No trips match those filters" : "No upcoming trips yet"}</p>
@@ -204,21 +190,37 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
         groups.map((group) => (
           <section key={group.title} className="space-y-3">
             <h2 className="section-title">{group.title}</h2>
-            {group.trips.map((trip) => (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                timeZone={tz}
-                isMine={trip.userId === user.id}
-                campus={{ lat: school.campusLat, lng: school.campusLng }}
-                note={trip.userId !== user.id && fitsMine([trip]) ? "Fits your trip" : undefined}
-              />
-            ))}
+            {group.items.map((item) =>
+              item.kind === "pool" ? (
+                <PoolCard
+                  key={item.pool.id}
+                  pool={item.pool}
+                  timeZone={tz}
+                  campus={{ lat: school.campusLat, lng: school.campusLng }}
+                  isMember={item.pool.members.some((m) => m.userId === user.id && m.status === "APPROVED")}
+                  meId={user.id}
+                  note={
+                    !item.pool.members.some((m) => m.userId === user.id) && fitsMine(approvedTrips(item.pool), item.pool.carSize)
+                      ? "Fits your trip"
+                      : undefined
+                  }
+                />
+              ) : (
+                <TripCard
+                  key={item.trip.id}
+                  trip={item.trip}
+                  timeZone={tz}
+                  isMine={item.trip.userId === user.id}
+                  campus={{ lat: school.campusLat, lng: school.campusLng }}
+                  note={item.trip.userId !== user.id && fitsMine([item.trip]) ? "Fits your trip" : undefined}
+                />
+              ),
+            )}
           </section>
         ))
       )}
 
-      {(groups.length > 0 || pools.length > 0) && (
+      {groups.length > 0 && (
         <Link href={alertLink} className="card flex items-center justify-between text-sm">
           <span>
             <span className="block font-semibold"><Ico as={Bell} className="mr-1" />Don&apos;t see your ride?</span>

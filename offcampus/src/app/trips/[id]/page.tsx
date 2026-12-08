@@ -19,7 +19,7 @@ import { cancelTrip } from "./actions";
 import { blockUser } from "@/app/safety/actions";
 import { rideAgainLabel, rideAgainStats, trackRecordLabel, trackRecords } from "@/lib/rides";
 import { cancelType, departureOf, reliabilityLabel } from "@/lib/reliability";
-import { Bus, Car, CircleCheck, Hourglass, Moon, Pencil, UserPlus } from "lucide-react";
+import { Bus, Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
 export default async function TripPage({
@@ -100,7 +100,15 @@ export default async function TripPage({
       )}
       {posted && !offerPool && !offerTrip && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-800">
-          <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong> We&apos;ll tell you when someone matches.
+          <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>{" "}
+          {matches && matches.nearMisses.length > 0 ? (
+            <>
+              Someone is going at the same time, but can&apos;t take you yet.{" "}
+              <a href="#near-misses" className="font-semibold underline">See why</a>
+            </>
+          ) : (
+            "We'll tell you when someone matches."
+          )}
         </div>
       )}
       {(offerPool || offerTrip) && (
@@ -224,7 +232,11 @@ export default async function TripPage({
           <h2 className="font-semibold">Suggested matches</h2>
           {otherMatches === 0 ? (
             <div className="card text-sm text-stone-600">
-              {offerPool || offerTrip ? "No other matches right now." : "No matches yet. A wider time window helps."}
+              {offerPool || offerTrip
+                ? "No other matches right now."
+                : matches.nearMisses.length > 0
+                  ? "No rides that can take you yet."
+                  : "No matches yet. A wider time window helps."}
             </div>
           ) : (
             <>
@@ -249,6 +261,37 @@ export default async function TripPage({
               })}
             </>
           )}
+        </section>
+      )}
+
+      {/* ── Owner: same place and time, but something is in the way ── */}
+      {matches && matches.nearMisses.length > 0 && (
+        <section id="near-misses" className="scroll-mt-20 space-y-3">
+          <div>
+            <h2 className="section-title">Same time, but can&apos;t take you</h2>
+            <p className="text-stone-600">These rides are going to the same place at the same time. Here&apos;s what&apos;s in the way.</p>
+          </div>
+          {matches.nearMisses.map((n) => (
+            <div key={n.kind === "pool" ? n.pool.id : n.trip.id} className="space-y-2">
+              {n.kind === "pool" ? (
+                <PoolCard pool={n.pool} timeZone={tz} campus={campus} showDay />
+              ) : (
+                <TripCard trip={n.trip} timeZone={tz} isMine={false} campus={campus} showDay />
+              )}
+              <p className="flex gap-2 px-1 text-stone-800">
+                <Ico as={Info} className="mt-1 shrink-0 text-amber-700" />
+                <span>
+                  {NEAR_MISS_TEXT[n.reason] ?? "This ride can't take you."}
+                  {(n.reason === "no_way_to_pay" || n.reason === "app_split_required") && (
+                    <>
+                      {" "}
+                      <Link href="/profile#pay" className="font-semibold text-brand-700 underline">Update how you pay</Link>
+                    </>
+                  )}
+                </span>
+              </p>
+            </div>
+          ))}
         </section>
       )}
 
@@ -325,3 +368,11 @@ function namesOf(names: (string | null)[]) {
   if (n.length <= 2) return n.join(" and ");
   return `${n.slice(0, 2).join(", ")} and ${n.length - 2} more`;
 }
+
+/** Why a ride at the same place and time can't take you, in plain words. */
+const NEAR_MISS_TEXT: Partial<Record<string, string>> = {
+  too_many_people: "Not enough seats left for you.",
+  too_much_luggage: "There isn't room in the car for everyone's luggage.",
+  no_way_to_pay: "You couldn't pay each other: you don't share Uber or a payment app (Venmo, Cash App or Zelle).",
+  app_split_required: "Someone in this ride only splits the fare with Uber Split Fare, and your profile doesn't say you use Uber.",
+};
