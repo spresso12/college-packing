@@ -30,7 +30,7 @@ export default async function MessagesPage() {
           <HeroIcon as={MessageCircle} className="text-stone-600" />
           <p className="font-semibold text-stone-900">No ride chats yet</p>
           <p className="text-stone-600">When you match with someone, your group chat shows up here.</p>
-          <Link href="/board" className="btn-primary">Find a ride</Link>
+          <Link href="/board" className="btn-primary">Find a pool</Link>
         </div>
       ) : (
         <ul className="card divide-y divide-stone-100 overflow-hidden p-0">

@@ -40,6 +40,12 @@ const adapter: typeof baseAdapter = {
       data: { email, emailVerified: data.emailVerified, schoolId: school.id, invitedById },
     });
   },
+  // Only one code works at a time per address: asking for a new one cancels
+  // the older ones (so nobody can pile up codes to guess at).
+  async createVerificationToken(token) {
+    await prisma.verificationToken.deleteMany({ where: { identifier: token.identifier } });
+    return baseAdapter.createVerificationToken!(token);
+  },
 };
 
 export const { handlers, auth, signIn, signOut } = NextAuth({

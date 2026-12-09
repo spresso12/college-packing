@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import type { Trip } from "@prisma/client";
-import { ACTIVE_POOL_STATUSES, approvedTrips, leftRideEmail, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
+import { ACTIVE_POOL_STATUSES, approvedTrips, hasLeft, leftRideEmail, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
 import { formatDayLabel, formatTime } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { readTripForm } from "@/lib/trip-form";
@@ -37,12 +37,16 @@ export async function cancelTrip(formData: FormData) {
           placeName: true,
           pickupTime: true,
           windowStart: true,
+          windowEnd: true,
           pickupSpot: true,
           members: { where: { status: "APPROVED" }, select: { userId: true } },
         },
       },
     },
   });
+  // Riding with others: you can't cancel the ride for everyone, only leave it
+  // (on the ride page, where you pick why). Alone, you can cancel.
+  if (membership && membership.pool.members.length >= 2) redirect(`/pools/${membership.pool.id}#leave`);
 
   await prisma.$transaction(async (tx) => {
     await tx.trip.update({ where: { id: trip.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
@@ -104,6 +108,7 @@ export async function updateTrip(_prev: TripFormState, formData: FormData): Prom
   const others = pool ? approvedTrips(pool).filter((t) => t.id !== trip.id) : [];
 
   if (pool && others.length > 0) {
+    if (hasLeft(pool)) return { error: "Your ride has already left, so this trip can't change." };
     if (pool.status === "BOOKED") {
       return { error: "Your ride is already booked, so this trip can't change. Message your pool instead." };
     }
@@ -114,7 +119,7 @@ export async function updateTrip(_prev: TripFormState, formData: FormData): Prom
     if (!samePlace) {
       return { error: "You're in a pool, so you can't change where you're going. Leave the pool first, then edit your trip." };
     }
-    const check = checkGroup([...others, updated]);
+    const check = checkGroup([...others, updated], pool.carSize);
     if (!check.ok) {
       return { error: `That change doesn't fit your pool: ${POOL_ERRORS[check.reason] ?? "it no longer matches"}` };
     }

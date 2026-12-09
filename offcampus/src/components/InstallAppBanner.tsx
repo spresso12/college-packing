@@ -8,8 +8,8 @@
 //   - iPhone / iPad: Apple doesn't let a website install itself (and the
 //     share menu a website can open has no "Add to Home Screen"), so it just
 //     lists Safari's taps: ⋯ › Share › View More › Add to Home Screen.
+//   - Computers: says to open the site on your phone and add it there.
 //   - Never shown inside the installed app or the iPhone app.
-// Not shown on computers (there's no home screen), or inside the app itself.
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Ellipsis, X } from "lucide-react";
@@ -42,7 +42,7 @@ function closedThisVisit(): boolean {
 
 export function InstallAppBanner() {
   // Nothing shows until we know which phone this is (avoids a flash on load).
-  const [mode, setMode] = useState<"none" | "android" | "ios">("none");
+  const [mode, setMode] = useState<"none" | "android" | "ios" | "computer">("none");
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
 
   // First screen only: as soon as you go to another page, it's gone.
@@ -59,9 +59,11 @@ export function InstallAppBanner() {
       setMode("ios");
       return;
     }
-    // Phones and tablets only (a laptop's Chrome can install too, but
-    // "home screen" makes no sense there).
-    if (!/Android/i.test(navigator.userAgent)) return;
+    // A computer: point them to their phone (a laptop has no home screen).
+    if (!/Android/i.test(navigator.userAgent)) {
+      setMode("computer");
+      return;
+    }
     // Android: the browser says "this can be installed" with this event.
     const onPrompt = (e: Event) => {
       e.preventDefault(); // show our banner instead of the browser's small bar
@@ -109,6 +111,8 @@ export function InstallAppBanner() {
               Install
             </button>
           </>
+        ) : mode === "computer" ? (
+          <>Get the app: open {window.location.host} on your phone › Add to Home Screen</>
         ) : (
           <>
             Get the app: <Ellipsis aria-label="the three dots" className="inline size-3 align-[-2px]" /> › Share › View

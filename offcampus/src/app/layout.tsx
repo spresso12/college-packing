@@ -6,6 +6,7 @@ import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { PullToRefresh } from "@/components/PullToRefresh";
+import { BadgeRefresh } from "@/components/BadgeRefresh";
 import { AutoUpdate } from "@/components/AutoUpdate";
 import { AppPushSync } from "@/components/AppPushSync";
 import { BottomNav } from "@/components/BottomNav";
@@ -67,6 +68,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {showNav && <BottomNav unread={await unreadChatCount(user!.id)} />}
         {/* Pull down from the top to refresh (inside the app only). */}
         <PullToRefresh />
+        {/* Keeps the unread badges (bell, Messages) up to date. */}
+        <BadgeRefresh />
         <RegisterServiceWorker />
         <AutoUpdate />
         <AppPushSync signedIn={showNav} />

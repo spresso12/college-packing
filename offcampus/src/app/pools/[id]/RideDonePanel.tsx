@@ -13,11 +13,14 @@ type Props = {
   pool: PoolWithMembers;
   meId: string;
   open: boolean; // false once the report window has passed
+  reviewed: string[]; // people I've already reviewed (one review each)
 };
 
-export function RideDonePanel({ pool, meId, open }: Props) {
+export function RideDonePanel({ pool, meId, open, reviewed }: Props) {
   const others = approvedMembers(pool).filter((m) => m.userId !== meId);
   if (others.length === 0) return null;
+  // Who I can still review: not someone I've reviewed, or someone already marked as never showing up.
+  const reviewable = others.filter((m) => !reviewed.includes(m.userId) && !m.noShowAt);
 
   return (
     <section id="rate" className="card scroll-mt-20 space-y-2 text-sm">
@@ -27,11 +30,11 @@ export function RideDonePanel({ pool, meId, open }: Props) {
       </p>
       <p className="text-stone-700">If it went well, you&apos;re all set. There&apos;s nothing to fill in.</p>
 
-      {open && (
+      {open && reviewable.length > 0 && (
         <div className="space-y-2">
           <p className="text-stone-700">Did someone never show up, come late or not pay? Review them:</p>
           <div className="flex flex-wrap gap-2">
-            {others.map((m) => (
+            {reviewable.map((m) => (
               <Link
                 key={m.id}
                 href={`/report?user=${m.userId}&pool=${pool.id}`}

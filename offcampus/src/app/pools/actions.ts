@@ -11,7 +11,7 @@ import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { approvedTrips, canJoin, findPoolForTrip, LEAVE_REASONS, leaveReason, leftRideEmail, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
+import { ACTIVE_POOL_STATUSES, approvedTrips, canJoin, findPoolForTrip, hasLeft, LEAVE_REASONS, leaveReason, leftRideEmail, overlappingRide, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
@@ -185,6 +185,10 @@ export async function requestToJoin(formData: FormData) {
   const check = canJoin(pool, myTrip);
   if (!check.ok) await failJoin(poolPath, check.reason);
 
+  // Already riding with other people at that time? One car at a time.
+  const joinWindow = intersectWindows([windowOf(myTrip), { start: pool.windowStart, end: pool.windowEnd }]) ?? windowOf(myTrip);
+  if (await overlappingRide(prisma, user.id, joinWindow, pool.id)) await failJoin(poolPath, "in_other_ride");
+
   await prisma.poolMember.upsert({
     where: { poolId_userId: { poolId: pool.id, userId: user.id } },
     update: { status: "REQUESTED", tripId: myTrip.id, leftAt: null, requestNote },
@@ -252,16 +256,56 @@ export async function respondToRequest(formData: FormData) {
   const check = canJoin(pool, trip);
   if (!check.ok) fail(poolPath, check.reason);
 
+  // Someone in the ride blocked them (or they blocked someone in it): they
+  // can't ride together. (Both could have asked before either was accepted.)
+  const blocked = await blockedUserIds(member.userId);
+  if (pool.members.some((m) => m.status === "APPROVED" && blocked.includes(m.userId))) {
+    await prisma.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
+    fail(poolPath, "cant_join");
+  }
+
+  // Already accepted into another ride at that time (they asked several)?
+  const rideWindow = intersectWindows([windowOf(trip), { start: pool.windowStart, end: pool.windowEnd }]) ?? windowOf(trip);
+  if (await overlappingRide(prisma, member.userId, rideWindow, pool.id)) {
+    await prisma.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
+    if (!trip.listed) await prisma.trip.update({ where: { id: trip.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    fail(poolPath, "in_other_ride_them");
+  }
+
   // All-or-nothing: either every step below happens, or none does.
-  await prisma.$transaction(async (tx) => {
+  const accepted = await prisma.$transaction(async (tx) => {
+    // Only if it's still waiting (they may have withdrawn a moment ago, or the
+    // organizer tapped Accept on two devices).
     // approvedAt: their chat starts now, without the group's earlier messages.
-    await tx.poolMember.update({ where: { id: member.id }, data: { status: "APPROVED", approvedAt: new Date() } });
+    const claimed = await tx.poolMember.updateMany({ where: { id: member.id, status: "REQUESTED" }, data: { status: "APPROVED", approvedAt: new Date() } });
+    if (claimed.count === 0) return false;
     // Their trip leaves any other pool or pending request.
     await removeTripFromPools(tx, trip.id, pool.id);
+    // Their other requests for the same time (made with other trips, e.g.
+    // "join straight away" on several rides) are withdrawn too, and the
+    // hidden trips made for them are cancelled.
+    const others = await tx.poolMember.findMany({
+      where: {
+        userId: member.userId,
+        status: "REQUESTED",
+        poolId: { not: pool.id },
+        pool: { status: { in: [...ACTIVE_POOL_STATUSES] }, windowStart: { lt: rideWindow.end }, windowEnd: { gt: rideWindow.start } },
+      },
+      include: { trip: { select: { id: true, listed: true } } },
+    });
+    if (others.length > 0) {
+      await tx.poolMember.updateMany({ where: { id: { in: others.map((o) => o.id) } }, data: { status: "WITHDRAWN" } });
+      const hidden = others.flatMap((o) => (o.trip && !o.trip.listed && o.trip.id !== trip.id ? [o.trip.id] : []));
+      if (hidden.length > 0) {
+        await tx.trip.updateMany({ where: { id: { in: hidden }, status: "OPEN" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+      }
+    }
     await syncPool(tx, pool.id);
     const name = pool.members.find((m) => m.id === member.id)?.user.firstName ?? "Someone";
     await postSystemMessage(tx, pool.id, member.userId, `${name} joined the pool`);
+    return true;
   });
+  if (!accepted) fail(poolPath, "stale");
 
   const joinerName = pool.members.find((m) => m.id === member.id)?.user.firstName ?? "Someone";
   const othersInPool = pool.members.filter((m) => m.status === "APPROVED").map((m) => m.userId);
@@ -297,6 +341,12 @@ export async function leavePool(formData: FormData) {
   if (!member || (member.status !== "APPROVED" && member.status !== "REQUESTED")) redirect(`/pools/${poolId}`);
   // Joined without posting a trip? Leaving cancels that hidden trip too.
   const unlisted = Boolean(member.trip && !member.trip.listed);
+  // Once the ride has left (or is over), there's nothing to leave: the page
+  // says "The ride has left". (A page left open could still send this.)
+  if (member.status === "APPROVED") {
+    const ride = await prisma.pool.findUnique({ where: { id: poolId }, select: { status: true, pickupTime: true, windowEnd: true } });
+    if (!ride || !ACTIVE_POOL_STATUSES.includes(ride.status as (typeof ACTIVE_POOL_STATUSES)[number]) || hasLeft(ride)) redirect(`/pools/${poolId}`);
+  }
 
   // Was I the organizer? (Then the next rider takes over.)
   const wasOrganizer = (await prisma.pool.findUnique({ where: { id: poolId }, select: { creatorId: true } }))?.creatorId === user.id;
@@ -317,7 +367,7 @@ export async function leavePool(formData: FormData) {
     }
     // No points here: the riders still in the ride can rate it (see leftRideEmail).
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date(), leaveReason: reasonKey } });
-    await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
+    await postSystemMessage(tx, poolId, user.id, `${name} left the pool: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
     if (member.tripId && !unlisted) {
       await tx.trip.updateMany({
@@ -348,8 +398,8 @@ export async function leavePool(formData: FormData) {
         {
           userId: user.id,
           type: "POOL_UPDATED",
-          title: `You left your ride to ${pool.placeName}`,
-          body: `You're no longer in this ride, and your group has been told why. ${
+          title: `You left your pool to ${pool.placeName}`,
+          body: `You're no longer in this pool, and your group has been told why. ${
             member.tripId && !unlisted
               ? "Your trip is still posted, so you can change the time and find a new ride."
               : "You can look for another ride any time."
@@ -358,17 +408,7 @@ export async function leavePool(formData: FormData) {
         },
       ]);
     }
-    // Everyone left, so the ride is over: tell the people who asked to join.
-    if (pool && pool.status === "CANCELLED") {
-      queueNotifications(
-        forMembers(waiting, user.id, {
-          type: "POOL_UPDATED",
-          title: `The ride to ${pool.placeName} you asked to join isn't happening`,
-          body: "Everyone left it, so your request was closed. Your trip is still posted, so you can find another ride.",
-          url: "/trips",
-        }),
-      );
-    }
+    // (Everyone left? syncPool tells the people who asked to join.)
     if (pool && pool.status !== "CANCELLED") {
       // I was the organizer: tell whoever took over.
       const newOrganizer =
@@ -416,7 +456,7 @@ export async function leavePool(formData: FormData) {
         // People waiting on a request: the ride changed, so they know before they're accepted.
         ...forMembers(waiting, user.id, {
           type: "POOL_UPDATED",
-          title: `${name} left the ride to ${pool.placeName} you asked to join`,
+          title: `${name} left the pool to ${pool.placeName} you asked to join`,
           body: `It now has ${pool.members.length} ${pool.members.length === 1 ? "rider" : "riders"}. ${
             organizerChanged
               ? `Your request now goes to ${pool.creator.firstName ?? "the new organizer"}, who's the organizer now.`

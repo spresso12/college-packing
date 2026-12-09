@@ -23,4 +23,7 @@ export const POOL_ERRORS: Record<string, string> = {
   not_here: "Check in at the meeting spot from 1 hour before the ride.",
   rating_closed: "Ratings close 14 days after the ride.",
   trip_gone: "That trip is no longer open, so the request was closed.",
+  in_other_ride: "You're already in another ride at that time. Leave that one first.",
+  in_other_ride_them: "They were just accepted into another ride at that time, so their request was closed.",
+  cant_join: "This person can't join this ride, so their request was closed.",
 };

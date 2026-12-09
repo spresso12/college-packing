@@ -18,6 +18,7 @@ import { leavePool, respondToRequest, setPickup } from "../actions";
 import { chatSummary, previewOf } from "@/lib/chat";
 import { POOL_ERRORS } from "../errors";
 import { RideDonePanel } from "./RideDonePanel";
+import { cancelTrip } from "@/app/trips/[id]/actions";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
@@ -59,6 +60,12 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const onTheWay = isLive && (pool.pickupTime ?? pool.windowEnd) <= new Date();
   // Riders can review each other from the leave time until RATING_DAYS after the ride.
   const canReview = departureOf(pool) <= new Date() && reportWindowOpen(pool.completedAt);
+  // People I've already reviewed in this ride (one review each): no button for them.
+  const reviewed = isMember
+    ? (await prisma.report.findMany({ where: { reporterId: user.id, poolId: pool.id }, select: { targetUserId: true } })).flatMap((r) => (r.targetUserId ? [r.targetUserId] : []))
+    : [];
+  const canReviewMember = (m: { userId: string; noShowAt: Date | null }) =>
+    m.userId !== user.id && !reviewed.includes(m.userId) && !m.noShowAt;
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
   const trips = approvedTrips(pool);
@@ -196,7 +203,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reviewed as never showing up</p>}
               {/* Other riders: a Review button once the ride's leave time has
                   passed (never showed up, was late, didn't pay...; see /report). */}
-              {isMember && m.userId !== user.id && canReview && (
+              {isMember && canReview && canReviewMember(m) && (
                 <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="mt-1 inline-block rounded-full border border-stone-300 bg-white px-3 py-1 text-sm font-medium text-stone-800 hover:border-brand-400">
                   Review {m.user.firstName}
                 </Link>
@@ -207,10 +214,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         {/* Riders who left: the ones still in can review them (not for a changed flight; see /report). */}
         {isMember &&
           pool.members
-            .filter((m) => m.status === "LEFT" && m.userId !== user.id && m.leftAt && reportWindowOpen(m.leftAt) && m.leaveReason !== "flight_delayed")
+            .filter((m) => m.status === "LEFT" && canReviewMember(m) && m.leftAt && reportWindowOpen(m.leftAt) && m.leaveReason !== "flight_delayed")
             .map((m) => (
               <p key={m.id} className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-                {m.user.firstName} left the ride.
+                {m.user.firstName} left the pool.
                 <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="rounded-full border border-stone-300 bg-white px-3 py-1 font-medium text-stone-800 hover:border-brand-400">
                   Review {m.user.firstName}
                 </Link>
@@ -301,7 +308,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               </p>
             </div>
           )}
-          {/* (Delayed flights are explained only in the "Leave this ride" box below.) */}
+          {/* (Delayed flights are explained only in the "Leave this pool" box below.) */}
           {/* ── Meeting spot: members only. Riders meet here in person, then one of them calls the car. ── */}
           <section className="card space-y-3 text-sm">
             <div className="flex items-center justify-between">
@@ -387,7 +394,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
 
-          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} />}
+          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} reviewed={reviewed} />}
 
 
           {/* The group chat opens as its own full-screen page. */}
@@ -407,8 +414,21 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             ) : null}
             <Ico as={ChevronRight} className="text-stone-500" />
           </Link>
-          {isLive && !onTheWay && <details className="card">
-            <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this ride</summary>
+          {/* Two or more riders: you can only leave (the others keep the ride,
+              and if you were the organizer, whoever joined next takes over).
+              The only rider left: you cancel the whole ride instead. */}
+          {isLive && !onTheWay && members.length === 1 && me?.tripId && (
+            <details id="leave" className="card scroll-mt-20">
+              <summary className="cursor-pointer text-sm font-semibold text-red-600">Cancel this pool</summary>
+              {/* Same as cancelling the trip: the ride closes and anyone waiting to join is told. */}
+              <form action={cancelTrip} className="mt-3 space-y-2">
+                <input type="hidden" name="tripId" value={me.tripId} />
+                <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel</button>
+              </form>
+            </details>
+          )}
+          {isLive && !onTheWay && members.length >= 2 && <details id="leave" className="card scroll-mt-20">
+            <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this pool</summary>
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
               <label className="label" htmlFor="reason">Why are you leaving?</label>
@@ -433,7 +453,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           </form>
         </div>
       ) : me?.status === "DECLINED" ? (
-        <div className="card text-sm text-stone-600">The organizer declined your request.</div>
+        // Requests still waiting when a ride leaves are closed automatically.
+        <div className="card text-sm text-stone-600">
+          {joinClosesAt(pool) <= new Date() ? "This ride left before your request was accepted." : "The organizer declined your request."}
+        </div>
       ) : pool.status === "OPEN" && joinClosesAt(pool) <= new Date() ? (
         // Its leave time has passed: nobody new can join.
         <div className="card text-sm text-stone-600">This ride has already left, so it isn&apos;t taking new riders.</div>

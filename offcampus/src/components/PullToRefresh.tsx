@@ -32,6 +32,11 @@ export function PullToRefresh() {
     function onStart(e: TouchEvent) {
       // Only when the page is scrolled all the way up.
       if (window.scrollY > 0 || e.touches.length !== 1) return;
+      // Not inside a box that scrolls on its own and isn't at its top (like a
+      // group chat: dragging down there scrolls back to older messages).
+      for (let el = e.target as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
+        if (el.scrollTop > 0) return;
+      }
       start.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     }
     function onMove(e: TouchEvent) {

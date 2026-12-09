@@ -8,6 +8,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   school: "That email domain isn't supported yet. Use your school email.",
   suspended: "This account can't sign in right now. Contact support if you think this is a mistake.",
   Verification: "That code or link expired or was already used. Ask for a new one.",
+  too_many: "Too many tries. Wait a little, then ask for a new code.",
   AccessDenied: "Sign-in was blocked. Use your school email address.",
   Configuration: "Sign-in is misconfigured on the server. Check AUTH_SECRET and the database settings.",
 };

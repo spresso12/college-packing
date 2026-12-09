@@ -20,6 +20,7 @@ import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
 import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
 import { isLateNight } from "@/lib/trips";
 import { chooseBooker } from "@/lib/booker";
+import { queueNotifications } from "@/lib/notify";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -90,6 +91,33 @@ export async function findPoolForTrip(tripId: string, db: Db = prisma) {
   });
 }
 
+/** Has this ride left? (Its leave time, or the end of its window without one.) */
+export function hasLeft(ride: { pickupTime: Date | null; windowEnd: Date }, now: Date = new Date()): boolean {
+  return (ride.pickupTime ?? ride.windowEnd) <= now;
+}
+
+/**
+ * Is this person already riding with someone else in another live ride at an
+ * overlapping time? (Their own ride with nobody else in it doesn't count.)
+ * Stops one student from being accepted into two cars for the same time.
+ */
+export async function overlappingRide(db: Db, userId: string, window: { start: Date; end: Date }, exceptPoolId?: string) {
+  return db.poolMember.findFirst({
+    where: {
+      userId,
+      status: "APPROVED",
+      ...(exceptPoolId ? { poolId: { not: exceptPoolId } } : {}),
+      pool: {
+        status: { in: [...ACTIVE_POOL_STATUSES] },
+        windowStart: { lt: window.end },
+        windowEnd: { gt: window.start },
+        members: { some: { status: "APPROVED", userId: { not: userId } } },
+      },
+    },
+    select: { poolId: true },
+  });
+}
+
 /**
  * Recalculates a pool after members change:
  *   - shared window = overlap of approved members' windows
@@ -101,11 +129,33 @@ export async function findPoolForTrip(tripId: string, db: Db = prisma) {
  */
 export async function syncPool(db: Db, poolId: string) {
   const pool = await db.pool.findUniqueOrThrow({ where: { id: poolId }, include: { ...poolInclude, school: true } });
+  // A finished or cancelled ride stays as it is (someone leaving from an old
+  // page must not reopen it).
+  if (pool.status === "COMPLETED" || pool.status === "CANCELLED") return;
   const approved = approvedMembers(pool);
 
   if (approved.length === 0) {
+    // Nobody is riding any more: close the waiting requests and tell those people.
+    const waiting = pool.members.filter((m) => m.status === "REQUESTED");
     await db.poolMember.updateMany({ where: { poolId, status: "REQUESTED" }, data: { status: "DECLINED" } });
+    // Someone who asked without posting a trip: that hidden trip isn't needed any more.
+    const hidden = waiting.flatMap((m) => (m.trip && !m.trip.listed ? [m.trip.id] : []));
+    if (hidden.length > 0) {
+      await db.trip.updateMany({ where: { id: { in: hidden }, status: "OPEN" }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    }
     await db.pool.update({ where: { id: poolId }, data: { status: "CANCELLED", cancelledAt: new Date() } });
+    queueNotifications(
+      waiting.map((m) => ({
+        userId: m.userId,
+        type: "POOL_UPDATED" as const,
+        title: `The pool to ${pool.placeName} you asked to join isn't happening`,
+        body: m.trip?.listed
+          ? "The person you asked to ride with isn't going any more, so your request was closed. Your trip is still posted, so you can find another ride."
+          : "The person you asked to ride with isn't going any more, so your request was closed. Have a look in Rides for another ride.",
+        url: m.trip?.listed ? `/trips/${m.trip.id}` : "/board",
+        dedupeKey: `request-closed:${m.id}`,
+      })),
+    );
     return;
   }
 
@@ -166,9 +216,15 @@ export async function syncPool(db: Db, poolId: string) {
       // Once the leave time has passed, the ride has left: the time stays put
       // (otherwise someone leaving at 5:10 would move a 5:00 ride to 5:15 and
       // put it back in Rides for others to join).
+      // While only one person is in it, there's no meeting yet, so no leave
+      // time: it's open to join until the end of its window (otherwise a
+      // request sent at noon would be closed at the trip's earliest time,
+      // before its owner could even answer).
       ...(pool.status === "BOOKED" || (pool.pickupTime && pool.pickupTime <= new Date())
         ? {}
-        : pool.pickupTimeAuto || pickupOutsideWindow(pool.pickupTime, window)
+        : approved.length < 2 && pool.pickupTimeAuto
+          ? { pickupTime: null }
+          : pool.pickupTimeAuto || pickupOutsideWindow(pool.pickupTime, window)
           ? { pickupTime: autoPickupTime(window), pickupTimeAuto: true }
           : {}),
       // Once booked (Milestone 4), the status stays BOOKED.
@@ -248,9 +304,9 @@ export function leftRideEmail(o: {
   canRate: boolean; // false when it wasn't their fault (their flight changed)
 }) {
   return {
-    title: `${o.name} left your ride to ${o.placeName}`,
+    title: `${o.name} left your pool to ${o.placeName}`,
     body: [
-      `${o.name} left your ride to ${o.placeName} (${o.when}). ${o.why}`,
+      `${o.name} left your pool to ${o.placeName} (${o.when}). ${o.why}`,
       o.ridersLeft >= 2
         ? `What now: the rest of you still meet${o.spot ? ` at ${o.spot}` : ""} at ${o.time} and go together.`
         : "What now: you're the only one left. Your ride stays open, so someone new can join, or you can look for another ride.",

@@ -97,7 +97,7 @@ function buttonLabel(url: string): string {
   if (url.startsWith("/pools/")) return "Open your ride";
   if (url.startsWith("/messages/")) return "Open the group chat";
   if (url.startsWith("/trips")) return "See my trips";
-  if (url.startsWith("/board")) return "Find a ride";
+  if (url.startsWith("/board")) return "Find a pool";
   return "Open OffCampus";
 }
 
@@ -109,11 +109,10 @@ function notificationEmail(n: { title: string; body: string; url: string }, firs
     .split("\n\n")
     .map((p) => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`)
     .join("");
-  const settings = absoluteUrl("/profile#notifications");
   const hi = firstName ? `Hi ${firstName},` : "Hi,";
   return {
     subject: n.title,
-    text: `${hi}\n\n${n.title}\n${n.body}\n\n${button}: ${link}\n\nTurn off these emails: ${settings}`,
+    text: `${hi}\n\n${n.title}\n${n.body}\n\n${button}: ${link}\n\nYou get these because you use OffCampus.`,
     html: `
       <div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:420px;margin:auto;padding:24px">
         <p style="color:#64748b;margin:0 0 8px">${escapeHtml(hi)}</p>
@@ -121,7 +120,7 @@ function notificationEmail(n: { title: string; body: string; url: string }, firs
         ${paragraphs}
         <p style="margin-top:20px"><a href="${link}" style="background:#8C1515;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">${button}</a></p>
         <p style="color:#94a3b8;font-size:12px;margin-top:24px">
-          You get these because you use OffCampus. <a href="${settings}" style="color:#94a3b8">Turn off ride emails</a>.
+          You get these because you use OffCampus.
         </p>
       </div>`,
   };

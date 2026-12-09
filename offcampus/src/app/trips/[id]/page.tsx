@@ -3,10 +3,11 @@ import { ReliabilityScore } from "@/components/ReliabilityScore";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { reportWindowOpen } from "@/lib/rides";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, findPoolForTrip, poolInclude } from "@/lib/pools";
+import { approvedMembers, approvedTrips, findPoolForTrip, hasLeft, poolInclude } from "@/lib/pools";
 import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { PoolCard } from "@/components/PoolCard";
 import { TripCard } from "@/components/TripCard";
@@ -52,10 +53,20 @@ export default async function TripPage({
   // Is this trip in a pool? (A "pool of one" just means someone asked to join.)
   const pool = await findPoolForTrip(trip.id);
   const poolHasOthers = pool ? approvedMembers(pool).length >= 2 : false;
+  // Riding with others and the ride has left: no editing or cancelling any more.
+  const rideLeft = Boolean(pool && poolHasOthers && hasLeft(pool));
   // The campus spot is private: only the owner and riders in the same pool see it.
   const canSeeSpot = isMine || Boolean(pool?.members.some((m) => m.userId === user.id && m.status === "APPROVED"));
   const campusSpot = trip.campusSpot ? trip.campusSpot.name + (trip.campusSpotNote ? ` (${trip.campusSpotNote})` : "") : trip.campusSpotNote;
   const pendingForMe = pool && isMine ? pool.members.filter((m) => m.status === "REQUESTED").length : 0;
+  // A finished trip: a way back to its ride, to review someone while reviews are open.
+  const finishedRide =
+    isMine && trip.status === "COMPLETED"
+      ? await prisma.poolMember.findFirst({
+          where: { tripId: trip.id, status: "APPROVED", pool: { status: "COMPLETED" } },
+          select: { pool: { select: { id: true, completedAt: true } } },
+        })
+      : null;
 
   // Owner of an open trip: suggested matches + requests I've sent.
   const matches = isMine && trip.status === "OPEN" && !isPast ? await findMatchesForTrip(trip, user.id) : null;
@@ -88,7 +99,7 @@ export default async function TripPage({
       {/* Right after leaving a ride: say clearly that it worked. */}
       {left && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
-          <p className="font-semibold"><Ico as={CircleCheck} className="mr-1" />You&apos;ve left the ride</p>
+          <p className="font-semibold"><Ico as={CircleCheck} className="mr-1" />You&apos;ve left the pool</p>
           <p className="mt-1">
             You&apos;re no longer in that group, and they&apos;ve been told why. We also emailed you a confirmation. Your trip
             is still posted: if your time changed,{" "}
@@ -96,6 +107,11 @@ export default async function TripPage({
             for a new match.
           </p>
         </div>
+      )}
+      {finishedRide && reportWindowOpen(finishedRide.pool.completedAt) && (
+        <Link href={`/pools/${finishedRide.pool.id}#rate`} className="card block text-sm font-semibold text-brand-700">
+          This ride is finished. Open your ride →
+        </Link>
       )}
       {withdrawn && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
@@ -320,21 +336,27 @@ export default async function TripPage({
       )}
 
       {/* ── Owner: edit ── */}
-      {isMine && isActive && (
+      {isMine && isActive && !rideLeft && (
         <Link href={`/trips/${trip.id}/edit`} className="btn-secondary block w-full text-center">
           <Ico as={Pencil} className="mr-1" />Edit trip
         </Link>
       )}
 
-      {/* ── Owner: cancel ── */}
-      {isMine && isActive && (
+      {/* ── Owner, riding with others: you leave the ride (you can't cancel it
+          for everyone). Your trip stays posted afterwards. ── */}
+      {isMine && isActive && poolHasOthers && !rideLeft && pool && (
+        <Link href={`/pools/${pool.id}#leave`} className="card block text-sm font-semibold text-red-600">
+          Leave this pool
+        </Link>
+      )}
+
+      {/* ── Owner: cancel. Only when nobody else is riding with you. ── */}
+      {isMine && isActive && !poolHasOthers && (
         <details className="card">
           <summary className="cursor-pointer text-sm font-semibold text-red-600">Cancel this trip</summary>
           <form action={cancelTrip} className="mt-3 space-y-2">
             <input type="hidden" name="tripId" value={trip.id} />
-            <p className="text-sm text-stone-600">
-              It&apos;ll be removed from Rides{poolHasOthers ? " and you'll leave your pool" : ""}.
-            </p>
+            <p className="text-sm text-stone-600">It&apos;ll be removed from Rides.</p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>
           </form>
         </details>

@@ -28,7 +28,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       completedAt: true,
       members: {
         where: { userId: { in: [me.id, userId] }, status: { in: ["APPROVED", "LEFT"] } },
-        select: { userId: true, status: true, leftAt: true, leaveReason: true, user: { select: { id: true, firstName: true } } },
+        select: { userId: true, status: true, leftAt: true, leaveReason: true, noShowAt: true, atMeetingSpotAt: true, pickupConfirmedAt: true, user: { select: { id: true, firstName: true } } },
       },
     },
   });
@@ -39,6 +39,10 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
   const target = theirs.user;
 
   const leaves = departureOf(pool);
+  // The same checks the server makes (safety/actions.ts), so nobody fills in a form that can't be sent.
+  const alreadyReviewed = (await prisma.report.count({ where: { reporterId: me.id, targetUserId: userId, poolId: pool.id } })) > 0;
+  // They tapped "I've arrived": they did show up, so "Never showed up" isn't offered.
+  const choices = REPORT_CHOICES[mode].filter((c) => !(c === "no_show" && (theirs.atMeetingSpotAt || theirs.pickupConfirmedAt)));
   // Someone who left can be rated right away; riding together, after the leave time.
   const closed = !reportWindowOpen(mode === "left" ? theirs.leftAt : pool.completedAt);
   const tz = me.school.timezone;
@@ -51,13 +55,17 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
           Review {target.firstName}
         </h1>
         <p className="text-sm text-stone-600">
-          {mode === "left" ? `${target.firstName} left this ride. ` : ""}
+          {mode === "left" ? `${target.firstName} left this pool. ` : ""}
           {target.firstName} won&apos;t be told who reviewed them.
         </p>
       </div>
 
       <div className="card">
-        {closed ? (
+        {alreadyReviewed ? (
+          <p className="text-sm text-stone-700">You&apos;ve already reviewed {target.firstName} for this ride.</p>
+        ) : theirs.noShowAt ? (
+          <p className="text-sm text-stone-700">Someone in your ride already said {target.firstName} never showed up.</p>
+        ) : closed ? (
           <p className="text-sm text-stone-700">Reviews close {RATING_DAYS} days after the ride, so this one can&apos;t be reviewed anymore.</p>
         ) : mode === "rode" && leaves > new Date() ? (
           <p className="text-sm text-stone-700">
@@ -65,7 +73,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
             {formatTime(leaves, tz)}).
           </p>
         ) : (
-          <ReportForm userId={target.id} poolId={pool.id} choices={REPORT_CHOICES[mode]} />
+          <ReportForm userId={target.id} poolId={pool.id} choices={choices} />
         )}
       </div>
     </div>

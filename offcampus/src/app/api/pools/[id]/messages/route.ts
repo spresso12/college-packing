@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
 import { chatNotifications, chatStartFor, listMessages, markChatRead, sendMessage } from "@/lib/chat";
 import { queueNotifications } from "@/lib/notify";
+import { prisma } from "@/lib/db";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -41,6 +42,11 @@ export async function POST(request: Request, { params }: Ctx) {
   const { id } = await params;
   const check = await memberOrError(id);
   if (check.error) return check.error;
+  // A finished or cancelled ride's chat is read-only.
+  const pool = await prisma.pool.findUnique({ where: { id }, select: { status: true } });
+  if (!pool || !["OPEN", "FULL", "BOOKED"].includes(pool.status)) {
+    return NextResponse.json({ error: "This ride is over, so its chat is read-only." }, { status: 403 });
+  }
 
   const body = (await request.json().catch(() => ({}))) as { body?: unknown };
   const result = await sendMessage(id, check.user.id, typeof body.body === "string" ? body.body : "");

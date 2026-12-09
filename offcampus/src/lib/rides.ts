@@ -86,7 +86,8 @@ async function closeDepartedPools(schoolId: string, now = new Date()) {
       members: { some: { status: { in: ["REQUESTED", "APPROVED"] } } },
     },
     select: { id: true, placeName: true, members: { where: { status: { in: ["REQUESTED", "APPROVED"] } }, select: { id: true, userId: true, status: true, tripId: true } } },
-    take: 50,
+    orderBy: { windowEnd: "asc" },
+    take: 200,
   });
 
   const notes: NewNotification[] = [];

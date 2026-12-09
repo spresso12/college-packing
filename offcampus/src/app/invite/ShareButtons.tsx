@@ -1,10 +1,13 @@
 "use client";
 // "Share" (the phone's share sheet) and "Copy link" buttons.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function ShareButtons({ url, text }: { url: string; text: string }) {
   const [copied, setCopied] = useState(false);
-  const canShare = typeof navigator !== "undefined" && "share" in navigator;
+  // Checked after the page loads (the server can't know), so the first
+  // render matches the server's and React doesn't complain.
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare("share" in navigator), []);
 
   async function copy() {
     try {

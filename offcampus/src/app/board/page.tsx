@@ -72,14 +72,14 @@ export default async function BoardPage({
 
   return (
     <div className="space-y-7 pt-4">
-      <h1 className="text-2xl font-bold">Find a ride</h1>
+      <h1 className="text-2xl font-bold">Find a pool</h1>
 
       {/* Right after leaving a ride (or withdrawing a request): say clearly that it worked. */}
       {(filters.left || filters.withdrawn) && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
           <p className="font-semibold">
             <Ico as={CircleCheck} className="mr-1" />
-            {filters.left ? "You've left the ride" : "Request withdrawn"}
+            {filters.left ? "You've left the pool" : "Request withdrawn"}
           </p>
           <p className="mt-1">
             {filters.left

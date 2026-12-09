@@ -44,6 +44,19 @@ export async function deleteAccount(_prev: DeleteState, formData: FormData): Pro
       await tx.block.deleteMany({ where: { blockerId: user.id } });
       await tx.driverProfile.deleteMany({ where: { userId: user.id } });
       await tx.invite.updateMany({ where: { createdById: user.id }, data: { isActive: false } });
+      await tx.liveLook.deleteMany({ where: { userId: user.id } });
+      // Free text that could say who they are or where they live, on every
+      // trip and ride they were ever in (the ride records themselves stay).
+      await tx.trip.updateMany({
+        where: { userId: user.id },
+        data: { placeAddress: null, notes: null, flightNumber: null, flightTime: null, campusSpotNote: null },
+      });
+      await tx.poolMember.updateMany({ where: { userId: user.id }, data: { requestNote: null, findMeNote: null, shareToken: null } });
+      // Automatic chat lines name them ("Maya joined the pool"): take the name out.
+      if (user.firstName) {
+        const escaped = user.firstName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        await tx.$executeRaw`UPDATE "Message" SET "body" = regexp_replace("body", ${`\\m${escaped}\\M`}, 'Former student', 'g') WHERE "senderId" = ${user.id}`;
+      }
       // 3. Wipe the personal details on the account itself.
       await tx.user.update({
         where: { id: user.id },
