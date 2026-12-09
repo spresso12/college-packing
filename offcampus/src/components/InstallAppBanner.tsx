@@ -4,13 +4,14 @@
 // screen and then opens full screen like any other app.
 //   - Android (Chrome, Samsung Internet, Edge): an "Install" button that opens
 //     the phone's own install pop-up.
-//   - iPhone / iPad: Apple doesn't let a website install itself, so our
-//     button opens Safari's share menu for you (no hunting for the Share
-//     button), with 3 short steps: scroll to "Add to Home Screen", tap Add.
+//   - iPhone / iPad: Apple doesn't let a website install itself, and the
+//     share menu a website can open has no "Add to Home Screen" (only
+//     Safari's own Share button does). So it shows short steps, with the
+//     same icons Safari uses.
 //   - Never shown inside the installed app or the iPhone app.
 // Closing it hides it until the next visit (this browser tab only).
 import { useEffect, useState } from "react";
-import { Download, Share, X } from "lucide-react";
+import { Download, Ellipsis, Share, SquarePlus, X } from "lucide-react";
 import { Ico } from "@/components/icons";
 
 // Chrome's install event (not in TypeScript's built-in types yet).
@@ -43,13 +44,10 @@ export function InstallAppBanner() {
   // Nothing shows until we know which phone this is (avoids a flash on load).
   const [mode, setMode] = useState<"none" | "android" | "ios">("none");
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
-  // Can this browser open the share menu for us? (Safari on iPhone can.)
-  const [canOpenShare, setCanOpenShare] = useState(false);
 
   useEffect(() => {
     if (alreadyAnApp() || closedThisVisit()) return;
     if (isIPhoneOrIPad()) {
-      setCanOpenShare(typeof navigator.share === "function");
       setMode("ios");
       return;
     }
@@ -89,15 +87,6 @@ export function InstallAppBanner() {
     else close();
   }
 
-  // iPhone: open the share menu, where "Add to Home Screen" is.
-  async function openShareMenu() {
-    try {
-      await navigator.share({ title: "OffCampus", url: window.location.href });
-    } catch {
-      // Closed the menu without picking anything: nothing to do.
-    }
-  }
-
   if (mode === "none") return null;
 
   return (
@@ -115,22 +104,16 @@ export function InstallAppBanner() {
         ) : (
           <>
             <p className="text-stone-600">Put it on your home screen. It opens like a normal app.</p>
-            {canOpenShare && (
-              <button type="button" onClick={openShareMenu} className="btn-primary mt-2 py-2">
-                <Ico as={Share} className="mr-1" />Add to Home Screen
-              </button>
-            )}
-            <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-stone-700">
-              {canOpenShare ? (
-                <li>Tap the button above.</li>
-              ) : (
-                <li>
-                  Tap <Ico as={Share} className="mx-0.5" /> <strong>Share</strong> at the bottom of Safari (on newer iPhones, tap{" "}
-                  <strong>⋯</strong> first).
-                </li>
-              )}
-              <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
-              <li>Tap <strong>Add</strong>.</li>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-stone-700">
+              <li>
+                At the bottom of Safari, tap <Ico as={Share} className="mx-0.5" /> <strong>Share</strong>. Don&apos;t see it? Tap{" "}
+                <Ico as={Ellipsis} className="mx-0.5" /> first, then <strong>Share</strong>.
+              </li>
+              <li>
+                Scroll down and tap <Ico as={SquarePlus} className="mx-0.5" /> <strong>Add to Home Screen</strong> (tap{" "}
+                <strong>View More</strong> if it&apos;s not there).
+              </li>
+              <li>Tap <strong>Add</strong>. OffCampus is now on your home screen.</li>
             </ol>
           </>
         )}
