@@ -327,6 +327,13 @@ export function TripForm({
               ? "When will you be ready to leave the airport?"
               : `When do you want to head back to ${campusLabel}?`}
         </legend>
+        {/* Leaving campus: the time is when you MEET, not when a car comes. */}
+        {direction === "FROM_CAMPUS" && (
+          <p className="rounded-xl border border-stone-200 bg-white p-3 text-sm text-stone-800">
+            <strong>Please note:</strong> this is when you&apos;ll meet your group at the meeting spot on campus. Once everyone is
+            there, one of you calls an Uber or Lyft.
+          </p>
+        )}
         {direction === "TO_CAMPUS" && isAirport && (
           <p className="hint -mt-1">The day you land, and the time range you&apos;ll be off the plane with your bags.</p>
         )}
