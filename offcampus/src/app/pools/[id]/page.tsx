@@ -339,11 +339,17 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               </p>
             )}
 
-            {isOrganizer && isLive && (
-              <details className="rounded-xl border border-stone-200 p-3" open={!pool.pickupSpot}>
-                <summary className="cursor-pointer font-semibold text-brand-700">
-                  {pool.pickupSpot ? "Change meeting spot" : "Set meeting spot"}
-                </summary>
+            {/* Once a spot is set, changes happen in the group chat (not here). */}
+            {pool.pickupSpot && isLive && (
+              <p className="text-stone-700">
+                Need to change the meeting spot? Please{" "}
+                <Link href={`/messages/${pool.id}`} className="font-semibold text-brand-600 underline">message your pool</Link>.
+              </p>
+            )}
+            {/* No spot yet (rare: the app usually picks one): the organizer sets it. */}
+            {isOrganizer && isLive && !pool.pickupSpot && (
+              <details className="rounded-xl border border-stone-200 p-3" open>
+                <summary className="cursor-pointer font-semibold text-brand-700">Set meeting spot</summary>
                 <form action={setPickup} className="mt-3 space-y-2">
                   <input type="hidden" name="poolId" value={pool.id} />
                   <label className="text-sm font-medium text-stone-600" htmlFor="spot">Where</label>
