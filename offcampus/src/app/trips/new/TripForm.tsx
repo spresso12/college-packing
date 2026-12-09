@@ -275,27 +275,23 @@ export function TripForm({
       </fieldset>
 
       {/* ── Terminal (airports with terminals only) ──
-          Right under the airport. Leaving campus it's optional (just your
-          drop-off). Coming back it's required: it's where you all meet, so
-          you only match riders at the same terminal. */}
+          Right under the airport, and required both ways. Leaving campus
+          it's your drop-off. Coming back it's where you all meet, so you
+          only match riders at the same terminal. */}
       {isAirport && terminals.length > 0 && (
         <div>
           <label className="label" htmlFor="airportTerminal">
-            {direction === "FROM_CAMPUS" ? (
-              <>Drop-off terminal <span className="font-normal text-stone-600">(optional)</span></>
-            ) : (
-              "Which terminal are you arriving at?"
-            )}
+            {direction === "FROM_CAMPUS" ? "Which terminal are you flying from?" : "Which terminal are you arriving at?"}
           </label>
           <select
             id="airportTerminal"
             name="airportTerminal"
             value={terminal}
             onChange={(e) => setTerminal(e.target.value)}
-            required={direction === "TO_CAMPUS"}
+            required
             className="input"
           >
-            <option value="">{direction === "FROM_CAMPUS" ? "Not sure yet" : "Choose a terminal"}</option>
+            <option value="" disabled>Choose a terminal</option>
             {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           {direction === "TO_CAMPUS" && !(terminal && destination?.kind === "hotspot" && destination.hotspot.terminalSpots[terminal]) && (
