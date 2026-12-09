@@ -15,6 +15,7 @@ import { departureOf } from "@/lib/reliability";
 import { formatTime } from "@/lib/time";
 import { MINUTE, isRateLimited } from "@/lib/rate-limit";
 import { notify, type NewNotification } from "@/lib/notify";
+import { joinClosesAt } from "@/lib/pools";
 
 // Send the "your ride leaves soon" reminder this long before departure.
 export const REMINDER_HOURS = 2;
@@ -108,6 +109,35 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
         dedupeKey: `done:${pool.id}:${m.userId}`, // sent once
       });
     }
+  }
+
+  // 6. Join requests nobody has answered yet: remind the organizer, once.
+  //    After an hour of waiting, or sooner (after 10 minutes) when the pool
+  //    closes within 45 minutes. If nobody ever answers, the request closes on
+  //    its own at the pool's leave time (closeDepartedPools in lib/rides.ts).
+  const waitingRequests = await prisma.poolMember.findMany({
+    where: { status: "REQUESTED", joinedAt: { lte: new Date(now.getTime() - 10 * MINUTE) }, pool: { status: { in: ["OPEN", "FULL"] } } },
+    select: {
+      id: true,
+      joinedAt: true,
+      user: { select: { firstName: true } },
+      pool: { select: { id: true, creatorId: true, placeName: true, pickupTime: true, windowEnd: true } },
+    },
+    take: 200,
+  });
+  for (const r of waitingRequests) {
+    const closesIn = joinClosesAt(r.pool).getTime() - now.getTime();
+    if (closesIn <= 0) continue; // already closing
+    const waited = now.getTime() - r.joinedAt.getTime();
+    if (waited < HOUR && closesIn > 45 * MINUTE) continue; // not yet
+    notifications.push({
+      userId: r.pool.creatorId,
+      type: "JOIN_REQUEST",
+      title: `${r.user.firstName ?? "Someone"} is still waiting to hear from you`,
+      body: `They asked to join your pool to ${r.pool.placeName}. Accept or decline so they can make plans.`,
+      url: `/pools/${r.pool.id}`,
+      dedupeKey: `request-reminder:${r.id}`, // once per request
+    });
   }
 
   const notificationsSent = await notify(notifications);

@@ -67,6 +67,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const canReviewMember = (m: { userId: string; noShowAt: Date | null }) =>
     m.userId !== user.id && !reviewed.includes(m.userId) && !m.noShowAt;
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
+  // My waiting request closes on its own at the pool's leave time, or at the
+  // end of my own time window if that's sooner.
+  const requestClosesAt = new Date(
+    Math.min(joinClosesAt(pool).getTime(), me?.trip?.latestDeparture.getTime() ?? Number.POSITIVE_INFINITY),
+  );
 
   const trips = approvedTrips(pool);
   const seats = seatsLeft(trips, pool.carSize);
@@ -162,7 +167,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         {pool.hotspot?.address && <p className="text-sm text-stone-600">{pool.hotspot.address}</p>}
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
-            {onTheWay ? "On the way" : pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
+            {onTheWay ? (isMember ? "On the way" : "Closed") : pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
           </span>
           {isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, tz) && (
             <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-sm text-sandstone-light"><Ico as={Moon} className="mr-1" />Late night</span>
@@ -447,6 +452,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       ) : isRequested ? (
         <div className="card space-y-2 text-sm">
           <p><Ico as={Hourglass} className="mr-1" />Waiting for {pool.members.find((m) => m.userId === pool.creatorId)?.user.firstName ?? "the organizer"} to accept or decline.</p>
+          {/* Nobody answers? It closes on its own (see closeDepartedPools in lib/rides.ts). */}
+          <p className="text-stone-600">
+            If they don&apos;t answer by {formatTime(requestClosesAt, tz)}{closeDayWords(formatDayLabel(requestClosesAt, tz))}, your request closes on its own and you&apos;ll get a message.
+          </p>
           <form action={leavePool}>
             <input type="hidden" name="poolId" value={pool.id} />
             <button type="submit" className="btn-secondary w-full py-2">Withdraw request</button>
@@ -455,11 +464,11 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       ) : me?.status === "DECLINED" ? (
         // Requests still waiting when a ride leaves are closed automatically.
         <div className="card text-sm text-stone-600">
-          {joinClosesAt(pool) <= new Date() ? "This ride left before your request was accepted." : "The organizer declined your request."}
+          {requestClosesAt <= new Date() ? "This pool closed before your request was accepted." : "The organizer declined your request."}
         </div>
       ) : pool.status === "OPEN" && joinClosesAt(pool) <= new Date() ? (
         // Its leave time has passed: nobody new can join.
-        <div className="card text-sm text-stone-600">This ride has already left, so it isn&apos;t taking new riders.</div>
+        <div className="card text-sm text-stone-600">This pool is closed.</div>
       ) : pool.status === "OPEN" ? (
         <JoinPanel
           groupTrips={trips}
@@ -477,6 +486,13 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       )}
     </div>
   );
+}
+
+/** "" for today, " tomorrow", or " on Fri, Dec 12". */
+function closeDayWords(label: string): string {
+  if (label === "Today") return "";
+  if (label === "Tomorrow") return " tomorrow";
+  return ` on ${label}`;
 }
 
 /** A member's private campus spot, e.g. "Tresidder Union (by the bike racks)". */

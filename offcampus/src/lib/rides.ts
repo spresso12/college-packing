@@ -111,10 +111,32 @@ async function closeDepartedPools(schoolId: string, now = new Date()) {
       notes.push({
         userId: m.userId,
         type: "POOL_UPDATED",
-        title: `The ride to ${pool.placeName} has already left`,
-        body: "It left before your request was accepted, so your request was closed. Your trip is still posted if you want to find another ride.",
-        url: "/trips",
+        title: `Your request to join the pool to ${pool.placeName} closed`,
+        body: "It wasn't accepted before the pool's leave time, so it closed on its own. You can look for another pool any time.",
+        url: "/board",
         dedupeKey: `departed:${m.id}`,
+      });
+    }
+  }
+
+  // Requests still waiting when the asker's OWN time window has ended (a
+  // one-person pool stays open until the end of its owner's window, which can
+  // be later): nobody answered in time, so they close too.
+  const expired = await prisma.poolMember.findMany({
+    where: { status: "REQUESTED", trip: { latestDeparture: { lte: now } }, pool: { schoolId, status: { in: ["OPEN", "FULL", "BOOKED"] } } },
+    select: { id: true, userId: true, pool: { select: { placeName: true } } },
+    take: 200,
+  });
+  if (expired.length > 0) {
+    await prisma.poolMember.updateMany({ where: { id: { in: expired.map((m) => m.id) }, status: "REQUESTED" }, data: { status: "DECLINED" } });
+    for (const m of expired) {
+      notes.push({
+        userId: m.userId,
+        type: "POOL_UPDATED",
+        title: `Your request to join the pool to ${m.pool.placeName} closed`,
+        body: "Nobody answered before your time window ended, so it closed on its own. You can look for another pool any time.",
+        url: "/board",
+        dedupeKey: `request-expired:${m.id}`,
       });
     }
   }

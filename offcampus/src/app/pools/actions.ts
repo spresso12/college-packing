@@ -191,7 +191,7 @@ export async function requestToJoin(formData: FormData) {
 
   await prisma.poolMember.upsert({
     where: { poolId_userId: { poolId: pool.id, userId: user.id } },
-    update: { status: "REQUESTED", tripId: myTrip.id, leftAt: null, requestNote },
+    update: { status: "REQUESTED", tripId: myTrip.id, leftAt: null, requestNote, joinedAt: new Date() },
     create: { poolId: pool.id, userId: user.id, tripId: myTrip.id, status: "REQUESTED", requestNote },
   });
 
