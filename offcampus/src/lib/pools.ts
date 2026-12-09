@@ -238,16 +238,14 @@ export async function recordLeaving(db: Db, poolId: string, userId: string, opts
     select: {
       pickupTime: true,
       windowStart: true,
-      direction: true,
       hotspot: { select: { category: true } },
       members: { where: { status: "APPROVED", userId: { not: userId } }, select: { id: true } },
     },
   });
-  // Only a ride back from an airport can be excused for a delayed flight, and
-  // only a limited number of times (so it can't be used as a free pass).
+  // Only an airport ride (to or from) can be excused for a changed or delayed
+  // flight, and only a limited number of times (so it can't be a free pass).
   const excused =
     Boolean(opts.flightDelayed) &&
-    pool.direction === "TO_CAMPUS" &&
     pool.hotspot?.category === "AIRPORT" &&
     (await freeFlightDelaysLeft(db, userId)) > 0;
   const type = cancelType({ othersInPool: pool.members.length, departure: departureOf(pool), excused });
@@ -287,8 +285,8 @@ export function canJoin(pool: PoolWithMembers, trip: MatchableTrip, now: Date = 
  * reported (a no-show).
  */
 export const LEAVE_REASONS = {
-  // Only offered on rides back from an airport, and free there even last-minute.
-  flight_delayed: { label: "My flight is delayed", says: "their flight is delayed" },
+  // Only offered on airport rides (either way), and free there even last-minute.
+  flight_delayed: { label: "My flight changed or got delayed", says: "their flight changed or got delayed" },
   time_changed: { label: "I can't leave at this time any more", says: "they can't leave at this time any more" },
   plans_changed: { label: "My plans changed", says: "their plans changed" },
   other: { label: "Something else came up", says: "something came up" },

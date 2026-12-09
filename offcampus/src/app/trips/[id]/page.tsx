@@ -80,13 +80,24 @@ export default async function TripPage({
   return (
     <div className="space-y-4 pt-4">
       {error && <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-700">{POOL_ERRORS[error] ?? "Something went wrong."}</div>}
+      {/* Right after leaving a ride: say clearly that it worked. */}
       {left && (
-        <div className="rounded-2xl bg-stone-100 p-3 text-sm">
-          You left the ride.{left === "late" ? " It was less than 3 hours before, so it cost 10 reliability points." : " No reliability points lost."} Your trip is still posted: if your time changed,{" "}
-          <Link href={`/trips/${trip.id}/edit`} className="font-semibold text-brand-600 underline">change it</Link> and we&apos;ll look for a new match.
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+          <p className="font-semibold"><Ico as={CircleCheck} className="mr-1" />You&apos;ve left the ride</p>
+          <p className="mt-1">
+            You&apos;re no longer in that group, and they&apos;ve been told why. We also emailed you a confirmation. Your trip
+            is still posted: if your time changed,{" "}
+            <Link href={`/trips/${trip.id}/edit`} className="font-semibold underline">change it</Link> and we&apos;ll look
+            for a new match.
+          </p>
         </div>
       )}
-      {withdrawn && <div className="rounded-2xl bg-stone-100 p-3 text-sm">Request withdrawn.</div>}
+      {withdrawn && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+          <p className="font-semibold"><Ico as={CircleCheck} className="mr-1" />Request withdrawn</p>
+          <p className="mt-1">You&apos;re no longer asking to join that ride. Your trip is still posted.</p>
+        </div>
+      )}
       {edited && (
         <div className="rounded-2xl bg-emerald-50 p-3 text-sm text-emerald-800">
           <Ico as={CircleCheck} className="mr-1" /><strong>Changes saved.</strong>{poolHasOthers ? " Your pool has been told." : ""}

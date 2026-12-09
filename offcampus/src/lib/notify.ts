@@ -91,19 +91,34 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
+/** The email button's words, from where it goes. */
+function buttonLabel(url: string): string {
+  if (url.startsWith("/pools/")) return "Open your ride";
+  if (url.startsWith("/messages/")) return "Open the group chat";
+  if (url.startsWith("/trips")) return "See my trips";
+  if (url.startsWith("/board")) return "Find a ride";
+  return "Open OffCampus";
+}
+
 function notificationEmail(n: { title: string; body: string; url: string }, firstName: string | null) {
   const link = absoluteUrl(n.url);
+  const button = buttonLabel(n.url);
+  // A blank line in the body starts a new paragraph.
+  const paragraphs = n.body
+    .split("\n\n")
+    .map((p) => `<p style="margin:0 0 12px">${escapeHtml(p)}</p>`)
+    .join("");
   const settings = absoluteUrl("/profile#notifications");
   const hi = firstName ? `Hi ${firstName},` : "Hi,";
   return {
     subject: n.title,
-    text: `${hi}\n\n${n.title}\n${n.body}\n\nOpen OffCampus: ${link}\n\nTurn off these emails: ${settings}`,
+    text: `${hi}\n\n${n.title}\n${n.body}\n\n${button}: ${link}\n\nTurn off these emails: ${settings}`,
     html: `
       <div style="font-family:-apple-system,Segoe UI,sans-serif;max-width:420px;margin:auto;padding:24px">
         <p style="color:#64748b;margin:0 0 8px">${escapeHtml(hi)}</p>
         <h2 style="margin:0 0 8px;font-size:18px">${escapeHtml(n.title)}</h2>
-        <p style="margin:0 0 20px">${escapeHtml(n.body)}</p>
-        <p><a href="${link}" style="background:#8C1515;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">Open OffCampus</a></p>
+        ${paragraphs}
+        <p style="margin-top:20px"><a href="${link}" style="background:#8C1515;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:600">${button}</a></p>
         <p style="color:#94a3b8;font-size:12px;margin-top:24px">
           You get these because you use OffCampus. <a href="${settings}" style="color:#94a3b8">Turn off ride emails</a>.
         </p>

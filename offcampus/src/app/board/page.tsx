@@ -12,6 +12,8 @@ import { approvedTrips } from "@/lib/pools";
 import { poolVisibleTo, visibleTripsWhere } from "@/lib/visibility";
 import type { Trip } from "@prisma/client";
 import { AirportPrompt } from "./AirportPrompt";
+import { CircleCheck } from "lucide-react";
+import { Ico } from "@/components/icons";
 import { NewRideForm, type NewRideParams } from "@/app/trips/new/NewRideForm";
 
 // The Rides tab (the URL is /board). One place for everything:
@@ -23,7 +25,7 @@ import { NewRideForm, type NewRideParams } from "@/app/trips/new/NewRideForm";
 export default async function BoardPage({
   searchParams,
 }: {
-  searchParams: Promise<NewRideParams & { blocked?: string; welcome?: string }>;
+  searchParams: Promise<NewRideParams & { blocked?: string; welcome?: string; left?: string; withdrawn?: string }>;
 }) {
   const user = await requireProfile();
   const school = user.school;
@@ -69,6 +71,21 @@ export default async function BoardPage({
   return (
     <div className="space-y-7 pt-4">
       <h1 className="text-2xl font-bold">Find a ride</h1>
+
+      {/* Right after leaving a ride (or withdrawing a request): say clearly that it worked. */}
+      {(filters.left || filters.withdrawn) && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900" role="status">
+          <p className="font-semibold">
+            <Ico as={CircleCheck} className="mr-1" />
+            {filters.left ? "You've left the ride" : "Request withdrawn"}
+          </p>
+          <p className="mt-1">
+            {filters.left
+              ? "You're no longer in that group, and they've been told why. We also emailed you a confirmation. You can look for another ride below."
+              : "You're no longer asking to join that ride. You can look for another ride below."}
+          </p>
+        </div>
+      )}
 
       {filters.welcome && (
         // First visit after signing up: show the airport rides right away.

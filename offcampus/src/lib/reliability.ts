@@ -10,7 +10,7 @@
 //   Finish a ride ............................... +2  (helps you recover)
 //   Leaving a ride 3+ hours before .............. free
 //   Leaving a ride less than 3 hours before ..... −10
-//   ...because your flight back is delayed ...... free, 2 times every 90 days
+//   ...because your flight changed or got delayed  free, 2 times every 90 days (airport rides)
 //
 // Pure rules at the top (tested in reliability.test.ts), database helper below.
 import type { Prisma, PrismaClient, ReliabilityEventType } from "@prisma/client";
@@ -22,7 +22,7 @@ export const FREE_CANCEL_HOURS = 3;
 export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   ON_TIME_CANCEL: 0,
   // Leaving a ride less than 3 hours before it leaves: the others may not find
-  // another ride in time. (A delayed flight coming back is excused: see cancelType.)
+  // another ride in time. (A changed or delayed flight is excused: see cancelType.)
   LATE_CANCEL: -10,
   NO_SHOW: -50,
   UNPAID_SHARE: -100,
@@ -52,7 +52,7 @@ export function isLateCancel(departure: Date, now: Date = new Date()): boolean {
  * What leaving a pool costs:
  *   3+ hours before it leaves ........ free (ON_TIME_CANCEL)
  *   less than 3 hours before ......... -10 (LATE_CANCEL)
- *   `excused` (a delayed flight, on a ride back from the airport) .. free
+ *   `excused` (a changed or delayed flight, on an airport ride) .... free
  *     (logged as FLIGHT_DELAY_EXCUSED when it saved points, which counts
  *     toward the 2-every-90-days limit; 3+ hours ahead it's free anyway)
  * Leaving a "pool of one" (nobody else approved yet) is always free, because

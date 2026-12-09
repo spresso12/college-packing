@@ -22,7 +22,7 @@ import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { completeFinishedPools, reportWindowOpen } from "@/lib/rides";
-import { cancelType, departureOf, FLIGHT_DELAY_FREE_TIMES, FLIGHT_DELAY_WINDOW_DAYS, freeFlightDelaysLeft, RELIABILITY_DELTAS } from "@/lib/reliability";
+import { cancelType, departureOf } from "@/lib/reliability";
 import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -52,8 +52,8 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const isRequested = me?.status === "REQUESTED";
   const isLive = pool.status === "OPEN" || pool.status === "FULL" || pool.status === "BOOKED";
   const isDone = pool.status === "COMPLETED";
-  // A ride back to campus from an airport (flight delays matter here).
-  const isAirportBack = pool.direction === "TO_CAMPUS" && pool.hotspot?.category === "AIRPORT";
+  // An airport ride, either way (a changed or delayed flight is a reason to leave).
+  const isAirport = pool.hotspot?.category === "AIRPORT";
   const started = pool.windowStart <= new Date();
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
@@ -90,8 +90,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
-  // Coming back from the airport: how many free "my flight is delayed" leaves I have left.
-  const flightDelaysLeft = isMember && pool.direction === "TO_CAMPUS" && pool.hotspot?.category === "AIRPORT" ? await freeFlightDelaysLeft(prisma, user.id) : 0;
 
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
@@ -396,9 +394,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
               <label className="label" htmlFor="reason">Why are you leaving?</label>
-              <select id="reason" name="reason" defaultValue={isAirportBack ? "flight_delayed" : "time_changed"} className="input">
+              <select id="reason" name="reason" defaultValue={isAirport ? "flight_delayed" : "time_changed"} className="input">
                 {Object.entries(LEAVE_REASONS)
-                  .filter(([value]) => isAirportBack || value !== "flight_delayed")
+                  .filter(([value]) => isAirport || value !== "flight_delayed")
                   .map(([value, r]) => (
                     <option key={value} value={value}>{r.label}</option>
                   ))}
@@ -411,20 +409,16 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                   over and the ride goes on without you.
                 </p>
               )}
-              {/* What leaving costs: free 3+ hours ahead, -10 after that (a delayed flight is free, a limited number of times). */}
+              {/* No points shown here: the score changes on its own (see recordLeaving).
+                  Close to the ride, we just ask them to think about the group. */}
               {leaveCost === "LATE_CANCEL" ? (
                 <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
-                  <strong>Less than 3 hours to go.</strong> Leaving now costs {Math.abs(RELIABILITY_DELTAS.LATE_CANCEL)} reliability points,
-                  because the others may not find another ride in time.
-                  {isAirportBack &&
-                    (flightDelaysLeft > 0
-                      ? ` If your flight is delayed, pick that above: it's free. You can do that ${FLIGHT_DELAY_FREE_TIMES} times every ${FLIGHT_DELAY_WINDOW_DAYS} days, and you have ${flightDelaysLeft} left.`
-                      : ` You've already used your ${FLIGHT_DELAY_FREE_TIMES} free delayed-flight leaves in the last ${FLIGHT_DELAY_WINDOW_DAYS} days, so this one costs points too.`)}
+                  <strong>Your ride leaves in less than 3 hours.</strong> Your group may not find another ride in time, so
+                  please only leave if you have to.
                 </p>
               ) : (
-                <p className="text-sm text-emerald-700">
-                  Free to leave: more than 3 hours to go, so you don&apos;t lose any points. Your trip stays posted, so you can change the
-                  time and find a new ride.
+                <p className="text-sm text-stone-600">
+                  Your trip stays posted, so you can change the time and find a new ride.
                 </p>
               )}
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>

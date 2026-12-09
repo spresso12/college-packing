@@ -303,7 +303,7 @@ export async function leavePool(formData: FormData) {
       ? (await prisma.poolMember.findMany({ where: { poolId, status: "REQUESTED" }, select: { userId: true } })).map((m) => m.userId)
       : [];
 
-  let late = false;
+  let leaveType: Awaited<ReturnType<typeof recordLeaving>> = null;
   await prisma.$transaction(async (tx) => {
     if (unlisted) {
       await tx.trip.update({ where: { id: member.tripId! }, data: { status: "CANCELLED", cancelledAt: new Date() } });
@@ -312,9 +312,9 @@ export async function leavePool(formData: FormData) {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
     }
-    // Under 3 hours to go costs -10, unless it's a delayed flight coming back
-    // from the airport (see cancelType in lib/reliability.ts).
-    late = (await recordLeaving(tx, poolId, user.id, { flightDelayed: reasonKey === "flight_delayed" })) === "LATE_CANCEL";
+    // Under 3 hours to go lowers their score, unless their flight changed on an
+    // airport ride (see cancelType in lib/reliability.ts).
+    leaveType = await recordLeaving(tx, poolId, user.id, { flightDelayed: reasonKey === "flight_delayed" });
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
     await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
@@ -333,11 +333,30 @@ export async function leavePool(formData: FormData) {
       select: {
         placeName: true,
         status: true,
+        pickupTime: true,
+        windowStart: true,
+        pickupSpot: true,
         creatorId: true,
         creator: { select: { firstName: true } },
         members: { where: { status: "APPROVED" }, select: { userId: true } },
       },
     });
+    // The person who left: a confirmation, so they know it went through.
+    if (pool) {
+      queueNotifications([
+        {
+          userId: user.id,
+          type: "POOL_UPDATED",
+          title: `You left your ride to ${pool.placeName}`,
+          body: `You're no longer in this ride, and your group has been told why. ${
+            member.tripId && !unlisted
+              ? "Your trip is still posted, so you can change the time and find a new ride."
+              : "You can look for another ride any time."
+          }`,
+          url: member.tripId && !unlisted ? `/trips/${member.tripId}` : "/board",
+        },
+      ]);
+    }
     // Everyone left, so the ride is over: tell the people who asked to join.
     if (pool && pool.status === "CANCELLED") {
       queueNotifications(
@@ -357,6 +376,11 @@ export async function leavePool(formData: FormData) {
           : null;
       // The organizer left: waiting requests now go to whoever took over.
       const organizerChanged = wasOrganizer && pool.creatorId !== user.id;
+      // How soon the ride is, for the email to the others ("Today · 3:30 PM").
+      const tz = user.school.timezone;
+      const leavesAt = pool.pickupTime ?? pool.windowStart;
+      const when = `${formatDayLabel(leavesAt, tz)} · ${formatTime(leavesAt, tz)}`;
+      const soon = leavesAt.getTime() - Date.now() < 3 * 3600_000;
       const waitLine =
         organizerChanged && waiting.length > 0
           ? ` ${waiting.length} ${waiting.length === 1 ? "person is" : "people are"} waiting for you to accept or decline their request.`
@@ -372,13 +396,29 @@ export async function leavePool(formData: FormData) {
               url: `/pools/${poolId}`,
             }]
           : []),
-        // Everyone else: who left and why.
+        // Everyone else: who left, why, when the ride is, and what to do now.
         ...forMembers(pool.members.map((m) => m.userId).filter((id) => id !== newOrganizer), user.id, {
           type: "POOL_UPDATED",
-          title: `${name} left your ride to ${pool.placeName}`,
-          body: `${name} left because ${reason.says}. ${
-            pool.members.length >= 2 ? "You can still meet and go together, or wait for someone new to join." : "Your ride is open again, so someone new can join."
-          }${pool.members.length === 1 ? waitLine : ""}`,
+          title: soon
+            ? `${name} just left your ride to ${pool.placeName} (${when})`
+            : `${name} left your ride to ${pool.placeName}`,
+          body: [
+            `We're sorry: ${name} left your ride to ${pool.placeName} (${when}) because ${reason.says}.`,
+            pool.members.length >= 2
+              ? `The rest of you can still meet${pool.pickupSpot ? ` at ${pool.pickupSpot}` : ""} and go together. Someone new can also join.`
+              : soon
+                ? `You're the only one left, and your ride leaves soon. Your ride is open again so someone new can join, but if you can't wait, look for another ride now.${waitLine}`
+                : `You're the only one left for now. Your ride is open again, so someone new can join.${waitLine}`,
+            // What it did to their score (no numbers): it lowers it when it was late,
+            // except for a changed or delayed flight, which isn't really their fault.
+            leaveType === "LATE_CANCEL"
+              ? `${name} left less than 3 hours before the ride, so it lowers their reliability score.`
+              : leaveType === "FLIGHT_DELAY_EXCUSED"
+                ? `Flights change, so this doesn't count against ${name}'s reliability.`
+                : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
           url: `/pools/${poolId}`,
         }),
         // People waiting on a request: the ride changed, so they know before they're accepted.
@@ -396,8 +436,9 @@ export async function leavePool(formData: FormData) {
     }
   }
 
-  const flag = member.status === "REQUESTED" ? "withdrawn=1" : late ? "left=late" : "left=1";
-  redirect(member.tripId && !unlisted ? `/trips/${member.tripId}?${flag}` : "/board");
+  // Show "You've left the ride" on the next page (never a blank page).
+  const flag = member.status === "REQUESTED" ? "withdrawn=1" : "left=1";
+  redirect(member.tripId && !unlisted ? `/trips/${member.tripId}?${flag}` : `/board?${flag}`);
 }
 
 /**
