@@ -15,6 +15,7 @@ import { approvedTrips, canJoin, findPoolForTrip, LEAVE_REASONS, leaveReason, le
 import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
+import { completeFinishedPools } from "@/lib/rides";
 import { applyAutoMeetingSpot, campusMeetingSpots, placeMeetingSpots } from "@/lib/meeting-spots";
 import { airportMeetSpot, MEET_THEN_CALL, meetingSpotMessage, spotNote } from "@/lib/meetup";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
@@ -51,6 +52,9 @@ function stay(poolId: string): void {
  */
 export async function requestToJoin(formData: FormData) {
   const user = await requireProfile();
+  // First close any ride that has already left (so a lone rider left behind
+  // can be joined as a normal trip, not through their old ride).
+  await completeFinishedPools(user.schoolId);
   const myTripId = String(formData.get("myTripId") ?? "");
   const poolIdInput = String(formData.get("poolId") ?? "");
   const targetTripId = String(formData.get("targetTripId") ?? "");

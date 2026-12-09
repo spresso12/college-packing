@@ -9,7 +9,6 @@ import type { PlaceResult } from "@/lib/geocode";
 import { MAX_PARTY } from "@/lib/vehicle";
 import { CircleCheck, Lock, MapPin, Search, Users } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
-import { RequestNoteField } from "@/components/RequestNoteField";
 import { FIND_EACH_OTHER, mapSearchUrl } from "@/lib/meetup";
 
 export type HotspotOption = {
@@ -494,8 +493,8 @@ export function TripForm({
                   </li>
                 ))}
               </ul>
-              <RequestNoteField />
-              <p className="text-sm text-stone-600">They&apos;ll get your request (and your note) and can accept or decline.</p>
+              {/* The note for them is on the next screen ("Want to ride together?"), the only place to write one. */}
+              <p className="text-sm text-stone-600">Next, you can add a note for them and send your request.</p>
               {!postOwn && (
                 <button type="button" onClick={() => setPostOwn(true)} className="text-sm font-semibold text-brand-600 underline">
                   No thanks, post my own ride

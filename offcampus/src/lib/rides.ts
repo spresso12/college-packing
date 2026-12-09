@@ -2,6 +2,7 @@
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { recordReliability } from "@/lib/reliability";
+import { queueNotifications, type NewNotification } from "@/lib/notify";
 
 // A pool counts as finished this long after its departure window ends.
 export const COMPLETE_AFTER_HOURS = 3;
@@ -17,12 +18,17 @@ export function reportWindowOpen(completedAt: Date | null, now = new Date()): bo
 export const SHARE_LINK_HOURS = 12;
 
 /**
- * Closes pools whose ride is over. Pools with 2+ riders become COMPLETED and
- * each rider who showed up gets +2 reliability; pools that never filled are
- * CANCELLED. Run by the scheduled jobs (src/lib/jobs.ts), and also when
- * someone opens "My trips" or a pool page so they never see a stale ride.
+ * Closes rides once they've left, then finishes them.
+ *   1. Leave time passed: nobody new can join, so requests still waiting are
+ *      closed (and told), and a ride with only one person left is cancelled.
+ *   2. A while later (COMPLETE_AFTER_HOURS after the window): pools with 2+
+ *      riders become COMPLETED and each rider who showed up gets +2
+ *      reliability; pools that never filled are CANCELLED.
+ * Run by the scheduled jobs (src/lib/jobs.ts), and also when someone opens
+ * "My trips" or a pool page so they never see a stale ride.
  */
 export async function completeFinishedPools(schoolId: string) {
+  await closeDepartedPools(schoolId);
   const cutoff = new Date(Date.now() - COMPLETE_AFTER_HOURS * 3600_000);
   const finished = await prisma.pool.findMany({
     where: { schoolId, status: { in: ["OPEN", "FULL", "BOOKED"] }, windowEnd: { lt: cutoff } },
@@ -49,6 +55,56 @@ export async function completeFinishedPools(schoolId: string) {
       }
     });
   }
+}
+
+/**
+ * Rides whose leave time has passed (joinClosesAt): they're not taking anyone
+ * new. Requests still waiting are closed and the person is told, and a ride
+ * with only one rider left (everyone else left) is cancelled: there's no one
+ * to share with any more.
+ */
+async function closeDepartedPools(schoolId: string, now = new Date()) {
+  const departed = await prisma.pool.findMany({
+    where: {
+      schoolId,
+      status: { in: ["OPEN", "FULL", "BOOKED"] },
+      OR: [{ pickupTime: { lte: now } }, { pickupTime: null, windowEnd: { lte: now } }],
+      // Only the ones with something to close.
+      members: { some: { status: { in: ["REQUESTED", "APPROVED"] } } },
+    },
+    select: { id: true, placeName: true, members: { where: { status: { in: ["REQUESTED", "APPROVED"] } }, select: { id: true, userId: true, status: true, tripId: true } } },
+    take: 50,
+  });
+
+  const notes: NewNotification[] = [];
+  for (const pool of departed) {
+    const waiting = pool.members.filter((m) => m.status === "REQUESTED");
+    const riders = pool.members.filter((m) => m.status === "APPROVED");
+    if (waiting.length === 0 && riders.length >= 2) continue; // nothing to do yet
+    await prisma.$transaction(async (tx) => {
+      if (waiting.length > 0) {
+        await tx.poolMember.updateMany({ where: { id: { in: waiting.map((m) => m.id) }, status: "REQUESTED" }, data: { status: "DECLINED" } });
+      }
+      if (riders.length < 2) {
+        await tx.pool.updateMany({ where: { id: pool.id, status: { in: ["OPEN", "FULL", "BOOKED"] } }, data: { status: "CANCELLED", cancelledAt: now } });
+        // The one rider left is a normal trip again: others can still join them
+        // (while their own time window is open).
+        const tripIds = riders.flatMap((m) => (m.tripId ? [m.tripId] : []));
+        await tx.trip.updateMany({ where: { id: { in: tripIds }, status: "POOLED" }, data: { status: "OPEN", listed: true } });
+      }
+    });
+    for (const m of waiting) {
+      notes.push({
+        userId: m.userId,
+        type: "POOL_UPDATED",
+        title: `The ride to ${pool.placeName} has already left`,
+        body: "It left before your request was accepted, so your request was closed. Your trip is still posted if you want to find another ride.",
+        url: "/trips",
+        dedupeKey: `departed:${m.id}`,
+      });
+    }
+  }
+  if (notes.length > 0) queueNotifications(notes);
 }
 
 /** A long random token for share links (impossible to guess). */

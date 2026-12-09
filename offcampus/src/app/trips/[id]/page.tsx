@@ -24,11 +24,11 @@ export default async function TripPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ posted?: string; left?: string; withdrawn?: string; error?: string; edited?: string }>;
+  searchParams: Promise<{ posted?: string; left?: string; withdrawn?: string; error?: string; edited?: string; ask?: string }>;
 }) {
   const user = await requireProfile();
   const { id } = await params;
-  const { posted, left, withdrawn, error, edited } = await searchParams;
+  const { posted, left, withdrawn, error, edited, ask } = await searchParams;
   const tz = user.school.timezone;
 
   const trip = await prisma.trip.findFirst({
@@ -69,8 +69,13 @@ export default async function TripPage({
   // Just posted and someone is already going the same way at the same time?
   // Ask straight away if they want to ride together (a group first, since it
   // already has people; otherwise the best-fitting single trip).
-  const offerPool = posted && matches ? matches.pools[0]?.pool : undefined;
-  const offerTrip = posted && matches && !offerPool ? matches.trips[0] : undefined;
+  // "Join this ride" on the form (?ask=pool:<id> or trip:<id>) picks which one.
+  const [askKind, askId] = (ask ?? "").split(":");
+  const askedPool = askKind === "pool" ? matches?.pools.find((m) => m.pool.id === askId)?.pool : undefined;
+  const askedTrip = askKind === "trip" ? matches?.trips.find((m) => m.trip.id === askId) : undefined;
+  const offerPool = posted && matches ? (askedTrip ? undefined : askedPool ?? matches.pools[0]?.pool) : undefined;
+  const offerTrip = posted && matches && !offerPool ? askedTrip ?? matches.trips[0] : undefined;
+  const asking = Boolean(askedPool || askedTrip); // they already chose to join this one
   const otherMatches = matches ? matches.pools.length + matches.trips.length - (offerPool || offerTrip ? 1 : 0) : 0;
 
   // Someone else's trip that isn't in a full pool: can one of my trips join it?
@@ -117,10 +122,12 @@ export default async function TripPage({
         </div>
       )}
       {(offerPool || offerTrip) && (
-        <section className="card space-y-3 border-brand-300 bg-brand-50/60">
-          <p className="text-emerald-800">
-            <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>
-          </p>
+        <section id="ride-together" className="card scroll-mt-20 space-y-3 border-brand-300 bg-brand-50/60">
+          {!asking && (
+            <p className="text-emerald-800">
+              <Ico as={CircleCheck} className="mr-1" /><strong>Trip posted!</strong>
+            </p>
+          )}
           <div>
             <h2 className="text-xl font-bold text-stone-900">Want to ride together?</h2>
             <p className="text-stone-700">
@@ -147,7 +154,7 @@ export default async function TripPage({
           </form>
           <p className="text-sm text-stone-600">
             {offerPool ? "They" : offerTrip!.trip.user.firstName ?? "They"} will see your request and can say yes. If you say no thanks, your trip stays posted and others can still find you.
-            {otherMatches > 0 && ` ${otherMatches} more ride${otherMatches === 1 ? "" : "s"} that fit${otherMatches === 1 ? "s" : ""} are below.`}
+            {otherMatches > 0 && ` ${otherMatches} more ride${otherMatches === 1 ? "" : "s"} that fit${otherMatches === 1 ? "s is" : " are"} below.`}
           </p>
         </section>
       )}

@@ -1,6 +1,7 @@
 import { NEAR_ME_ENABLED } from "@/lib/features";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { completeFinishedPools } from "@/lib/rides";
 import { requireProfile } from "@/lib/session";
 import { listHotspots } from "@/lib/hotspots";
 import { blockedUserIds, sortForBoard, tripCardInclude } from "@/lib/trips";
@@ -28,6 +29,7 @@ export default async function BoardPage({
   searchParams: Promise<NewRideParams & { blocked?: string; welcome?: string; left?: string; withdrawn?: string }>;
 }) {
   const user = await requireProfile();
+  await completeFinishedPools(user.schoolId); // never list a ride that has already left
   const school = user.school;
   const tz = school.timezone;
   const filters = await searchParams;

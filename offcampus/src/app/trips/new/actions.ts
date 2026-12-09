@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { completeFinishedPools } from "@/lib/rides";
 import { requireProfile } from "@/lib/session";
 import { readTripForm, type TripData } from "@/lib/trip-form";
 import { queueNotifications } from "@/lib/notify";
@@ -12,7 +13,6 @@ import { approvedMembers, approvedTrips } from "@/lib/pools";
 import { shownScore } from "@/lib/reliability";
 import { formatDayLabel, formatWindow, formatTime } from "@/lib/time";
 import { routeLabel } from "@/lib/trips";
-import { requestToJoin } from "@/app/pools/actions";
 import type { Trip } from "@prisma/client";
 
 /** A ride already going your way, shown before you post ("Good news!"). */
@@ -43,6 +43,7 @@ export async function checkRides(
   formData: FormData,
 ): Promise<{ ready: boolean; options: RideOption[]; problem?: string }> {
   const user = await requireProfile();
+  await completeFinishedPools(user.schoolId); // never offer a ride that has already left
   const result = await readTripForm(formData, user);
   // Not ready yet: say exactly what's missing or wrong (e.g. too many bags for one car).
   if ("error" in result) return { ready: false, options: [], problem: result.error };
@@ -93,16 +94,9 @@ export async function createTrip(
     return join ? [] : alertsForNewTrip(trip, user, tz);
   });
 
-  if (join) {
-    // Same checks as every "Ask to join" button. It takes you to the ride.
-    const ask = new FormData();
-    ask.set("myTripId", trip.id);
-    ask.set(join[1] === "pool" ? "poolId" : "targetTripId", join[2]);
-    ask.set("requestNote", String(formData.get("requestNote") ?? ""));
-    await requestToJoin(ask);
-  }
-
-  redirect(`/trips/${trip.id}?posted=1`);
+  // "Join this ride": next is the "Want to ride together?" screen for that
+  // ride, where they can write a note and send the request (the only note box).
+  redirect(join ? `/trips/${trip.id}?posted=1&ask=${join[1]}:${join[2]}` : `/trips/${trip.id}?posted=1`);
 }
 
 /** Every ride you could join right now (up to 10): groups first (they already have people). */

@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow, localTimeString } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, LEAVE_REASONS, poolInclude, ridersIn } from "@/lib/pools";
+import { approvedMembers, approvedTrips, joinClosesAt, LEAVE_REASONS, poolInclude, ridersIn } from "@/lib/pools";
 import { compatibleTrips, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { checkGroup } from "@/lib/matching";
 import { seatsLeft } from "@/lib/vehicle";
@@ -425,6 +425,9 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         </div>
       ) : me?.status === "DECLINED" ? (
         <div className="card text-sm text-stone-600">The organizer declined your request.</div>
+      ) : pool.status === "OPEN" && joinClosesAt(pool) <= new Date() ? (
+        // Its leave time has passed: nobody new can join.
+        <div className="card text-sm text-stone-600">This ride has already left, so it isn&apos;t taking new riders.</div>
       ) : pool.status === "OPEN" ? (
         <JoinPanel
           groupTrips={trips}
