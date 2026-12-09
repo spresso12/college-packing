@@ -1,23 +1,23 @@
 "use client";
-// "Get the app" banner, shown each time someone opens OffCampus in a phone's
-// web browser. OffCampus is a web app, so it can be installed on the home
-// screen and then opens full screen like any other app.
+// "Get the app": one tiny line at the very top, only on the first screen
+// someone sees when they open OffCampus in a phone's web browser. It's gone
+// once they go to another page or close it. OffCampus is a web app, so it can
+// be installed on the home screen and then opens full screen like any other app.
 //   - Android (Chrome, Samsung Internet, Edge): an "Install" button that opens
 //     the phone's own install pop-up.
-//   - iPhone / iPad: Apple doesn't let a website install itself, and the
-//     share menu a website can open has no "Add to Home Screen" (only
-//     Safari's own Share button does). So it shows short steps, with the
-//     same icons Safari uses.
+//   - iPhone / iPad: Apple doesn't let a website install itself (and the
+//     share menu a website can open has no "Add to Home Screen"), so it just
+//     lists Safari's taps: ⋯ › Share › View More › Add to Home Screen.
 //   - Never shown inside the installed app or the iPhone app.
-// Closing it hides it until the next visit (this browser tab only).
-import { useEffect, useState } from "react";
-import { Download, Ellipsis, Share, SquarePlus, X } from "lucide-react";
-import { Ico } from "@/components/icons";
+// Seen once, it doesn't come back until the next visit (this browser tab only).
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { Ellipsis, X } from "lucide-react";
 
 // Chrome's install event (not in TypeScript's built-in types yet).
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-const CLOSED_KEY = "oc-install-banner-closed";
+const SEEN_KEY = "oc-install-banner-seen";
 
 function alreadyAnApp(): boolean {
   const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -32,11 +32,19 @@ function isIPhoneOrIPad(): boolean {
   return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }
 
-function closedThisVisit(): boolean {
+function seenThisVisit(): boolean {
   try {
-    return sessionStorage.getItem(CLOSED_KEY) === "1";
+    return sessionStorage.getItem(SEEN_KEY) === "1";
   } catch {
     return false;
+  }
+}
+
+function markSeen() {
+  try {
+    sessionStorage.setItem(SEEN_KEY, "1");
+  } catch {
+    // Private browsing can block storage: it may show again on the next visit's first page.
   }
 }
 
@@ -45,8 +53,17 @@ export function InstallAppBanner() {
   const [mode, setMode] = useState<"none" | "android" | "ios">("none");
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
 
+  // First screen only: as soon as you go to another page, it's gone.
+  const pathname = usePathname();
+  const firstPath = useRef(pathname);
   useEffect(() => {
-    if (alreadyAnApp() || closedThisVisit()) return;
+    if (pathname !== firstPath.current) setMode("none");
+  }, [pathname]);
+
+  useEffect(() => {
+    if (alreadyAnApp() || seenThisVisit()) return;
+    // This is the first screen of the visit: show it here, and never again this visit.
+    markSeen();
     if (isIPhoneOrIPad()) {
       setMode("ios");
       return;
@@ -71,11 +88,6 @@ export function InstallAppBanner() {
 
   function close() {
     setMode("none");
-    try {
-      sessionStorage.setItem(CLOSED_KEY, "1");
-    } catch {
-      // Private browsing can block storage: it just shows again next page.
-    }
   }
 
   async function install() {
@@ -89,37 +101,27 @@ export function InstallAppBanner() {
 
   if (mode === "none") return null;
 
+  // One small line: doesn't push the page down much or cover anything.
   return (
-    <div className="card mt-4 flex items-start gap-3 text-sm" role="region" aria-label="Get the OffCampus app">
-      <img src="/icon-192.png" alt="" width={44} height={44} className="shrink-0 rounded-xl" />
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold text-stone-900">Get the OffCampus app</p>
+    <div className="flex items-center gap-1.5 py-1 text-xs text-stone-600" role="region" aria-label="Get the OffCampus app">
+      {/* Never cut off: on a narrow phone the steps wrap onto a second short line. */}
+      <p className="min-w-0 flex-1 leading-tight">
         {mode === "android" ? (
           <>
-            <p className="text-stone-600">Put it on your home screen. It opens like a normal app, one tap away.</p>
-            <button type="button" onClick={install} className="btn-primary mt-2 py-2">
-              <Ico as={Download} className="mr-1" />Install
+            Get the app{" "}
+            <button type="button" onClick={install} className="font-semibold text-brand-700 underline">
+              Install
             </button>
           </>
         ) : (
           <>
-            <p className="text-stone-600">Put it on your home screen. It opens like a normal app.</p>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-stone-700">
-              <li>
-                At the bottom of Safari, tap <Ico as={Share} className="mx-0.5" /> <strong>Share</strong>. Don&apos;t see it? Tap{" "}
-                <Ico as={Ellipsis} className="mx-0.5" /> first, then <strong>Share</strong>.
-              </li>
-              <li>
-                Scroll down and tap <Ico as={SquarePlus} className="mx-0.5" /> <strong>Add to Home Screen</strong> (tap{" "}
-                <strong>View More</strong> if it&apos;s not there).
-              </li>
-              <li>Tap <strong>Add</strong>. OffCampus is now on your home screen.</li>
-            </ol>
+            Get the app: <Ellipsis aria-label="the three dots" className="inline size-3 align-[-2px]" /> › Share › View
+            More › Add to Home Screen
           </>
         )}
-      </div>
+      </p>
       <button type="button" onClick={close} className="shrink-0 p-1 text-stone-500" aria-label="Close">
-        <Ico as={X} className="size-5" />
+        <X aria-hidden className="size-3.5" />
       </button>
     </div>
   );
