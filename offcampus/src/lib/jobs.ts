@@ -91,7 +91,7 @@ export async function runScheduledJobs(now: Date = new Date()): Promise<JobSumma
 
   // 6. Finished rides: one short note to everyone. Went well? Nothing to do.
   //    A problem? The link opens "There was a problem" on the ride page
-  //    (late, didn't show up, didn't pay, rude or unsafe). Nobody has to rate.
+  //    (report someone who didn't show up, was late or didn't pay). Nobody has to rate.
   const finished = await prisma.pool.findMany({
     where: { status: "COMPLETED", completedAt: { gte: new Date(now.getTime() - 48 * HOUR) } },
     include: { members: { where: { status: "APPROVED" }, select: { userId: true } } },

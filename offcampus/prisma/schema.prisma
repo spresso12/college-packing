@@ -515,6 +515,8 @@ model PoolMember {
   // When this rider last had the pool chat open (for unread counts in Messages).
   chatReadAt       DateTime?
   chatHiddenAt     DateTime? // I deleted this chat from my list (swipe). It comes back on a new message.
+  // When they were accepted. Their chat starts here (nothing from before they joined).
+  approvedAt       DateTime?
   // In an Uber Split Fare ride: this rider pays the booker back with Venmo,
   // Cash App or Zelle instead, so the booker doesn't add them to Split Fare.
   payDirect        Boolean   @default(false)

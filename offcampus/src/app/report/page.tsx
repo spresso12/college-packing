@@ -2,53 +2,50 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
+import { departureOf } from "@/lib/reliability";
+import { RATING_DAYS, reportWindowOpen } from "@/lib/rides";
+import { formatDayLabel, formatTime } from "@/lib/time";
 import { ReportForm } from "./ReportForm";
-import { Siren } from "lucide-react";
-import { Ico } from "@/components/icons";
 
 export const metadata = { title: "Report · OffCampus" };
 
-// /report?user=<id>&pool=<id>   or   /report?message=<id>
-export default async function ReportPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ user?: string; pool?: string; message?: string }>;
-}) {
+// /report?user=<id>&pool=<id>: report someone you were in a ride with
+// (didn't show up, was late, didn't pay their share).
+export default async function ReportPage({ searchParams }: { searchParams: Promise<{ user?: string; pool?: string }> }) {
   const me = await requireProfile();
-  const { user: userId, pool: poolId, message: messageId } = await searchParams;
+  const { user: userId, pool: poolId } = await searchParams;
+  if (!userId || !poolId || userId === me.id) notFound();
 
-  const message = messageId
-    ? await prisma.message.findFirst({
-        where: { id: messageId, kind: "USER", pool: { schoolId: me.schoolId } },
-        select: { id: true, body: true, poolId: true, sender: { select: { id: true, firstName: true } } },
-      })
-    : null;
-  const target = message?.sender ?? (userId
-    ? await prisma.user.findFirst({ where: { id: userId, schoolId: me.schoolId }, select: { id: true, firstName: true } })
-    : null);
-  if (!target || target.id === me.id) notFound();
+  // Only riders in the same ride.
+  const pool = await prisma.pool.findFirst({
+    where: { id: poolId, schoolId: me.schoolId, members: { some: { userId: me.id, status: "APPROVED" } } },
+    select: { id: true, pickupTime: true, windowStart: true, completedAt: true, members: { where: { userId, status: "APPROVED" }, select: { user: { select: { id: true, firstName: true } } } } },
+  });
+  const target = pool?.members[0]?.user;
+  if (!pool || !target) notFound();
+
+  const leaves = departureOf(pool);
+  const tz = me.school.timezone;
 
   return (
     <div className="space-y-4 pt-4">
       <div>
-        <Link href={poolId || message ? `/pools/${poolId ?? message!.poolId}` : "/board"} className="text-sm text-brand-600">← Back</Link>
+        <Link href={`/pools/${pool.id}`} className="text-sm text-brand-600">← Back to the ride</Link>
         <h1 className="mt-1 text-2xl font-bold">Report {target.firstName}</h1>
-        <p className="text-sm text-stone-600">
-          {target.firstName} won&apos;t be told who reported them.
-        </p>
+        <p className="text-sm text-stone-600">{target.firstName} won&apos;t be told who reported them.</p>
       </div>
-
-      <div className="rounded-2xl bg-red-50 p-3 text-sm text-red-800">
-        <Ico as={Siren} className="mr-1" /><strong>In danger right now?</strong> Call <a href="tel:911" className="font-semibold underline">911</a> first, then
-        report it here.
-      </div>
-
-      {message && (
-        <blockquote className="card border-l-4 border-l-stone-400 text-sm text-stone-700">&ldquo;{message.body}&rdquo;</blockquote>
-      )}
 
       <div className="card">
-        <ReportForm userId={target.id} userName={target.firstName ?? "them"} poolId={poolId ?? message?.poolId ?? ""} messageId={message?.id ?? ""} />
+        {!reportWindowOpen(pool.completedAt) ? (
+          <p className="text-sm text-stone-700">Reports close {RATING_DAYS} days after the ride, so this one can&apos;t be reported anymore.</p>
+        ) : leaves > new Date() ? (
+          <p className="text-sm text-stone-700">
+            You can report {target.firstName} once the ride&apos;s leave time has passed ({formatDayLabel(leaves, tz)},{" "}
+            {formatTime(leaves, tz)}).
+          </p>
+        ) : (
+          <ReportForm userId={target.id} poolId={pool.id} />
+        )}
       </div>
     </div>
   );

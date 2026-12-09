@@ -5,8 +5,14 @@ import { recordReliability } from "@/lib/reliability";
 
 // A pool counts as finished this long after its departure window ends.
 export const COMPLETE_AFTER_HOURS = 3;
-// Riders can rate each other for this many days after the ride.
+// Riders can report each other (didn't show up, late, didn't pay) for this many
+// days after the ride.
 export const RATING_DAYS = 14;
+
+/** True while a ride can still be reported: not yet closed, or closed under RATING_DAYS ago. */
+export function reportWindowOpen(completedAt: Date | null, now = new Date()): boolean {
+  return !completedAt || now.getTime() - completedAt.getTime() < RATING_DAYS * 86_400_000;
+}
 // A share-status link keeps working this long after the departure window.
 export const SHARE_LINK_HOURS = 12;
 

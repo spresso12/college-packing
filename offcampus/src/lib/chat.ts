@@ -39,19 +39,32 @@ function toChatMessage(m: Prisma.MessageGetPayload<{ select: typeof messageSelec
   };
 }
 
-/** Is this user an approved member of this pool (at their school)? */
-export async function isPoolMember(poolId: string, userId: string, schoolId: string): Promise<boolean> {
-  const member = await prisma.poolMember.findFirst({
-    where: { poolId, userId, status: "APPROVED", pool: { schoolId } },
-    select: { id: true },
-  });
-  return Boolean(member);
+/**
+ * Where a rider's chat starts: when they were accepted (or joined, for older
+ * rides). Someone who joins later doesn't see what the group said before.
+ */
+export function chatStartOf(member: { approvedAt: Date | null; joinedAt: Date }): Date {
+  return member.approvedAt ?? member.joinedAt;
 }
 
-/** Messages in a pool, oldest first. `after` = only newer than this time (for polling). */
-export async function listMessages(poolId: string, after?: Date): Promise<ChatMessage[]> {
+/** The time this member's chat starts, or null if they aren't an approved member. */
+export async function chatStartFor(poolId: string, userId: string, schoolId: string): Promise<Date | null> {
+  const member = await prisma.poolMember.findFirst({
+    where: { poolId, userId, status: "APPROVED", pool: { schoolId } },
+    select: { approvedAt: true, joinedAt: true },
+  });
+  return member ? chatStartOf(member) : null;
+}
+
+/**
+ * Messages in a pool, oldest first, from `since` (when this rider got in).
+ * `after` = only newer than this time (for polling).
+ */
+export async function listMessages(poolId: string, since: Date, after?: Date): Promise<ChatMessage[]> {
+  const from = after && after > since ? after : since;
   const rows = await prisma.message.findMany({
-    where: { poolId, ...(after ? { createdAt: { gt: after } } : {}) },
+    // gt after a poll time; gte for the start, so "X joined the pool" shows.
+    where: { poolId, createdAt: after && after > since ? { gt: from } : { gte: from } },
     select: messageSelect,
     orderBy: { createdAt: "asc" },
     take: after ? 100 : undefined,
@@ -134,6 +147,7 @@ export async function inboxFor(userId: string) {
       chatReadAt: true,
       chatHiddenAt: true,
       joinedAt: true,
+      approvedAt: true,
       pool: {
         select: {
           id: true,
@@ -152,14 +166,15 @@ export async function inboxFor(userId: string) {
 
   const rows = await Promise.all(
     memberships.map(async (m) => {
-      const readSince = m.chatReadAt ?? m.joinedAt;
+      const start = chatStartOf(m);
+      const readSince = m.chatReadAt && m.chatReadAt > start ? m.chatReadAt : start;
       const [last, unread] = await Promise.all([
-        prisma.message.findFirst({ where: { poolId: m.pool.id }, orderBy: { createdAt: "desc" }, select: messageSelect }),
+        prisma.message.findFirst({ where: { poolId: m.pool.id, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, select: messageSelect }),
         prisma.message.count({ where: { poolId: m.pool.id, kind: "USER", senderId: { not: userId }, createdAt: { gt: readSince } } }),
       ]);
       // Deleted from my list (swipe)? It stays gone until someone sends a new message.
       const hidden = m.chatHiddenAt !== null && (!last || last.createdAt <= m.chatHiddenAt);
-      return { pool: m.pool, last: last ? toChatMessage(last) : null, unread, hidden, activity: (last?.createdAt ?? m.joinedAt).getTime() };
+      return { pool: m.pool, last: last ? toChatMessage(last) : null, unread, hidden, activity: (last?.createdAt ?? start).getTime() };
     }),
   );
   return rows.filter((r) => !r.hidden).sort((a, b) => b.activity - a.activity);
@@ -174,13 +189,15 @@ export async function unreadChatCount(userId: string): Promise<number> {
 export async function chatSummary(poolId: string, userId: string) {
   const member = await prisma.poolMember.findFirst({
     where: { poolId, userId, status: "APPROVED" },
-    select: { chatReadAt: true, joinedAt: true },
+    select: { chatReadAt: true, joinedAt: true, approvedAt: true },
   });
   if (!member) return null;
+  const start = chatStartOf(member);
+  const readSince = member.chatReadAt && member.chatReadAt > start ? member.chatReadAt : start;
   const [last, unread] = await Promise.all([
-    prisma.message.findFirst({ where: { poolId }, orderBy: { createdAt: "desc" }, select: messageSelect }),
+    prisma.message.findFirst({ where: { poolId, createdAt: { gte: start } }, orderBy: { createdAt: "desc" }, select: messageSelect }),
     prisma.message.count({
-      where: { poolId, kind: "USER", senderId: { not: userId }, createdAt: { gt: member.chatReadAt ?? member.joinedAt } },
+      where: { poolId, kind: "USER", senderId: { not: userId }, createdAt: { gt: readSince } },
     }),
   ]);
   return { last: last ? toChatMessage(last) : null, unread };

@@ -296,13 +296,6 @@ export default async function TripPage({
         />
       )}
 
-      {/* ── Visitor: report (no blocking: you just don't accept someone) ── */}
-      {!isMine && (
-        <Link href={`/report?user=${trip.userId}`} className="block text-center text-sm text-stone-600 underline">
-          Report {trip.user.firstName}
-        </Link>
-      )}
-
       {/* ── Owner: edit ── */}
       {isMine && isActive && (
         <Link href={`/trips/${trip.id}/edit`} className="btn-secondary block w-full text-center">

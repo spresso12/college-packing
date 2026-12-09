@@ -144,11 +144,6 @@ export function PoolChat({ poolId, meId, initialMessages, timeZone, canSend, max
                   {m.senderId !== meId && <p className="text-sm font-semibold text-stone-600">{m.senderName}</p>}
                   <p className="break-words whitespace-pre-wrap">{m.body}</p>
                   <p className={`mt-0.5 text-right text-sm ${m.senderId === meId ? "text-brand-100" : "text-stone-600"}`}>
-                    {m.senderId !== meId && (
-                      <a href={`/report?message=${m.id}`} className="mr-2 underline">
-                        Report
-                      </a>
-                    )}
                     {time(m.createdAt)}
                   </p>
                 </div>

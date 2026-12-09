@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useCallback, useEffect, useRef, useState } from "react";
 import type { HotspotCategory } from "@prisma/client";
 import { checkRides, createTrip, type RideOption, type TripFormState } from "./actions";
 import { updateTrip } from "../[id]/actions";
@@ -55,7 +55,15 @@ type Props = {
   placeLocked?: boolean;
   /** "Good news, Maya!" */
   firstName?: string | null;
+  // "No thanks, post my own ride" was already tapped (restoring a draft).
+  initialPostOwn?: boolean;
+  // Called with everything filled in so far after every change (null = clear),
+  // so NewTripForm can keep it when you switch tabs.
+  onValues?: (values: TripDraft | null) => void;
 };
+
+/** What's filled in so far, saved while you switch tabs (see NewTripForm). */
+export type TripDraft = TripFormValues & { hotspotId?: string; postOwn?: boolean };
 
 /** What the form starts with. Every field is optional. */
 export type TripFormValues = {
@@ -78,6 +86,7 @@ export type TripFormValues = {
 
 export function TripForm({
   hotspots, campusSpots, campusLabel, canWomenOnly, hasGender, payApps, payAppsText, today, maxDate, initialHotspotId, initial, editTripId, placeLocked, firstName,
+  initialPostOwn, onValues,
 }: Props) {
   const editing = Boolean(editTripId);
   const [state, formAction, pending] = useActionState<TripFormState, FormData>(editing ? updateTrip : createTrip, undefined);
@@ -102,9 +111,9 @@ export function TripForm({
   // right here. If not, the rest of the form opens so you can post yours.
   const formRef = useRef<HTMLFormElement>(null);
   const [changes, setChanges] = useState(0); // bumps on every edit, to re-check
-  const [rides, setRides] = useState<{ ready: boolean; options: RideOption[] } | null>(null);
+  const [rides, setRides] = useState<{ ready: boolean; options: RideOption[]; problem?: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  const [postOwn, setPostOwn] = useState(false); // "No thanks, post my own ride"
+  const [postOwn, setPostOwn] = useState(initialPostOwn ?? false); // "No thanks, post my own ride"
   // Your terminal (airports): starts over when you pick another airport.
   const [terminal, setTerminal] = useState(initial?.airportTerminal ?? "");
   const destinationId = destination?.kind === "hotspot" ? destination.hotspot.id : "";
@@ -135,6 +144,35 @@ export function TripForm({
     };
   }, [editing, destination, direction, changes]);
 
+  // Hand what's filled in so far to onValues after every change.
+  useEffect(() => {
+    if (!onValues || !formRef.current) return;
+    const f = new FormData(formRef.current);
+    const text = (key: string) => {
+      const v = f.get(key);
+      return typeof v === "string" && v !== "" ? v : undefined;
+    };
+    const num = (key: string) => (text(key) === undefined ? undefined : Number(text(key)));
+    onValues({
+      direction,
+      hotspotId: destination?.kind === "hotspot" ? destination.hotspot.id : undefined,
+      place: destination?.kind === "place" ? destination.place : undefined,
+      date: text("date"),
+      earliest: text("earliest"),
+      latest: text("latest"),
+      partySize: num("partySize"),
+      largeBags: num("largeBags"),
+      smallBags: num("smallBags"),
+      airportTerminal: terminal || undefined,
+      campusSpotId,
+      campusSpotNote: text("campusSpotNote"),
+      notes: text("notes"),
+      sameGenderOnly: f.has("sameGenderOnly"),
+      appSplitOnly: f.has("appSplitOnly"),
+      postOwn,
+    });
+  }, [onValues, changes, direction, destination, terminal, campusSpotId, postOwn]);
+
   const found = rides?.ready ? rides.options : [];
   // The rest of the form (bags, terminal, notes...): always when editing;
   // when posting, once we know there's no ride to join (or you chose your own).
@@ -147,6 +185,7 @@ export function TripForm({
     const data = new FormData(event.currentTarget);
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     data.set("intent", button?.value || "post");
+    onValues?.(null); // sent: forget the saved draft (it's saved again if you edit after an error)
     startTransition(() => formAction(data));
   }
 
@@ -281,7 +320,7 @@ export function TripForm({
       {isAirport && terminals.length > 0 && (
         <div>
           <label className="label" htmlFor="airportTerminal">
-            {direction === "FROM_CAMPUS" ? "Which terminal are you flying from?" : "Which terminal are you arriving at?"}
+            {direction === "FROM_CAMPUS" ? "Which terminal are you flying from?" : "Which terminal are you leaving from?"}
           </label>
           <select
             id="airportTerminal"
@@ -295,7 +334,7 @@ export function TripForm({
             {terminals.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
           {direction === "TO_CAMPUS" && !(terminal && destination?.kind === "hotspot" && destination.hotspot.terminalSpots[terminal]) && (
-            <p className="hint">You&apos;ll meet the others at this terminal, so you only see riders arriving there too.</p>
+            <p className="hint">You&apos;ll meet the others at this terminal, so you only see riders leaving from there too.</p>
           )}
           {/* The exact sign everyone at this terminal meets at. */}
           {direction === "TO_CAMPUS" && terminal && destination?.kind === "hotspot" && destination.hotspot.terminalSpots[terminal] && (
@@ -305,7 +344,7 @@ export function TripForm({
               </p>
               <p className="mt-0.5 text-stone-700">{destination.hotspot.terminalSpots[terminal].note}</p>
               <p className="mt-1 text-stone-600">{FIND_EACH_OTHER}</p>
-              <p className="mt-1 text-stone-600">You only see riders arriving at {terminal} too.</p>
+              <p className="mt-1 text-stone-600">You only see riders leaving from {terminal} too.</p>
             </div>
           )}
         </div>
@@ -386,8 +425,13 @@ export function TripForm({
       {!editing && destination && (
         <section aria-live="polite" className="space-y-3">
           {!rides?.ready ? (
-            <p className="rounded-xl bg-stone-50 p-3 text-sm text-stone-600">
-              {checking ? "Looking for rides going your way…" : "Fill in when you can leave to see rides going your way."}
+            <p className={`rounded-xl p-3 text-sm ${!checking && rides?.problem ? "bg-amber-50 text-amber-900" : "bg-stone-50 text-stone-600"}`}>
+              {/* What still needs fixing before we can look (the same check as posting). */}
+              {checking
+                ? "Looking for rides going your way…"
+                : rides?.problem
+                  ? `To see rides going your way: ${rides.problem}`
+                  : "Fill in when you can leave to see rides going your way."}
             </p>
           ) : found.length > 0 ? (
             <div className="space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
@@ -579,5 +623,61 @@ export function TripForm({
 
       {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
     </form>
+  );
+}
+
+// ── New ride form that remembers what you typed ──
+// If you switch to another tab (My trips, Messages) and come back, the form
+// is filled in the way you left it. It's kept in this browser tab only
+// (sessionStorage), for up to DRAFT_HOURS, and forgotten once you post.
+const DRAFT_KEY = "oc-new-ride-draft";
+const DRAFT_HOURS = 12;
+
+export function NewTripForm({ restoreDraft, ...props }: Props & { restoreDraft: boolean }) {
+  const [draft, setDraft] = useState<TripDraft | null>(null);
+  const [ready, setReady] = useState(false); // checked for a saved draft yet?
+
+  useEffect(() => {
+    try {
+      const raw = restoreDraft ? sessionStorage.getItem(DRAFT_KEY) : null;
+      const saved = raw ? (JSON.parse(raw) as TripDraft & { savedAt: number }) : null;
+      if (saved && Date.now() - saved.savedAt < DRAFT_HOURS * 3600_000) {
+        const { savedAt: _savedAt, ...values } = saved;
+        // A day that's already over starts fresh (the times went with it).
+        if (values.date && values.date < props.today) {
+          delete values.date;
+          delete values.earliest;
+          delete values.latest;
+        }
+        setDraft(values);
+      }
+    } catch {
+      // Storage blocked or bad data: just start with an empty form.
+    }
+    setReady(true);
+  }, [restoreDraft, props.today]);
+
+  const save = useCallback((values: TripDraft | null) => {
+    try {
+      if (values) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ ...values, savedAt: Date.now() }));
+      else sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // Not saved: the form still works, it just won't be remembered.
+    }
+  }, []);
+
+  // Drop empty values so they don't hide the form's own defaults.
+  const restored = draft ? Object.fromEntries(Object.entries(draft).filter(([, v]) => v !== undefined)) : {};
+  return (
+    <TripForm
+      // A new key starts the form over with the restored values.
+      key={draft ? "restored" : "fresh"}
+      {...props}
+      initialHotspotId={draft?.hotspotId ?? props.initialHotspotId}
+      initial={{ ...props.initial, ...restored }}
+      initialPostOwn={draft?.postOwn}
+      // Only save once we've looked for a saved draft, so it isn't overwritten first.
+      onValues={ready ? save : undefined}
+    />
   );
 }

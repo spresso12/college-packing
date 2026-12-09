@@ -168,7 +168,7 @@ export const MATCH_FAILURE_MESSAGES: Record<MatchFailure, string> = {
   different_school: "That trip is at a different school.",
   different_direction: "You're going in opposite directions.",
   different_destination: "Your destinations are too far apart to share a ride.",
-  different_terminal: "You're arriving at different terminals, so you can't meet up.",
+  different_terminal: "You're at different terminals, so you can't meet up.",
   no_time_overlap: `Your departure windows don't overlap by at least ${MIN_OVERLAP_MINUTES} minutes.`,
   too_many_people: "There wouldn't be enough seats for everyone.",
   too_much_luggage: "All the luggage wouldn't fit in one car.",

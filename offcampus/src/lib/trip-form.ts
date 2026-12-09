@@ -69,7 +69,7 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
       return {
         error:
           input.direction === "TO_CAMPUS"
-            ? "Pick the terminal you're arriving at. That's where you'll meet."
+            ? "Pick the terminal you're leaving from. That's where you'll meet."
             : "Pick the terminal you're flying from.",
       };
     }

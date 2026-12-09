@@ -5,7 +5,7 @@
 // works on Vercel without a websocket server. Only approved pool members get in.
 import { NextResponse } from "next/server";
 import { getCurrentUser, isProfileComplete } from "@/lib/session";
-import { chatNotifications, isPoolMember, listMessages, markChatRead, sendMessage } from "@/lib/chat";
+import { chatNotifications, chatStartFor, listMessages, markChatRead, sendMessage } from "@/lib/chat";
 import { queueNotifications } from "@/lib/notify";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -16,10 +16,11 @@ async function memberOrError(poolId: string) {
   if (user.status === "SUSPENDED" || user.status === "BANNED") {
     return { error: NextResponse.json({ error: "Your account can't use chat." }, { status: 403 }) };
   }
-  if (!(await isPoolMember(poolId, user.id, user.schoolId))) {
+  const since = await chatStartFor(poolId, user.id, user.schoolId);
+  if (!since) {
     return { error: NextResponse.json({ error: "Only riders in this pool can see the chat." }, { status: 403 }) };
   }
-  return { user };
+  return { user, since };
 }
 
 export async function GET(request: Request, { params }: Ctx) {
@@ -33,7 +34,7 @@ export async function GET(request: Request, { params }: Ctx) {
 
   // The chat is open on their screen: it's all read now (for the Messages tab).
   await markChatRead(id, check.user.id);
-  return NextResponse.json({ messages: await listMessages(id, after) });
+  return NextResponse.json({ messages: await listMessages(id, check.since, after) });
 }
 
 export async function POST(request: Request, { params }: Ctx) {

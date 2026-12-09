@@ -41,10 +41,11 @@ const MAX_ACTIVE_TRIPS = 10;
  */
 export async function checkRides(
   formData: FormData,
-): Promise<{ ready: boolean; options: RideOption[] }> {
+): Promise<{ ready: boolean; options: RideOption[]; problem?: string }> {
   const user = await requireProfile();
   const result = await readTripForm(formData, user);
-  if ("error" in result) return { ready: false, options: [] }; // not filled in enough yet
+  // Not ready yet: say exactly what's missing or wrong (e.g. too many bags for one car).
+  if ("error" in result) return { ready: false, options: [], problem: result.error };
   return { ready: true, options: await ridesGoingMyWay(result.data, user) };
 }
 

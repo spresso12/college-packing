@@ -10,7 +10,7 @@ import { requireProfile } from "@/lib/session";
 import { approvedMembers, poolInclude } from "@/lib/pools";
 import { blockedUserIds, routeLabel } from "@/lib/trips";
 import { formatDayLabel, formatTime } from "@/lib/time";
-import { listMessages, markChatRead, MAX_MESSAGE_LENGTH } from "@/lib/chat";
+import { chatStartOf, listMessages, markChatRead, MAX_MESSAGE_LENGTH } from "@/lib/chat";
 import { meetOpensAt } from "@/lib/meetup";
 import { Avatar } from "@/components/Avatar";
 import { Ico } from "@/components/icons";
@@ -26,12 +26,14 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
   const pool = await prisma.pool.findFirst({ where: { id, schoolId: user.schoolId }, include: poolInclude });
   if (!pool) notFound();
   // Not in this ride (yet)? Show the ride instead, where you can ask to join.
-  if (!pool.members.some((m) => m.userId === user.id && m.status === "APPROVED")) redirect(`/pools/${pool.id}`);
+  const me = pool.members.find((m) => m.userId === user.id && m.status === "APPROVED");
+  if (!me) redirect(`/pools/${pool.id}`);
   const members = approvedMembers(pool);
   const blocked = await blockedUserIds(user.id);
   if (members.some((m) => blocked.includes(m.userId))) notFound();
 
-  const messages = await listMessages(pool.id);
+  // Only from when I got in: earlier messages were the group's before I joined.
+  const messages = await listMessages(pool.id, chatStartOf(me));
   await markChatRead(pool.id, user.id); // you're reading it now
 
   const { from, to } = routeLabel(pool.direction, pool.placeName, user.school.shortName);

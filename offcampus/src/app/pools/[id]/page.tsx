@@ -21,8 +21,7 @@ import { RideDonePanel } from "./RideDonePanel";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
-import { reportNoShow } from "../ride-actions";
-import { completeFinishedPools, RATING_DAYS } from "@/lib/rides";
+import { completeFinishedPools, reportWindowOpen } from "@/lib/rides";
 import { cancelType, departureOf, FLIGHT_DELAY_FREE_TIMES, FLIGHT_DELAY_WINDOW_DAYS, freeFlightDelaysLeft, RELIABILITY_DELTAS } from "@/lib/reliability";
 import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
@@ -87,18 +86,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const chat = isMember ? await chatSummary(pool.id, user.id) : null;
 
   // After the ride, problems can be reported for RATING_DAYS days.
-  const reportOpen = Boolean(pool.completedAt && Date.now() - pool.completedAt.getTime() < RATING_DAYS * 86_400_000);
-  // Riders already reported late / not paying on this ride (counted once each).
-  const unpaidReported = new Set(
-    isDone
-      ? (await prisma.reliabilityEvent.findMany({ where: { poolId: pool.id, type: "UNPAID_SHARE" }, select: { userId: true } })).map((e) => e.userId)
-      : [],
-  );
-  const lateReported = new Set(
-    isDone
-      ? (await prisma.reliabilityEvent.findMany({ where: { poolId: pool.id, type: "LATE_ARRIVAL" }, select: { userId: true } })).map((e) => e.userId)
-      : [],
-  );
+  const reportOpen = Boolean(pool.completedAt) && reportWindowOpen(pool.completedAt);
 
   // What leaving would cost me right now.
   const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
@@ -206,30 +194,12 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                 <p className="text-sm text-stone-600">Can pay with: {payAppNames(m.user.payApps)}</p>
               )}
               {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
-              {/* Other members: report, or say they never showed up */}
-              {isMember && m.userId !== user.id && (
-                <div className="mt-1 flex flex-wrap gap-3 text-sm">
-                  <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="text-stone-600 underline">Report</Link>
-                  {/* Hidden once they've checked in at the meeting spot or confirmed pickup. */}
-                  {(isLive || isDone) && started && !m.noShowAt && !m.pickupConfirmedAt && !m.atMeetingSpotAt && (
-                    <details className="w-full">
-                      <summary className="cursor-pointer text-red-600 underline">Didn&apos;t show up</summary>
-                      <form action={reportNoShow} className="mt-2 space-y-2">
-                        <input type="hidden" name="poolId" value={pool.id} />
-                        <input type="hidden" name="memberId" value={m.id} />
-                        <textarea
-                          name="note"
-                          maxLength={500}
-                          rows={2}
-                          className="input"
-                          placeholder="What happened? (optional)"
-                          aria-label="What happened"
-                        />
-                        <button type="submit" className="btn-secondary py-1.5 text-sm text-red-700">Report no-show</button>
-                      </form>
-                    </details>
-                  )}
-                </div>
+              {/* Other riders: report them once the ride's leave time has passed
+                  (didn't show up, was late, didn't pay; see /report). */}
+              {isMember && m.userId !== user.id && started && reportWindowOpen(pool.completedAt) && (
+                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="mt-1 inline-block text-sm text-stone-600 underline">
+                  Report {m.user.firstName}
+                </Link>
               )}
             </div>
           </div>
@@ -401,7 +371,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
 
           {isLive && <MeetPanel pool={pool} meId={user.id} timeZone={tz} />}
 
-          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} lateReported={lateReported} unpaidReported={unpaidReported} />}
+          {isDone && <RideDonePanel pool={pool} meId={user.id} open={reportOpen} />}
 
 
           {/* The group chat opens as its own full-screen page. */}

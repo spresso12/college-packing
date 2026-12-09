@@ -160,7 +160,7 @@ export async function requestToJoin(formData: FormData) {
         placeLng: target.placeLng,
         windowStart: target.earliestDeparture,
         windowEnd: target.latestDeparture,
-        members: { create: { userId: target.userId, tripId: target.id, status: "APPROVED" } },
+        members: { create: { userId: target.userId, tripId: target.id, status: "APPROVED", approvedAt: new Date() } },
       },
     });
     await syncPool(prisma, created.id);
@@ -250,7 +250,8 @@ export async function respondToRequest(formData: FormData) {
 
   // All-or-nothing: either every step below happens, or none does.
   await prisma.$transaction(async (tx) => {
-    await tx.poolMember.update({ where: { id: member.id }, data: { status: "APPROVED" } });
+    // approvedAt: their chat starts now, without the group's earlier messages.
+    await tx.poolMember.update({ where: { id: member.id }, data: { status: "APPROVED", approvedAt: new Date() } });
     // Their trip leaves any other pool or pending request.
     await removeTripFromPools(tx, trip.id, pool.id);
     await syncPool(tx, pool.id);

@@ -1,14 +1,13 @@
 // Reliability score: 0–100, starts at 100. Other students see it next to your
 // name ("Maya 98/100"), or "Reliability: New rider" until you've finished a ride.
 //
-// Only someone who actually rode with you can lower it. They pick what
-// happened (never a number); the app applies a fixed amount:
-//   Reported as late by another rider .......... −20
-//   Reported as a no-show by another rider ..... −50
-//   Booker reports you never paid your share ... −100 (restored if they confirm later)
+// Only someone who actually rode with you can lower it, by reporting you on
+// /report after the ride. They pick what happened (never a number); the app
+// applies a fixed amount:
+//   Reported as late ............................ −20
+//   Reported as not showing up .................. −50
+//   Reported as not paying your share ........... −100 (score goes to 0)
 //   Finish a ride ............................... +2  (helps you recover)
-// Rude or unsafe behavior goes to moderators as a report: it doesn't change
-// the score (it isn't about reliability), but they can suspend the account.
 //   Leaving a ride 3+ hours before .............. free
 //   Leaving a ride less than 3 hours before ..... −10
 //   ...because your flight back is delayed ...... free, 2 times every 90 days

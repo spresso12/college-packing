@@ -8,7 +8,7 @@ import { addDays, defaultTripWindow, isDateString, isTimeString, localDateString
 import { MAX_DAYS_AHEAD } from "@/lib/trip-rules";
 import { prisma } from "@/lib/db";
 import type { requireProfile } from "@/lib/session";
-import { TripForm, type CampusSpotOption, type HotspotOption } from "./TripForm";
+import { NewTripForm, type CampusSpotOption, type HotspotOption } from "./TripForm";
 
 /** Optional starting values from a link, e.g. /board?to=sfo&date=2026-12-12. */
 export type NewRideParams = { to?: string; dir?: string; date?: string; earliest?: string; latest?: string };
@@ -45,7 +45,9 @@ export async function NewRideForm({ user, params }: { user: Awaited<ReturnType<t
   const linkHasTimes = earliest && isTimeString(earliest) && latest && isTimeString(latest);
 
   return (
-    <TripForm
+    <NewTripForm
+      // Picks up where you left off, unless a link says what to fill in.
+      restoreDraft={!to && !dir && !date && !earliest && !latest}
       hotspots={options}
       campusSpots={campusSpots}
       payApps={user.payApps}

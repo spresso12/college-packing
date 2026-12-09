@@ -7,7 +7,6 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
 import { chatNotifications, postSystemMessage, sendMessage } from "@/lib/chat";
-import { flagIfRepeated, recordReliability } from "@/lib/reliability";
 import { newShareToken } from "@/lib/rides";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { FIND_ME_MAX, meetOpensAt } from "@/lib/meetup";
@@ -145,95 +144,5 @@ export async function stopSharing(formData: FormData) {
   const poolId = String(formData.get("poolId") ?? "");
   const member = await myMembership(user, poolId);
   await prisma.poolMember.update({ where: { id: member.id }, data: { shareToken: null } });
-  stay(poolId);
-}
-
-/** Report that another rider never showed up (−50 reliability). Once the window has started. */
-export async function reportNoShow(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const targetId = String(formData.get("memberId") ?? "");
-  const me = await myMembership(user, poolId);
-  if (me.pool.windowStart > new Date()) back(poolId, "#riders", "noshow_early");
-
-  const target = await prisma.poolMember.findFirst({
-    where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
-    include: { user: { select: { firstName: true } } },
-  });
-  if (!target) return stay(poolId);
-  if (target.noShowAt || target.pickupConfirmedAt || target.atMeetingSpotAt) {
-    back(poolId, "#riders", target.pickupConfirmedAt || target.atMeetingSpotAt ? "noshow_checked_in" : undefined);
-  }
-  // Optional: what happened. Only moderators see it.
-  const note = String(formData.get("note") ?? "").trim().slice(0, 500);
-
-  await prisma.$transaction(async (tx) => {
-    await tx.poolMember.update({ where: { id: target.id }, data: { noShowAt: new Date() } });
-    await recordReliability(tx, target.userId, poolId, "NO_SHOW");
-    await flagIfRepeated(tx, target.userId, "NO_SHOW");
-    // Also put it in the moderator queue, so a wrong report can be undone.
-    await tx.report.create({
-      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "NO_SHOW", details: note || "Reported from the pool page." },
-    });
-    await postSystemMessage(tx, poolId, user.id, `${user.firstName} reported that ${target.user.firstName} didn't show up`);
-  });
-  stay(poolId);
-}
-
-/**
- * Report that another rider was late to the meeting spot (−20 reliability).
- * Counted once per rider per ride, however many people report it, and not on
- * top of a no-show. Moderators see it and can undo it.
- */
-export async function reportLate(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const targetId = String(formData.get("memberId") ?? "");
-  const me = await myMembership(user, poolId);
-  if (me.pool.windowStart > new Date()) back(poolId, "#rate");
-
-  const target = await prisma.poolMember.findFirst({
-    where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
-  });
-  if (!target || target.noShowAt) return stay(poolId);
-  const already = await prisma.reliabilityEvent.count({ where: { userId: target.userId, poolId, type: "LATE_ARRIVAL" } });
-  if (already > 0) return stay(poolId);
-
-  await prisma.$transaction(async (tx) => {
-    await recordReliability(tx, target.userId, poolId, "LATE_ARRIVAL");
-    await tx.report.create({
-      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "OTHER", details: "Late to the meeting spot (reported after the ride)." },
-    });
-  });
-  stay(poolId);
-}
-
-
-/**
- * After the ride: "they didn't pay their share". OffCampus doesn't handle
- * money (riders pay each other back with Venmo, Zelle, Cash App or Uber Split
- * Fare), so any rider in the ride can say so. It counts once per rider per
- * ride (-100 reliability) and our team sees it in admin reports.
- */
-export async function reportUnpaid(formData: FormData) {
-  const user = await requireProfile();
-  const poolId = String(formData.get("poolId") ?? "");
-  const targetId = String(formData.get("memberId") ?? "");
-  const me = await myMembership(user, poolId);
-  if (me.pool.windowStart > new Date()) back(poolId, "#rate");
-
-  const target = await prisma.poolMember.findFirst({
-    where: { id: targetId, poolId, status: "APPROVED", userId: { not: user.id } },
-  });
-  if (!target || target.noShowAt) return stay(poolId);
-  const already = await prisma.reliabilityEvent.count({ where: { userId: target.userId, poolId, type: "UNPAID_SHARE" } });
-  if (already > 0) return stay(poolId);
-
-  await prisma.$transaction(async (tx) => {
-    await recordReliability(tx, target.userId, poolId, "UNPAID_SHARE");
-    await tx.report.create({
-      data: { schoolId: user.schoolId, reporterId: user.id, targetUserId: target.userId, poolId, reason: "OTHER", details: "Didn't pay their share (reported after the ride)." },
-    });
-  });
   stay(poolId);
 }

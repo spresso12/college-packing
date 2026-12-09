@@ -20,8 +20,6 @@ export const POOL_ERRORS: Record<string, string> = {
   // The car (older XL rides only)
   // Ride day and after
   checkin_early: "Check-ins open an hour before the ride.",
-  noshow_early: "You can report a no-show once the ride's time window has started.",
-  noshow_checked_in: "They checked in, so they can't be reported as a no-show. Use Report if something's wrong.",
   not_here: "Check in at the meeting spot from 1 hour before the ride.",
   rating_closed: "Ratings close 14 days after the ride.",
   trip_gone: "That trip is no longer open, so the request was closed.",
