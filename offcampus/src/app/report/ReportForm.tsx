@@ -1,6 +1,7 @@
 "use client";
 // Report someone you rode with. Only reliability problems, each with a fixed
-// change to their reliability score (the server applies it: safety/actions.ts).
+// change to their reliability score that nobody is shown (the server applies
+// it: safety/actions.ts).
 import { startTransition, useActionState } from "react";
 import { submitReport, type ReportState } from "@/app/safety/actions";
 import { REPORT_TYPES, type ReportType } from "@/lib/report-rules";
@@ -28,10 +29,8 @@ export function ReportForm({ userId, poolId, choices }: Props) {
           <label key={value} className="flex items-start gap-2 rounded-xl border border-stone-200 p-3 text-sm">
             {/* Only one choice (someone who left)? It's picked already. */}
             <input type="radio" name="reason" value={value} required defaultChecked={choices.length === 1} className="mt-1" />
-            <span>
-              <span className="font-medium text-stone-900">{REPORT_TYPES[value].label}</span>
-              <span className="block text-stone-600">{REPORT_TYPES[value].hint}</span>
-            </span>
+            {/* No point amounts here: nobody is told what each one costs. */}
+            <span className="font-medium text-stone-900">{REPORT_TYPES[value].label}</span>
           </label>
         ))}
       </fieldset>

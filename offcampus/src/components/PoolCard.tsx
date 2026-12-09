@@ -38,7 +38,11 @@ export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember
   // The status, in plain words, always with the seats left so nobody thinks a
   // ride is full when it isn't. (OffCampus doesn't book cars, so no "Booked".)
   const seatsText = seats > 0 ? `${seats} seat${seats === 1 ? "" : "s"} open` : "Full";
-  const status = isMember ? (
+  // Past its leave time the group is on its way (it's marked finished a little later).
+  const onTheWay = ["OPEN", "FULL", "BOOKED"].includes(pool.status) && (pool.pickupTime ?? pool.windowEnd) <= new Date();
+  const status = isMember && onTheWay ? (
+    <StatusChip tone="good">On the way</StatusChip>
+  ) : isMember ? (
     <StatusChip tone="good">Matched · {seatsText}</StatusChip>
   ) : requested ? (
     <StatusChip tone="waiting">Request sent</StatusChip>
@@ -71,7 +75,7 @@ export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember
           </div>
           <p className="truncate text-stone-600">
             <PeopleWithScores people={others} includesMe={Boolean(meId && isMember)} />
-            {isMember && seats > 0 && ` · ${seats} seat${seats === 1 ? "" : "s"} left`}
+            {isMember && !onTheWay && seats > 0 && ` · ${seats} seat${seats === 1 ? "" : "s"} left`}
           </p>
         </div>
       </div>

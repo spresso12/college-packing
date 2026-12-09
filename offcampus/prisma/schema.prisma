@@ -543,6 +543,8 @@ model PoolMember {
   arrivedAt         DateTime?
 
   leftAt    DateTime?
+  // Why they left (a LEAVE_REASONS key). "flight_delayed" isn't their fault: nobody can rate it.
+  leaveReason String?
   joinedAt  DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

@@ -316,7 +316,7 @@ export async function leavePool(formData: FormData) {
       return;
     }
     // No points here: the riders still in the ride can rate it (see leftRideEmail).
-    await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
+    await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date(), leaveReason: reasonKey } });
     await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
     if (member.tripId && !unlisted) {
@@ -393,7 +393,7 @@ export async function leavePool(formData: FormData) {
               userId: newOrganizer,
               type: "POOL_UPDATED" as const,
               title: `You're now the organizer of your ride to ${pool.placeName}`,
-              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}\n\nDid ${name} leave at the last minute? You can rate their reliability on the ride page.`,
+              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}${reasonKey === "flight_delayed" ? "" : `\n\nDid ${name} leave at the last minute? You can rate their reliability on the ride page.`}`,
               url: `/pools/${poolId}`,
             }]
           : []),
@@ -410,6 +410,7 @@ export async function leavePool(formData: FormData) {
             spot: pool.pickupSpot,
             why: `They said: \u201c${reason.label}.\u201d`,
             ridersLeft: pool.members.length,
+            canRate: reasonKey !== "flight_delayed", // a changed flight isn't their fault
           }),
         }),
         // People waiting on a request: the ride changed, so they know before they're accepted.

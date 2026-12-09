@@ -163,7 +163,10 @@ export async function syncPool(db: Db, poolId: string) {
       // window, rounded to 15 minutes) unless the organizer chose one. If the
       // organizer's time no longer fits the window, the app takes over again.
       // Once booked, the time stays put.
-      ...(pool.status === "BOOKED"
+      // Once the leave time has passed, the ride has left: the time stays put
+      // (otherwise someone leaving at 5:10 would move a 5:00 ride to 5:15 and
+      // put it back in Rides for others to join).
+      ...(pool.status === "BOOKED" || (pool.pickupTime && pool.pickupTime <= new Date())
         ? {}
         : pool.pickupTimeAuto || pickupOutsideWindow(pool.pickupTime, window)
           ? { pickupTime: autoPickupTime(window), pickupTimeAuto: true }
@@ -226,10 +229,11 @@ export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: s
 
 /**
  * The email to the riders still in a ride when someone leaves it: who left
- * and why, what happens now, and a button to rate their reliability. Leaving
- * doesn't lower anyone's score by itself: the riders left behind decide
- * ("Left at the last minute" on /report). The person who left never sees who
- * rated them or how many points it cost.
+ * and why, what happens now, and (unless it wasn't their fault) a button to
+ * rate their reliability. Leaving doesn't lower anyone's score by itself: the
+ * riders left behind decide ("Left at the last minute" on /report). A changed
+ * or delayed flight isn't their fault, so there's nothing to rate. The person
+ * who left never sees who rated them or how many points it cost.
  */
 export function leftRideEmail(o: {
   name: string; // who left
@@ -241,6 +245,7 @@ export function leftRideEmail(o: {
   spot: string | null; // the meeting spot, if set
   why: string; // e.g. 'They said: "My plans changed."'
   ridersLeft: number; // riders still in the ride
+  canRate: boolean; // false when it wasn't their fault (their flight changed)
 }) {
   return {
     title: `${o.name} left your ride to ${o.placeName}`,
@@ -249,9 +254,11 @@ export function leftRideEmail(o: {
       o.ridersLeft >= 2
         ? `What now: the rest of you still meet${o.spot ? ` at ${o.spot}` : ""} at ${o.time} and go together.`
         : "What now: you're the only one left. Your ride stays open, so someone new can join, or you can look for another ride.",
-      `Did ${o.name} leave at the last minute? Tap below to rate their reliability. They won't see who rated them.`,
-    ].join("\n\n"),
-    url: `/report?user=${o.leaverId}&pool=${o.poolId}`,
+      o.canRate ? `Did ${o.name} leave at the last minute? Tap below to rate their reliability. They won't see who rated them.` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    url: o.canRate ? `/report?user=${o.leaverId}&pool=${o.poolId}` : `/pools/${o.poolId}`,
   };
 }
 

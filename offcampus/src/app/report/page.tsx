@@ -28,7 +28,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       completedAt: true,
       members: {
         where: { userId: { in: [me.id, userId] }, status: { in: ["APPROVED", "LEFT"] } },
-        select: { userId: true, status: true, leftAt: true, user: { select: { id: true, firstName: true } } },
+        select: { userId: true, status: true, leftAt: true, leaveReason: true, user: { select: { id: true, firstName: true } } },
       },
     },
   });

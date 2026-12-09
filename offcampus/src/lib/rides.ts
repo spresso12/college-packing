@@ -4,8 +4,10 @@ import { prisma } from "@/lib/db";
 import { recordReliability } from "@/lib/reliability";
 import { queueNotifications, type NewNotification } from "@/lib/notify";
 
-// A pool counts as finished this long after its departure window ends.
-export const COMPLETE_AFTER_HOURS = 3;
+// A ride counts as finished this long after it leaves (its leave time, or the
+// end of its window if it never got one). Nobody has to tap anything: the
+// drive itself takes about an hour, so 2 hours later it's surely over.
+export const COMPLETE_AFTER_HOURS = 2;
 // Riders can report each other (didn't show up, late, didn't pay) for this many
 // days after the ride.
 export const RATING_DAYS = 14;
@@ -21,17 +23,27 @@ export const SHARE_LINK_HOURS = 12;
  * Closes rides once they've left, then finishes them.
  *   1. Leave time passed: nobody new can join, so requests still waiting are
  *      closed (and told), and a ride with only one person left is cancelled.
- *   2. A while later (COMPLETE_AFTER_HOURS after the window): pools with 2+
+ *   2. COMPLETE_AFTER_HOURS after the leave time: pools with 2+
  *      riders become COMPLETED and each rider who showed up gets +2
  *      reliability; pools that never filled are CANCELLED.
  * Run by the scheduled jobs (src/lib/jobs.ts), and also when someone opens
  * "My trips" or a pool page so they never see a stale ride.
  */
+/** When a ride counts as finished (see COMPLETE_AFTER_HOURS). */
+export function finishesAt(ride: { pickupTime: Date | null; windowEnd: Date }): Date {
+  return new Date((ride.pickupTime ?? ride.windowEnd).getTime() + COMPLETE_AFTER_HOURS * 3600_000);
+}
+
 export async function completeFinishedPools(schoolId: string) {
   await closeDepartedPools(schoolId);
   const cutoff = new Date(Date.now() - COMPLETE_AFTER_HOURS * 3600_000);
   const finished = await prisma.pool.findMany({
-    where: { schoolId, status: { in: ["OPEN", "FULL", "BOOKED"] }, windowEnd: { lt: cutoff } },
+    where: {
+      schoolId,
+      status: { in: ["OPEN", "FULL", "BOOKED"] },
+      // Left at least COMPLETE_AFTER_HOURS ago.
+      OR: [{ pickupTime: { lt: cutoff } }, { pickupTime: null, windowEnd: { lt: cutoff } }],
+    },
     include: { members: { where: { status: "APPROVED" } } },
     take: 50,
   });

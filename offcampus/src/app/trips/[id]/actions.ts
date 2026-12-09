@@ -66,6 +66,7 @@ export async function cancelTrip(formData: FormData) {
           spot: pool.pickupSpot,
           why: "They cancelled their trip.",
           ridersLeft: pool.members.length - 1, // they're still counted here
+          canRate: true,
         }),
       }),
     );

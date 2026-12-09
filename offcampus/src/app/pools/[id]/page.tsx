@@ -21,8 +21,8 @@ import { RideDonePanel } from "./RideDonePanel";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
-import { completeFinishedPools, reportWindowOpen } from "@/lib/rides";
-import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
+import { completeFinishedPools, finishesAt, reportWindowOpen } from "@/lib/rides";
+import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
 import { payAppNames } from "@/lib/profile-options";
@@ -54,6 +54,10 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   // An airport ride, either way (a changed or delayed flight is a reason to leave).
   const isAirport = pool.hotspot?.category === "AIRPORT";
   const started = pool.windowStart <= new Date();
+  // Its leave time has passed: the group is on its way (or should be). It
+  // counts as finished on its own a little later (finishesAt), so nobody has
+  // to tap "We're done".
+  const onTheWay = isLive && (pool.pickupTime ?? pool.windowEnd) <= new Date();
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
   const trips = approvedTrips(pool);
@@ -106,7 +110,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
       <section className="rounded-2xl bg-brand-700 px-4 py-3 text-white shadow-sm" aria-label="Leave time">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold tracking-[0.15em] text-white/80 uppercase">Leave at</p>
+            <p className="text-xs font-semibold tracking-[0.15em] text-white/80 uppercase">{onTheWay || isDone ? "Left at" : "Leave at"}</p>
             <p className="text-3xl leading-tight font-bold tracking-tight">{formatTime(leaveAt, tz)}</p>
           </div>
           <p className="pb-1 text-lg font-semibold">{formatDayLabel(leaveAt, tz)}</p>
@@ -150,7 +154,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         {pool.hotspot?.address && <p className="text-sm text-stone-600">{pool.hotspot.address}</p>}
         <p className="mt-1 text-sm">
           <span className={`rounded-full px-2 py-0.5 text-sm font-semibold ${isLive ? "bg-brand-100 text-brand-800" : "bg-stone-200 text-stone-700"}`}>
-            {pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
+            {onTheWay ? "On the way" : pool.status === "OPEN" ? `${seats} seat${seats === 1 ? "" : "s"} left` : pool.status.toLowerCase()}
           </span>
           {isLateNight({ earliestDeparture: pool.windowStart, latestDeparture: pool.windowEnd }, tz) && (
             <span className="ml-2 rounded-full bg-stone-800 px-2 py-0.5 text-sm text-sandstone-light"><Ico as={Moon} className="mr-1" />Late night</span>
@@ -202,7 +206,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
         {/* Riders who left: the ones still in can say if it was last-minute (see /report). */}
         {isMember &&
           pool.members
-            .filter((m) => m.status === "LEFT" && m.userId !== user.id && m.leftAt && reportWindowOpen(m.leftAt))
+            .filter((m) => m.status === "LEFT" && m.userId !== user.id && m.leftAt && reportWindowOpen(m.leftAt) && m.leaveReason !== "flight_delayed")
             .map((m) => (
               <p key={m.id} className="text-sm text-stone-600">
                 {m.user.firstName} left the ride.{" "}
@@ -279,7 +283,18 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
           {isDone && <div className="rounded-2xl bg-stone-100 p-3 text-sm"><Ico as={Flag} className="mr-1" />This ride is over.</div>}
           {/* ── How it works, said calmly (it's not a warning): OffCampus only
               matches people. You meet first, THEN one of you calls the Uber or Lyft. ── */}
-          {isLive && members.length >= 2 && (
+          {/* After the leave time: say what happens now. */}
+          {onTheWay && (
+            <div className="card space-y-1 text-stone-800">
+              <p className="font-semibold"><Ico as={Car} className="mr-1" />On the way</p>
+              <p>
+                This ride left at {formatTime(pool.pickupTime ?? pool.windowEnd, tz)}. There&apos;s nothing you need to
+                tap. At {formatTime(finishesAt(pool), tz)} it&apos;s marked finished on its own.
+              </p>
+              <p className="text-stone-600">If someone didn&apos;t show up, was late or didn&apos;t pay, tap Report under their name.</p>
+            </div>
+          )}
+          {isLive && !onTheWay && members.length >= 2 && (
             <div className="card text-stone-800">
               <p>
                 <strong>Please note:</strong> you&apos;ll meet your group at <strong>{pool.pickupSpot ?? "the meeting spot below"}</strong>{" "}
@@ -398,7 +413,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             ) : null}
             <Ico as={ChevronRight} className="text-stone-500" />
           </Link>
-          {isLive && <details className="card">
+          {isLive && !onTheWay && <details className="card">
             <summary className="cursor-pointer text-sm font-semibold text-red-600">Leave this ride</summary>
             <form action={leavePool} className="mt-3 space-y-2">
               <input type="hidden" name="poolId" value={pool.id} />
