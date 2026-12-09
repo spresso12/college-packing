@@ -1,7 +1,7 @@
 "use client";
-// "Get the app": one tiny line at the very top, only on the first screen
-// someone sees when they open OffCampus in a phone's web browser. It's gone
-// once they go to another page or close it. OffCampus is a web app, so it can
+// "Get the app": one tiny line at the very top, on the first screen each time
+// someone opens OffCampus in a phone's web browser. It's gone once they go to
+// another page, and closing it hides it for the rest of the visit. OffCampus is a web app, so it can
 // be installed on the home screen and then opens full screen like any other app.
 //   - Android (Chrome, Samsung Internet, Edge): an "Install" button that opens
 //     the phone's own install pop-up.
@@ -9,7 +9,7 @@
 //     share menu a website can open has no "Add to Home Screen"), so it just
 //     lists Safari's taps: ⋯ › Share › View More › Add to Home Screen.
 //   - Never shown inside the installed app or the iPhone app.
-// Seen once, it doesn't come back until the next visit (this browser tab only).
+// Not shown on computers (there's no home screen), or inside the app itself.
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Ellipsis, X } from "lucide-react";
@@ -17,7 +17,7 @@ import { Ellipsis, X } from "lucide-react";
 // Chrome's install event (not in TypeScript's built-in types yet).
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
-const SEEN_KEY = "oc-install-banner-seen";
+const CLOSED_KEY = "oc-install-banner-closed";
 
 function alreadyAnApp(): boolean {
   const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
@@ -32,19 +32,11 @@ function isIPhoneOrIPad(): boolean {
   return /iPhone|iPad|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
 }
 
-function seenThisVisit(): boolean {
+function closedThisVisit(): boolean {
   try {
-    return sessionStorage.getItem(SEEN_KEY) === "1";
+    return sessionStorage.getItem(CLOSED_KEY) === "1";
   } catch {
     return false;
-  }
-}
-
-function markSeen() {
-  try {
-    sessionStorage.setItem(SEEN_KEY, "1");
-  } catch {
-    // Private browsing can block storage: it may show again on the next visit's first page.
   }
 }
 
@@ -61,9 +53,8 @@ export function InstallAppBanner() {
   }, [pathname]);
 
   useEffect(() => {
-    if (alreadyAnApp() || seenThisVisit()) return;
-    // This is the first screen of the visit: show it here, and never again this visit.
-    markSeen();
+    // Runs once per opening of the site: the first screen it lands on.
+    if (alreadyAnApp() || closedThisVisit()) return;
     if (isIPhoneOrIPad()) {
       setMode("ios");
       return;
@@ -88,6 +79,11 @@ export function InstallAppBanner() {
 
   function close() {
     setMode("none");
+    try {
+      sessionStorage.setItem(CLOSED_KEY, "1");
+    } catch {
+      // Private browsing can block storage: it may show again next time.
+    }
   }
 
   async function install() {

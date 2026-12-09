@@ -19,7 +19,6 @@ import { haversineKm } from "@/lib/geo";
 import { autoPickupTime, pickupOutsideWindow } from "@/lib/pickup";
 import { applyAutoMeetingSpot } from "@/lib/meeting-spots";
 import { isLateNight } from "@/lib/trips";
-import { cancelType, departureOf, freeFlightDelaysLeft, recordReliability } from "@/lib/reliability";
 import { chooseBooker } from "@/lib/booker";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -207,7 +206,7 @@ export async function syncPool(db: Db, poolId: string) {
  * requested -> WITHDRAWN), except `keepPoolId`. Used when a trip joins a
  * different pool or is cancelled.
  */
-export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: string, penalize = false) {
+export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: string) {
   const memberships = await db.poolMember.findMany({
     where: {
       tripId,
@@ -217,7 +216,6 @@ export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: s
     },
   });
   for (const m of memberships) {
-    if (penalize && m.status === "APPROVED") await recordLeaving(db, m.poolId, m.userId);
     await db.poolMember.update({
       where: { id: m.id },
       data: m.status === "APPROVED" ? { status: "LEFT", leftAt: new Date() } : { status: "WITHDRAWN" },
@@ -227,30 +225,34 @@ export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: s
 }
 
 /**
- * Logs what leaving costs (call BEFORE marking the member as LEFT): free 3+
- * hours before departure, a late cancel (-10) after that. Leaving a pool where
- * nobody else has been approved is always free, and so is a delayed flight on
- * a ride back from the airport (`flightDelayed`), 2 times every 90 days.
+ * The email to the riders still in a ride when someone leaves it: who left
+ * and why, what happens now, and a button to rate their reliability. Leaving
+ * doesn't lower anyone's score by itself: the riders left behind decide
+ * ("Left at the last minute" on /report). The person who left never sees who
+ * rated them or how many points it cost.
  */
-export async function recordLeaving(db: Db, poolId: string, userId: string, opts: { flightDelayed?: boolean } = {}) {
-  const pool = await db.pool.findUniqueOrThrow({
-    where: { id: poolId },
-    select: {
-      pickupTime: true,
-      windowStart: true,
-      hotspot: { select: { category: true } },
-      members: { where: { status: "APPROVED", userId: { not: userId } }, select: { id: true } },
-    },
-  });
-  // Only an airport ride (to or from) can be excused for a changed or delayed
-  // flight, and only a limited number of times (so it can't be a free pass).
-  const excused =
-    Boolean(opts.flightDelayed) &&
-    pool.hotspot?.category === "AIRPORT" &&
-    (await freeFlightDelaysLeft(db, userId)) > 0;
-  const type = cancelType({ othersInPool: pool.members.length, departure: departureOf(pool), excused });
-  if (type) await recordReliability(db, userId, poolId, type);
-  return type;
+export function leftRideEmail(o: {
+  name: string; // who left
+  leaverId: string;
+  poolId: string;
+  placeName: string;
+  when: string; // "Today · 6:00 PM"
+  time: string; // "6:00 PM"
+  spot: string | null; // the meeting spot, if set
+  why: string; // e.g. 'They said: "My plans changed."'
+  ridersLeft: number; // riders still in the ride
+}) {
+  return {
+    title: `${o.name} left your ride to ${o.placeName}`,
+    body: [
+      `${o.name} left your ride to ${o.placeName} (${o.when}). ${o.why}`,
+      o.ridersLeft >= 2
+        ? `What now: the rest of you still meet${o.spot ? ` at ${o.spot}` : ""} at ${o.time} and go together.`
+        : "What now: you're the only one left. Your ride stays open, so someone new can join, or you can look for another ride.",
+      `Did ${o.name} leave at the last minute? Tap below to rate their reliability. They won't see who rated them.`,
+    ].join("\n\n"),
+    url: `/report?user=${o.leaverId}&pool=${o.poolId}`,
+  };
 }
 
 /**
@@ -285,7 +287,7 @@ export function canJoin(pool: PoolWithMembers, trip: MatchableTrip, now: Date = 
  * reported (a no-show).
  */
 export const LEAVE_REASONS = {
-  // Only offered on airport rides (either way), and free there even last-minute.
+  // Only offered on airport rides (to or from the airport).
   flight_delayed: { label: "My flight changed or got delayed", says: "their flight changed or got delayed" },
   time_changed: { label: "I can't leave at this time any more", says: "they can't leave at this time any more" },
   plans_changed: { label: "My plans changed", says: "their plans changed" },

@@ -18,6 +18,7 @@ type Props = {
   note?: string; // e.g. "Fits your trip"
   isMember?: boolean; // you are in this ride (shows seats left)
   meId?: string; // shows me as "You" in the riders line
+  requested?: boolean; // I asked to join and I'm waiting for an answer
 };
 
 /**
@@ -25,7 +26,7 @@ type Props = {
  * Layout (compact, since the board lists many): the leave time biggest, then
  * where it's going, then who's riding and the price. Same order as TripCard (see RideBits.tsx).
  */
-export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember = false, meId }: Props) {
+export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember = false, meId, requested = false }: Props) {
   const members = approvedMembers(pool);
   const trips = approvedTrips(pool);
   const { from, to } = routeLabel(pool.direction, pool.placeName, home);
@@ -39,6 +40,8 @@ export function PoolCard({ home, pool, timeZone, showDay = false, note, isMember
   const seatsText = seats > 0 ? `${seats} seat${seats === 1 ? "" : "s"} open` : "Full";
   const status = isMember ? (
     <StatusChip tone="good">Matched · {seatsText}</StatusChip>
+  ) : requested ? (
+    <StatusChip tone="waiting">Request sent</StatusChip>
   ) : (
     <StatusChip tone="brand">Group · {seatsText}</StatusChip>
   );

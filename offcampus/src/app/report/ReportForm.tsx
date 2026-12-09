@@ -3,16 +3,11 @@
 // change to their reliability score (the server applies it: safety/actions.ts).
 import { startTransition, useActionState } from "react";
 import { submitReport, type ReportState } from "@/app/safety/actions";
+import { REPORT_TYPES, type ReportType } from "@/lib/report-rules";
 
-const REASONS = [
-  ["no_show", "Didn't show up", "−50 reliability points"],
-  ["late", "Was late", "−20 reliability points"],
-  ["unpaid", "Didn't pay their share", "Their reliability score goes to 0"],
-] as const;
+type Props = { userId: string; poolId: string; choices: ReportType[] };
 
-type Props = { userId: string; poolId: string };
-
-export function ReportForm({ userId, poolId }: Props) {
+export function ReportForm({ userId, poolId, choices }: Props) {
   const [state, formAction, pending] = useActionState<ReportState, FormData>(submitReport, undefined);
 
   // Submit by hand so React doesn't clear the form if the server finds a problem.
@@ -29,12 +24,13 @@ export function ReportForm({ userId, poolId }: Props) {
 
       <fieldset className="space-y-2">
         <legend className="label">What happened?</legend>
-        {REASONS.map(([value, label, effect]) => (
+        {choices.map((value) => (
           <label key={value} className="flex items-start gap-2 rounded-xl border border-stone-200 p-3 text-sm">
-            <input type="radio" name="reason" value={value} required className="mt-1" />
+            {/* Only one choice (someone who left)? It's picked already. */}
+            <input type="radio" name="reason" value={value} required defaultChecked={choices.length === 1} className="mt-1" />
             <span>
-              <span className="font-medium text-stone-900">{label}</span>
-              <span className="block text-stone-600">{effect}</span>
+              <span className="font-medium text-stone-900">{REPORT_TYPES[value].label}</span>
+              <span className="block text-stone-600">{REPORT_TYPES[value].hint}</span>
             </span>
           </label>
         ))}

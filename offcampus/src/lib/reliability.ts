@@ -7,66 +7,32 @@
 //   Reported as late ............................ −20
 //   Reported as not showing up .................. −50
 //   Reported as not paying your share ........... −100 (score goes to 0)
+//   Reported as leaving at the last minute ...... −10 (by the riders still in the ride)
 //   Finish a ride ............................... +2  (helps you recover)
-//   Leaving a ride 3+ hours before .............. free
-//   Leaving a ride less than 3 hours before ..... −10
-//   ...because your flight changed or got delayed  free, 2 times every 90 days (airport rides)
+// Leaving a ride never lowers the score by itself: the riders who were left
+// behind decide (see the "left" email in pools/actions.ts). The person is
+// never told how many points.
 //
 // Pure rules at the top (tested in reliability.test.ts), database helper below.
 import type { Prisma, PrismaClient, ReliabilityEventType } from "@prisma/client";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export const FREE_CANCEL_HOURS = 3;
-
 export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   ON_TIME_CANCEL: 0,
-  // Leaving a ride less than 3 hours before it leaves: the others may not find
-  // another ride in time. (A changed or delayed flight is excused: see cancelType.)
+  // The riders still in the ride said this person left at the last minute.
   LATE_CANCEL: -10,
   NO_SHOW: -50,
   UNPAID_SHARE: -100,
   LATE_ARRIVAL: -20,
-  // A delayed flight let someone off a late cancel. Free, but it counts toward
-  // the limit below, so "my flight is delayed" can't become a free pass.
+  // Old rule (no longer logged): a delayed flight let someone off a late cancel.
   FLIGHT_DELAY_EXCUSED: 0,
   COMPLETED_RIDE: 2,
 };
 
-/** "My flight is delayed" lets you off a late cancel this many times... */
-export const FLIGHT_DELAY_FREE_TIMES = 2;
-/** ...in this many days. After that, a late leave costs points like any other. */
-export const FLIGHT_DELAY_WINDOW_DAYS = 90;
-
 /** When the pool actually leaves: the agreed pickup time, or the start of the shared window. */
 export function departureOf(pool: { pickupTime: Date | null; windowStart: Date }): Date {
   return pool.pickupTime ?? pool.windowStart;
-}
-
-/** Leaving less than 3 hours before departure (or after it) is a late cancel. */
-export function isLateCancel(departure: Date, now: Date = new Date()): boolean {
-  return departure.getTime() - now.getTime() < FREE_CANCEL_HOURS * 3600_000;
-}
-
-/**
- * What leaving a pool costs:
- *   3+ hours before it leaves ........ free (ON_TIME_CANCEL)
- *   less than 3 hours before ......... -10 (LATE_CANCEL)
- *   `excused` (a changed or delayed flight, on an airport ride) .... free
- *     (logged as FLIGHT_DELAY_EXCUSED when it saved points, which counts
- *     toward the 2-every-90-days limit; 3+ hours ahead it's free anyway)
- * Leaving a "pool of one" (nobody else approved yet) is always free, because
- * nobody is left stranded. Not showing up at all is a no-show (-50) instead.
- */
-export function cancelType(opts: {
-  othersInPool: number;
-  departure: Date;
-  now?: Date;
-  excused?: boolean;
-}): "ON_TIME_CANCEL" | "LATE_CANCEL" | "FLIGHT_DELAY_EXCUSED" | null {
-  if (opts.othersInPool === 0) return null;
-  if (!isLateCancel(opts.departure, opts.now)) return "ON_TIME_CANCEL";
-  return opts.excused ? "FLIGHT_DELAY_EXCUSED" : "LATE_CANCEL";
 }
 
 /** Keeps a score between 0 and 100. */
@@ -80,13 +46,6 @@ export function clampScore(score: number): number {
  */
 export function shownScore(user: { reliabilityScore: number; completedRides: number }): number | null {
   return user.completedRides === 0 && user.reliabilityScore >= 100 ? null : user.reliabilityScore;
-}
-
-/** How many free "my flight is delayed" leaves this person has left right now. */
-export async function freeFlightDelaysLeft(db: Db, userId: string, now: Date = new Date()): Promise<number> {
-  const since = new Date(now.getTime() - FLIGHT_DELAY_WINDOW_DAYS * 24 * 3600_000);
-  const used = await db.reliabilityEvent.count({ where: { userId, type: "FLIGHT_DELAY_EXCUSED", createdAt: { gte: since } } });
-  return Math.max(0, FLIGHT_DELAY_FREE_TIMES - used);
 }
 
 /** Logs a reliability event and updates the user's score. */

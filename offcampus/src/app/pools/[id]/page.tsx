@@ -22,7 +22,6 @@ import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
 import { completeFinishedPools, reportWindowOpen } from "@/lib/rides";
-import { cancelType, departureOf } from "@/lib/reliability";
 import { ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -88,8 +87,6 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   // After the ride, problems can be reported for RATING_DAYS days.
   const reportOpen = Boolean(pool.completedAt) && reportWindowOpen(pool.completedAt);
 
-  // What leaving would cost me right now.
-  const leaveCost = isMember ? cancelType({ othersInPool: members.length - 1, departure: departureOf(pool) }) : null;
 
   // For visitors: which of my trips could join?
   const myFitting = !me || me.status === "LEFT" || me.status === "WITHDRAWN"
@@ -202,6 +199,18 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
             </div>
           </div>
         ))}
+        {/* Riders who left: the ones still in can say if it was last-minute (see /report). */}
+        {isMember &&
+          pool.members
+            .filter((m) => m.status === "LEFT" && m.userId !== user.id && m.leftAt && reportWindowOpen(m.leftAt))
+            .map((m) => (
+              <p key={m.id} className="text-sm text-stone-600">
+                {m.user.firstName} left the ride.{" "}
+                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="underline">
+                  Rate their reliability
+                </Link>
+              </p>
+            ))}
       </section>
 
       {/* Organizer: pending requests */}
@@ -401,26 +410,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
                     <option key={value} value={value}>{r.label}</option>
                   ))}
               </select>
-              <p className="text-sm text-stone-600">Your group sees this in the chat and gets an email.</p>
-              {/* The organizer can leave too: the next rider takes over the ride. */}
-              {isOrganizer && members.some((m) => m.userId !== user.id) && (
-                <p className="text-sm text-stone-700">
-                  You&apos;re the organizer. If you leave, {members.find((m) => m.userId !== user.id)!.user.firstName ?? "the next rider"} takes
-                  over and the ride goes on without you.
-                </p>
-              )}
-              {/* No points shown here: the score changes on its own (see recordLeaving).
-                  Close to the ride, we just ask them to think about the group. */}
-              {leaveCost === "LATE_CANCEL" ? (
-                <p className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
-                  <strong>Your ride leaves in less than 3 hours.</strong> Your group may not find another ride in time, so
-                  please only leave if you have to.
-                </p>
-              ) : (
-                <p className="text-sm text-stone-600">
-                  Your trip stays posted, so you can change the time and find a new ride.
-                </p>
-              )}
+              {/* Just the reason and the button: no explanations here. */}
               <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, leave</button>
             </form>
           </details>}

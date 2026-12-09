@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { formatDayLabel, formatTime, formatWindow } from "@/lib/time";
 import { blockedUserIds, isLateNight, routeLabel } from "@/lib/trips";
-import { approvedMembers, approvedTrips, findPoolForTrip } from "@/lib/pools";
+import { approvedMembers, approvedTrips, findPoolForTrip, poolInclude } from "@/lib/pools";
 import { compatibleTrips, findMatchesForTrip, matchingTripLink, myOpenTrips } from "@/lib/match-queries";
 import { PoolCard } from "@/components/PoolCard";
 import { TripCard } from "@/components/TripCard";
@@ -15,8 +15,8 @@ import { RequestNoteField } from "@/components/RequestNoteField";
 import { requestToJoin } from "@/app/pools/actions";
 import { POOL_ERRORS } from "@/app/pools/errors";
 import { cancelTrip } from "./actions";
-import { cancelType, departureOf, shownScore } from "@/lib/reliability";
-import { Car, CircleCheck, Hourglass, Info, Moon, Pencil, UserPlus } from "lucide-react";
+import { shownScore } from "@/lib/reliability";
+import { CircleCheck, Info, Moon, Pencil, UserPlus } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 
 export default async function TripPage({
@@ -62,7 +62,7 @@ export default async function TripPage({
   const myRequests = isMine
     ? await prisma.poolMember.findMany({
         where: { tripId: trip.id, userId: user.id, status: "REQUESTED" },
-        include: { pool: { select: { id: true, placeName: true } } },
+        include: { pool: { include: poolInclude } }, // shown as a ride card, like the matches
       })
     : [];
 
@@ -197,8 +197,8 @@ export default async function TripPage({
         {isLateNight(trip, tz) && <p className="text-stone-700"><Ico as={Moon} className="mr-1" />Late night: safe-ride check-ins apply.</p>}
       </section>
 
-      {/* Who posted it */}
-      <section className="card flex gap-3">
+      {/* Who posted it (not on your own trip: you know it's you) */}
+      {!isMine && <section className="card flex gap-3">
         <Avatar src={trip.user.image} name={trip.user.firstName} size={56} />
         <div className="text-sm">
           <p className="font-semibold">
@@ -206,14 +206,14 @@ export default async function TripPage({
             <ReliabilityScore score={shownScore(trip.user)} />
           </p>
         </div>
-      </section>
+      </section>}
 
-      {/* ── Pool status ── */}
+      {/* ── The ride this trip is in: the same card as everywhere else ── */}
       {pool && poolHasOthers && (
-        <Link href={`/pools/${pool.id}`} className="card block border-brand-300 bg-brand-50 text-sm">
-          <Ico as={Car} className="mr-1" />In a pool with {approvedMembers(pool).length} riders.{" "}
-          <span className="font-semibold text-brand-700">View pool →</span>
-        </Link>
+        <section className="space-y-2">
+          <h2 className="font-semibold">{isMine ? "Your ride" : "Their ride"}</h2>
+          <PoolCard home={user.school.shortName} pool={pool} timeZone={tz} isMember={isMine} meId={isMine ? user.id : undefined} />
+        </section>
       )}
       {pendingForMe > 0 && (
         <Link href={`/pools/${pool!.id}`} className="card block border-amber-300 bg-amber-50 text-sm">
@@ -221,11 +221,16 @@ export default async function TripPage({
           <span className="font-semibold text-amber-800">Review →</span>
         </Link>
       )}
-      {myRequests.map((r) => (
-        <Link key={r.id} href={`/pools/${r.pool.id}`} className="card block text-sm">
-          <Ico as={Hourglass} className="mr-1" />Waiting to join the pool to {r.pool.placeName}. <span className="text-brand-600">View →</span>
-        </Link>
-      ))}
+      {/* ── Rides I asked to join: the same card as the matches, marked "Request sent" ── */}
+      {myRequests.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold">Waiting to join</h2>
+          {myRequests.map((r) => (
+            <PoolCard key={r.id} home={user.school.shortName} pool={r.pool} timeZone={tz} requested />
+          ))}
+          <p className="hint">The organizer accepts or declines your request. We&apos;ll email you either way.</p>
+        </section>
+      )}
 
       {/* ── Owner: suggested matches ── */}
       {matches && (
@@ -322,9 +327,6 @@ export default async function TripPage({
             <input type="hidden" name="tripId" value={trip.id} />
             <p className="text-sm text-stone-600">
               It&apos;ll be removed from Rides{poolHasOthers ? " and you'll leave your pool" : ""}.
-              {poolHasOthers && pool && cancelType({ othersInPool: approvedMembers(pool).length - 1, departure: departureOf(pool) }) === "LATE_CANCEL" && (
-                <strong className="mt-1 block text-red-700">Less than 3 hours to go: cancelling now costs 10 reliability points, because the others may not find another ride in time.</strong>
-              )}
             </p>
             <button type="submit" className="btn-secondary w-full border-red-300 text-red-700">Yes, cancel trip</button>
           </form>

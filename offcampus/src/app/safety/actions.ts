@@ -15,6 +15,7 @@ import { postSystemMessage } from "@/lib/chat";
 import { DAY, isRateLimited } from "@/lib/rate-limit";
 import { departureOf, flagIfRepeated, recordReliability } from "@/lib/reliability";
 import { RATING_DAYS, reportWindowOpen } from "@/lib/rides";
+import { REPORT_CHOICES, REPORT_TYPES, reportModeFor, type ReportType } from "@/lib/report-rules";
 
 /** Blocks a user. */
 async function block(blockerId: string, blockerName: string, blockedId: string) {
@@ -79,24 +80,13 @@ export async function unblockUser(formData: FormData) {
 export type ReportState = { error?: string } | undefined;
 
 /**
- * What you can report someone for. Only reliability, and each one changes
- * their reliability score by a fixed amount (see lib/reliability.ts):
- *   Didn't show up ............ −50
- *   Was late .................. −20
- *   Didn't pay their share .... −100 (their score goes to 0)
- */
-const REPORT_TYPES = {
-  no_show: { event: "NO_SHOW", reason: "NO_SHOW", label: "Didn't show up" },
-  late: { event: "LATE_ARRIVAL", reason: "OTHER", label: "Was late" },
-  unpaid: { event: "UNPAID_SHARE", reason: "PAYMENT", label: "Didn't pay their share" },
-} as const;
-type ReportType = keyof typeof REPORT_TYPES;
-
-/**
- * The report form at /report: someone you were in a ride with. You can only
- * report once the ride's leave time has passed, and each thing counts once
- * per person per ride (however many people report it). The person isn't told
- * who reported them. Moderators see every report and can undo a wrong one.
+ * The report form at /report (see lib/report-rules.ts for the choices):
+ *   - someone you rode with, once the ride's leave time has passed
+ *     (didn't show up, was late, didn't pay their share)
+ *   - someone who left the ride you're in (left at the last minute)
+ * Each thing counts once per person per ride, however many people report it.
+ * The person isn't told who reported them or how many points it cost.
+ * Moderators see every report and can undo a wrong one.
  */
 export async function submitReport(_prev: ReportState, formData: FormData): Promise<ReportState> {
   const user = await requireProfile();
@@ -110,13 +100,23 @@ export async function submitReport(_prev: ReportState, formData: FormData): Prom
 
   const pool = await prisma.pool.findFirst({
     where: { id: poolId, schoolId: user.schoolId },
-    select: { id: true, pickupTime: true, windowStart: true, completedAt: true, members: { where: { status: "APPROVED" } } },
+    select: {
+      id: true,
+      pickupTime: true,
+      windowStart: true,
+      completedAt: true,
+      members: { where: { userId: { in: [user.id, targetUserId] }, status: { in: ["APPROVED", "LEFT"] } } },
+    },
   });
   const me = pool?.members.find((m) => m.userId === user.id);
-  const target = pool?.members.find((m) => m.userId === targetUserId && m.userId !== user.id);
-  if (!pool || !me || !target) return { error: "You can only report someone you were in a ride with." };
-  if (departureOf(pool) > new Date()) return { error: "You can report this once the ride's leave time has passed." };
-  if (!reportWindowOpen(pool.completedAt)) return { error: `Reports close ${RATING_DAYS} days after the ride.` };
+  const target = targetUserId === user.id ? undefined : pool?.members.find((m) => m.userId === targetUserId);
+  const mode = reportModeFor(me, target);
+  if (!pool || !target || !mode || !REPORT_CHOICES[mode].includes(type)) {
+    return { error: "You can only report someone you were in a ride with." };
+  }
+  // Riding together: only once the leave time has passed. Leaving: right away.
+  if (mode === "rode" && departureOf(pool) > new Date()) return { error: "You can report this once the ride's leave time has passed." };
+  if (!reportWindowOpen(mode === "left" ? target.leftAt : pool.completedAt)) return { error: `Reports close ${RATING_DAYS} days after the ride.` };
   if (await isRateLimited(`report:${user.id}`, 10, DAY)) return { error: "You've sent a lot of reports today. Try again tomorrow." };
 
   const kind = REPORT_TYPES[type];
@@ -133,7 +133,7 @@ export async function submitReport(_prev: ReportState, formData: FormData): Prom
   await prisma.$transaction(async (tx) => {
     if (type === "no_show") await tx.poolMember.update({ where: { id: target.id }, data: { noShowAt: new Date() } });
     await recordReliability(tx, target.userId, pool.id, kind.event);
-    if (kind.event !== "LATE_ARRIVAL") await flagIfRepeated(tx, target.userId, kind.event);
+    if (kind.event === "NO_SHOW" || kind.event === "UNPAID_SHARE") await flagIfRepeated(tx, target.userId, kind.event);
     // Moderators see it (and the comment), so a wrong report can be undone.
     await tx.report.create({
       data: {

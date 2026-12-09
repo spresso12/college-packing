@@ -11,7 +11,7 @@ import type { Trip } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import { blockedUserIds } from "@/lib/trips";
-import { approvedTrips, canJoin, findPoolForTrip, LEAVE_REASONS, leaveReason, poolInclude, recordLeaving, removeTripFromPools, syncPool } from "@/lib/pools";
+import { approvedTrips, canJoin, findPoolForTrip, LEAVE_REASONS, leaveReason, leftRideEmail, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
 import { checkGroup, intersectWindows, windowOf } from "@/lib/matching";
 import { autoPickupTime, pickupTimeInWindow } from "@/lib/pickup";
 import { postSystemMessage } from "@/lib/chat";
@@ -284,7 +284,7 @@ export async function respondToRequest(formData: FormData) {
 export async function leavePool(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
-  // Why they're leaving (their group sees it). A delayed flight can make a late leave free.
+  // Why they're leaving (their group sees it in the chat and the email).
   const reasonKey = leaveReason(formData.get("reason"));
   const reason = LEAVE_REASONS[reasonKey];
   const name = user.firstName ?? "Someone";
@@ -303,7 +303,6 @@ export async function leavePool(formData: FormData) {
       ? (await prisma.poolMember.findMany({ where: { poolId, status: "REQUESTED" }, select: { userId: true } })).map((m) => m.userId)
       : [];
 
-  let leaveType: Awaited<ReturnType<typeof recordLeaving>> = null;
   await prisma.$transaction(async (tx) => {
     if (unlisted) {
       await tx.trip.update({ where: { id: member.tripId! }, data: { status: "CANCELLED", cancelledAt: new Date() } });
@@ -312,9 +311,7 @@ export async function leavePool(formData: FormData) {
       await tx.poolMember.update({ where: { id: member.id }, data: { status: "WITHDRAWN" } });
       return;
     }
-    // Under 3 hours to go lowers their score, unless their flight changed on an
-    // airport ride (see cancelType in lib/reliability.ts).
-    leaveType = await recordLeaving(tx, poolId, user.id, { flightDelayed: reasonKey === "flight_delayed" });
+    // No points here: the riders still in the ride can rate it (see leftRideEmail).
     await tx.poolMember.update({ where: { id: member.id }, data: { status: "LEFT", leftAt: new Date() } });
     await postSystemMessage(tx, poolId, user.id, `${name} left the ride: ${reason.says}.`);
     // My trip goes back on the board so I can find another ride.
@@ -376,11 +373,11 @@ export async function leavePool(formData: FormData) {
           : null;
       // The organizer left: waiting requests now go to whoever took over.
       const organizerChanged = wasOrganizer && pool.creatorId !== user.id;
-      // How soon the ride is, for the email to the others ("Today · 3:30 PM").
+      // When the ride is, for the email to the others ("Today · 3:30 PM").
       const tz = user.school.timezone;
       const leavesAt = pool.pickupTime ?? pool.windowStart;
-      const when = `${formatDayLabel(leavesAt, tz)} · ${formatTime(leavesAt, tz)}`;
-      const soon = leavesAt.getTime() - Date.now() < 3 * 3600_000;
+      const time = formatTime(leavesAt, tz);
+      const when = `${formatDayLabel(leavesAt, tz)} · ${time}`;
       const waitLine =
         organizerChanged && waiting.length > 0
           ? ` ${waiting.length} ${waiting.length === 1 ? "person is" : "people are"} waiting for you to accept or decline their request.`
@@ -392,34 +389,24 @@ export async function leavePool(formData: FormData) {
               userId: newOrganizer,
               type: "POOL_UPDATED" as const,
               title: `You're now the organizer of your ride to ${pool.placeName}`,
-              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}`,
+              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}\n\nDid ${name} leave at the last minute? You can rate their reliability on the ride page.`,
               url: `/pools/${poolId}`,
             }]
           : []),
-        // Everyone else: who left, why, when the ride is, and what to do now.
+        // Everyone else: who left, why, what now, and a button to rate their reliability.
         ...forMembers(pool.members.map((m) => m.userId).filter((id) => id !== newOrganizer), user.id, {
           type: "POOL_UPDATED",
-          title: soon
-            ? `${name} just left your ride to ${pool.placeName} (${when})`
-            : `${name} left your ride to ${pool.placeName}`,
-          body: [
-            `We're sorry: ${name} left your ride to ${pool.placeName} (${when}) because ${reason.says}.`,
-            pool.members.length >= 2
-              ? `The rest of you can still meet${pool.pickupSpot ? ` at ${pool.pickupSpot}` : ""} and go together. Someone new can also join.`
-              : soon
-                ? `You're the only one left, and your ride leaves soon. Your ride is open again so someone new can join, but if you can't wait, look for another ride now.${waitLine}`
-                : `You're the only one left for now. Your ride is open again, so someone new can join.${waitLine}`,
-            // What it did to their score (no numbers): it lowers it when it was late,
-            // except for a changed or delayed flight, which isn't really their fault.
-            leaveType === "LATE_CANCEL"
-              ? `${name} left less than 3 hours before the ride, so it lowers their reliability score.`
-              : leaveType === "FLIGHT_DELAY_EXCUSED"
-                ? `Flights change, so this doesn't count against ${name}'s reliability.`
-                : "",
-          ]
-            .filter(Boolean)
-            .join("\n\n"),
-          url: `/pools/${poolId}`,
+          ...leftRideEmail({
+            name,
+            leaverId: user.id,
+            poolId,
+            placeName: pool.placeName,
+            when,
+            time,
+            spot: pool.pickupSpot,
+            why: `They said: \u201c${reason.label}.\u201d`,
+            ridersLeft: pool.members.length,
+          }),
         }),
         // People waiting on a request: the ride changed, so they know before they're accepted.
         ...forMembers(waiting, user.id, {

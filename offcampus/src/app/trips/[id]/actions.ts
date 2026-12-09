@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
 import type { Trip } from "@prisma/client";
-import { ACTIVE_POOL_STATUSES, approvedTrips, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
+import { ACTIVE_POOL_STATUSES, approvedTrips, leftRideEmail, poolInclude, removeTripFromPools, syncPool } from "@/lib/pools";
+import { formatDayLabel, formatTime } from "@/lib/time";
 import { forMembers, queueNotifications } from "@/lib/notify";
 import { readTripForm } from "@/lib/trip-form";
 import { checkGroup } from "@/lib/matching";
@@ -14,9 +15,9 @@ import { POOL_ERRORS } from "@/app/pools/errors";
 import type { TripFormState } from "@/app/trips/new/actions";
 
 /**
- * Cancels one of your own trips. If it's in a pool, you leave the pool (a
- * late cancel if it's less than 3 hours before departure) and any join
- * requests it made are withdrawn.
+ * Cancels one of your own trips. If it's in a pool, you leave the pool (the
+ * riders still in it can say if it was last-minute) and any join requests it
+ * made are withdrawn.
  */
 export async function cancelTrip(formData: FormData) {
   const user = await requireProfile();
@@ -29,22 +30,43 @@ export async function cancelTrip(formData: FormData) {
   // The pool this trip is riding in (if any), so we can tell the others.
   const membership = await prisma.poolMember.findFirst({
     where: { tripId: trip.id, status: "APPROVED", pool: { status: { in: [...ACTIVE_POOL_STATUSES] } } },
-    include: { pool: { select: { id: true, placeName: true, members: { where: { status: "APPROVED" }, select: { userId: true } } } } },
+    include: {
+      pool: {
+        select: {
+          id: true,
+          placeName: true,
+          pickupTime: true,
+          windowStart: true,
+          pickupSpot: true,
+          members: { where: { status: "APPROVED" }, select: { userId: true } },
+        },
+      },
+    },
   });
 
   await prisma.$transaction(async (tx) => {
     await tx.trip.update({ where: { id: trip.id }, data: { status: "CANCELLED", cancelledAt: new Date() } });
-    await removeTripFromPools(tx, trip.id, undefined, true);
+    await removeTripFromPools(tx, trip.id);
   });
 
   if (membership) {
     const pool = membership.pool;
+    const tz = user.school.timezone;
+    const leavesAt = pool.pickupTime ?? pool.windowStart;
     queueNotifications(
       forMembers(pool.members.map((m) => m.userId), user.id, {
         type: "POOL_UPDATED",
-        title: `${user.firstName ?? "A rider"} left your ride to ${pool.placeName}`,
-        body: "They cancelled their trip. Check the pool: the cost per person and seats have updated.",
-        url: `/pools/${pool.id}`,
+        ...leftRideEmail({
+          name: user.firstName ?? "A rider",
+          leaverId: user.id,
+          poolId: pool.id,
+          placeName: pool.placeName,
+          when: `${formatDayLabel(leavesAt, tz)} · ${formatTime(leavesAt, tz)}`,
+          time: formatTime(leavesAt, tz),
+          spot: pool.pickupSpot,
+          why: "They cancelled their trip.",
+          ridersLeft: pool.members.length - 1, // they're still counted here
+        }),
       }),
     );
   }
