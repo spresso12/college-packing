@@ -4,6 +4,7 @@ import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
+import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { AutoUpdate } from "@/components/AutoUpdate";
 import { AppPushSync } from "@/components/AppPushSync";
 import { BottomNav } from "@/components/BottomNav";
@@ -46,7 +47,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${sans.variable} ${serif.variable}`} style={{ "--brand": brand } as React.CSSProperties}>
       <body className="min-h-dvh">
         <Header />
-        <main className="mx-auto max-w-md px-4 pb-16">{children}</main>
+        <main className="mx-auto max-w-md px-4 pb-16">
+          {/* "Get the app" (phones in a web browser only; hidden inside the app) */}
+          <InstallAppBanner />
+          {children}
+        </main>
         <footer className={`mx-auto max-w-md px-4 text-center text-sm text-stone-600 ${showNav ? "pb-24" : "pb-10"}`}>
           <p>
             OffCampus helps students coordinate shared rides. It does not provide transportation and is not
