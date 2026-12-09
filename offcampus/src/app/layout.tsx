@@ -5,6 +5,7 @@ import "./globals.css";
 import { Header } from "@/components/Header";
 import { RegisterServiceWorker } from "@/components/RegisterServiceWorker";
 import { InstallAppBanner } from "@/components/InstallAppBanner";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { AutoUpdate } from "@/components/AutoUpdate";
 import { AppPushSync } from "@/components/AppPushSync";
 import { BottomNav } from "@/components/BottomNav";
@@ -64,6 +65,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </p>
         </footer>
         {showNav && <BottomNav unread={await unreadChatCount(user!.id)} />}
+        {/* Pull down from the top to refresh (inside the app only). */}
+        <PullToRefresh />
         <RegisterServiceWorker />
         <AutoUpdate />
         <AppPushSync signedIn={showNav} />
