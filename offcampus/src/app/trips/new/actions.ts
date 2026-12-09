@@ -137,7 +137,8 @@ async function ridesGoingMyWay(
       id: pool.id,
       from,
       to,
-      leavingFrom: pool.pickupSpot ?? from,
+      // No meeting spot set yet on a ride leaving campus: "Flexible".
+      leavingFrom: pool.pickupSpot ?? (pool.direction === "FROM_CAMPUS" ? "Flexible" : from),
       sameStop: sameStop(pool),
       terminals: [...new Set(trips.map((t) => t.airportTerminal).filter((x): x is string => Boolean(x)))],
       people: approvedMembers(pool).map((m) => ({
@@ -160,7 +161,7 @@ async function ridesGoingMyWay(
     const leavingFrom =
       t.direction === "TO_CAMPUS"
         ? t.airportTerminal ? `${from}, ${t.airportTerminal}` : from
-        : t.campusSpot?.name ?? (t.campusSpotNote ? `${from} (a spot they'll tell you)` : `${from} (no spot picked yet)`);
+        : t.campusSpot?.name ?? (t.campusSpotNote ? `${from} (a spot they'll tell you)` : "Flexible");
     return {
       kind: "trip" as const,
       id: t.id,

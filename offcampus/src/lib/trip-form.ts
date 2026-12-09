@@ -102,7 +102,7 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
     campusSpotId = spot.id;
   }
   if (input.campusSpotId === "other" && !input.campusSpotNote) {
-    return { error: "Say where on campus, or choose \"Decide later\"." };
+    return { error: "Say where on campus, or choose \"Flexible\"." };
   }
   // Only "Somewhere else on campus" has a typed spot; listed spots don't.
   const campusSpotNote = input.campusSpotId === "other" ? input.campusSpotNote || null : null;

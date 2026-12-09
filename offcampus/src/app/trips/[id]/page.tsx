@@ -173,9 +173,13 @@ export default async function TripPage({
           <Row label={trip.direction === "FROM_CAMPUS" ? "Drop-off" : "Arriving at"}>{trip.airportTerminal}</Row>
         )}
         {canSeeSpot && campusSpot && (
-          <Row label={trip.direction === "FROM_CAMPUS" ? "Campus pickup" : "Campus drop-off"}>
+          <Row label={trip.direction === "FROM_CAMPUS" ? "Meeting spot" : "Campus drop-off"}>
             {campusSpot} <span className="text-sm text-stone-600">({isMine ? "only you and your pool" : "pool only"})</span>
           </Row>
+        )}
+        {/* No spot picked: anyone can see it's flexible (decided with the group). */}
+        {!campusSpot && (
+          <Row label={trip.direction === "FROM_CAMPUS" ? "Meeting spot" : "Campus drop-off"}>Flexible</Row>
         )}
         {isMine && trip.placeAddress && <Row label="Exact address">{trip.placeAddress} <span className="text-sm text-stone-600">(only you)</span></Row>}
         {trip.notes && <Row label="Notes">{trip.notes}</Row>}

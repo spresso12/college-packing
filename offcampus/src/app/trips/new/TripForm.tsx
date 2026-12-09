@@ -88,7 +88,7 @@ export function TripForm({
     return initial?.place ? { kind: "place", place: initial.place } : null;
   });
   const [searching, setSearching] = useState(false);
-  // "" = decide later, "other" = type it
+  // "" = flexible (decide with the group later), "other" = type it
   const [campusSpotId, setCampusSpotId] = useState(initial?.campusSpotId ?? "");
 
   const isAirport = destination?.kind === "hotspot" && destination.hotspot.category === "AIRPORT";
@@ -428,7 +428,7 @@ export function TripForm({
                     <p className="text-sm font-semibold text-stone-900">{r.when}</p>
                     <p className="text-sm text-stone-700">
                       <Ico as={MapPin} className="mr-1" />
-                      {direction === "FROM_CAMPUS" ? "Meeting at" : "From"} {r.leavingFrom}
+                      {direction === "FROM_CAMPUS" ? "Meeting spot:" : "From"} {r.leavingFrom}
                     </p>
                     {/* Their own words, e.g. "I can only leave at 3:30". */}
                     {r.notes.map((n) => (
@@ -489,7 +489,7 @@ export function TripForm({
             className="input"
             aria-label="Campus spot"
           >
-            <option value="">Decide later with my pool</option>
+            <option value="">Flexible</option>
             {campusSpots.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             <option value="other">Somewhere else on campus…</option>
           </select>
