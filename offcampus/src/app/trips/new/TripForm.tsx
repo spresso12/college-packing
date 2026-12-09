@@ -496,15 +496,16 @@ export function TripForm({
               </div>
             ) : null;
           })()}
-          {campusSpotId && (
+          {/* Only "Somewhere else on campus" needs words: the listed spots already say where to stand. */}
+          {campusSpotId === "other" && (
             <input
               name="campusSpotNote"
               maxLength={80}
-              required={campusSpotId === "other"}
+              required
               defaultValue={initial?.campusSpotNote}
-              placeholder={campusSpotId === "other" ? "e.g. outside Lantana Hall" : "e.g. by the bike racks (optional)"}
+              placeholder="e.g. outside Lantana Hall"
               className="input"
-              aria-label="Campus spot details"
+              aria-label="Where on campus"
             />
           )}
           <p className="hint"><Ico as={Lock} className="mr-1" />Only your pool sees this spot. Pick a public place, not your room.</p>

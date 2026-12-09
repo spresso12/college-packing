@@ -104,7 +104,8 @@ export async function readTripForm(formData: FormData, user: CurrentUser): Promi
   if (input.campusSpotId === "other" && !input.campusSpotNote) {
     return { error: "Say where on campus, or choose \"Decide later\"." };
   }
-  const campusSpotNote = input.campusSpotId ? input.campusSpotNote || null : null;
+  // Only "Somewhere else on campus" has a typed spot; listed spots don't.
+  const campusSpotNote = input.campusSpotId === "other" ? input.campusSpotNote || null : null;
 
   // ── Women-only ride (only women can ask for one; gender is in the profile) ──
   const sameGenderOnly = input.sameGenderOnly === "on";
