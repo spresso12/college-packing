@@ -430,7 +430,7 @@ export function TripForm({
               {checking
                 ? "Looking for rides going your way…"
                 : rides?.problem
-                  ? `To see rides going your way: ${rides.problem}`
+                  ? rides.problem
                   : "Fill in when you can leave to see rides going your way."}
             </p>
           ) : found.length > 0 ? (
