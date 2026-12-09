@@ -7,9 +7,15 @@ import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Check } from "lucide-react";
 
-type Props = { children?: React.ReactNode; className?: string };
+// pendingLabel / doneLabel: other words, e.g. "Sending…" and "Sent" for a Send button.
+type Props = { children?: React.ReactNode; className?: string; pendingLabel?: string; doneLabel?: string };
 
-export function SaveButton({ children = "Save", className = "btn-secondary px-3 py-2" }: Props) {
+export function SaveButton({
+  children = "Save",
+  className = "btn-secondary px-3 py-2",
+  pendingLabel = "Saving…",
+  doneLabel = "Saved",
+}: Props) {
   const { pending } = useFormStatus();
   const [saved, setSaved] = useState(false);
   const wasPending = useRef(false);
@@ -28,11 +34,11 @@ export function SaveButton({ children = "Save", className = "btn-secondary px-3 
   return (
     <button type="submit" disabled={pending} className={className} aria-live="polite">
       {pending ? (
-        "Saving…"
+        pendingLabel
       ) : saved ? (
         <>
           <Check aria-hidden className="mr-1 inline size-4 align-[-2px]" strokeWidth={2} />
-          Saved
+          {doneLabel}
         </>
       ) : (
         children

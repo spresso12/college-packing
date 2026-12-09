@@ -74,11 +74,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
           Check-in opens at {formatTime(opensAt, timeZone)}.
         </p>
       ) : me.atMeetingSpotAt ? (
-        <form action={arriveAtSpot}>
-          <input type="hidden" name="poolId" value={pool.id} />
-          <input type="hidden" name="step" value="undo" />
-          <button type="submit" className="text-sm text-stone-600 underline">I stepped away</button>
-        </form>
+        <p className="text-sm font-semibold text-emerald-800">You&apos;ve arrived. Your group knows.</p>
       ) : (
         <form action={arriveAtSpot}>
           <input type="hidden" name="poolId" value={pool.id} />
@@ -90,7 +86,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
       {/* How to find me */}
       <form action={setFindMeNote} className="space-y-1">
         <input type="hidden" name="poolId" value={pool.id} />
-        <label htmlFor="findMe" className="text-sm font-medium text-stone-600">How to find me</label>
+        <label htmlFor="findMe" className="text-sm font-medium text-stone-600">Optional: How to find me</label>
         <div className="flex gap-2">
           <input
             id="findMe"
@@ -100,7 +96,7 @@ export function MeetPanel({ pool, meId, timeZone, now = new Date() }: Props) {
             placeholder="e.g. red jacket, big blue suitcase"
             className="input flex-1"
           />
-          <SaveButton />
+          <SaveButton pendingLabel="Sending…" doneLabel="Sent">Send</SaveButton>
         </div>
       </form>
     </section>

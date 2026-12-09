@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
 import { requireProfile, type CurrentUser } from "@/lib/session";
-import { postSystemMessage } from "@/lib/chat";
+import { chatNotifications, postSystemMessage, sendMessage } from "@/lib/chat";
 import { flagIfRepeated, recordReliability } from "@/lib/reliability";
 import { newShareToken } from "@/lib/rides";
 import { forMembers, queueNotifications } from "@/lib/notify";
@@ -38,27 +38,16 @@ async function myMembership(user: CurrentUser, poolId: string) {
 /**
  * "I've arrived" at the meeting spot: posts it in the group chat and emails
  * the others. Riders meet in person first; once everyone is there, one of
- * them calls an Uber or Lyft. Opens 1 hour before the leave time. Send
- * step=undo to take it back ("I stepped away").
+ * them calls an Uber or Lyft. Opens 1 hour before the leave time.
  */
 export async function arriveAtSpot(formData: FormData) {
   const user = await requireProfile();
   const poolId = String(formData.get("poolId") ?? "");
-  const undo = formData.get("step") === "undo";
   const member = await myMembership(user, poolId);
   const pool = member.pool;
   if (!["OPEN", "FULL", "BOOKED"].includes(pool.status)) return stay(poolId);
   if (Date.now() < meetOpensAt(pool).getTime()) back(poolId, "#meet", "not_here");
 
-  if (undo) {
-    if (member.atMeetingSpotAt) {
-      await prisma.$transaction(async (tx) => {
-        await tx.poolMember.update({ where: { id: member.id }, data: { atMeetingSpotAt: null } });
-        await postSystemMessage(tx, poolId, user.id, `${user.firstName} stepped away from the meeting spot`);
-      });
-    }
-    return stay(poolId);
-  }
   if (member.atMeetingSpotAt) return stay(poolId);
 
   const { everyoneHere, memberIds } = await prisma.$transaction(async (tx) => {
@@ -69,7 +58,7 @@ export async function arriveAtSpot(formData: FormData) {
   });
 
   // "I've arrived": email (and push) everyone else, so they know without
-  // checking the chat. Once per rider per ride, even if they step away and back.
+  // checking the chat. Once per rider per ride.
   if (!everyoneHere) {
     queueNotifications(
       forMembers(memberIds, user.id, {
@@ -103,7 +92,13 @@ export async function setFindMeNote(formData: FormData) {
   const note = String(formData.get("findMe") ?? "").trim().slice(0, FIND_ME_MAX);
   const member = await myMembership(user, poolId);
   if (!["OPEN", "FULL", "BOOKED"].includes(member.pool.status)) return stay(poolId); // ride is over
+  const changed = note !== (member.findMeNote ?? "");
   await prisma.poolMember.update({ where: { id: member.id }, data: { findMeNote: note || null } });
+  // "Send": it also goes to the group chat as my own message, like typing it there.
+  if (note && changed) {
+    const sent = await sendMessage(poolId, user.id, `How to find me: ${note}`);
+    if (!("error" in sent)) queueNotifications(() => chatNotifications(poolId, user.id, sent.body));
+  }
   stay(poolId);
 }
 /** Safe-ride check-in: "I've been picked up" / "I arrived safely". */
