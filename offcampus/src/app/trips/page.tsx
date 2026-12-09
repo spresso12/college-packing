@@ -20,7 +20,7 @@ export default async function MyTripsPage({ searchParams }: { searchParams: Prom
   const { cancelled } = await searchParams;
   const now = new Date();
   const tz = user.school.timezone;
-  // Close rides that have finished (gives +2 reliability, opens ratings).
+  // Close rides that have finished (counts the ride, opens reviews).
   await completeFinishedPools(user.schoolId);
 
   const [upcoming, past, myPools, sentRequests] = await Promise.all([

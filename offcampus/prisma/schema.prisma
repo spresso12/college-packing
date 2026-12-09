@@ -656,6 +656,8 @@ enum ReliabilityEventType {
   UNPAID_SHARE // the booker flagged that this rider never paid their share
   LATE_ARRIVAL // a co-rider reported they were late to the meeting spot
   FLIGHT_DELAY_EXCUSED // left late because of a delayed flight, let off for free (limited, see reliability.ts)
+  LEFT_WHILE_WAITING // a review: left while the group was already waiting for them
+  NO_REPLY // a review: stopped answering the group chat
 }
 
 // Post-trip "would ride again?" rating.

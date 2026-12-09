@@ -462,7 +462,7 @@ export function TripForm({
                     )}
                     <p className="text-sm text-stone-700">
                       <Ico as={Users} className="mr-1" />
-                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name}, Reliability score: ${p.score === null ? "New rider" : `${p.score}/100`}`).join("; ")})
+                      {r.riders} {r.riders === 1 ? "person" : "people"} ({r.people.map((p) => `${p.name}, Reliability score: ${p.score === null ? "100/100, New rider" : `${p.score}/100`}`).join("; ")})
                     </p>
                     <p className="text-sm font-semibold text-stone-900">{r.when}</p>
                     <p className="text-sm text-stone-700">

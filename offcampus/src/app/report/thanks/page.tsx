@@ -8,8 +8,8 @@ export default async function ReportThanksPage() {
   return (
     <div className="card mt-6 space-y-3 py-8 text-center">
       <HeroIcon as={CircleCheck} />
-      <h1 className="text-xl font-bold">Thanks for telling us</h1>
-      <p className="text-sm text-stone-600">Their reliability score has been updated. Our team can see the report.</p>
+      <h1 className="text-xl font-bold">Thanks for your review</h1>
+      <p className="text-sm text-stone-600">Their reliability score has been updated. They won&apos;t be told who reviewed them.</p>
       <Link href="/trips" className="btn-primary">Back to my trips</Link>
     </div>
   );

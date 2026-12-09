@@ -230,10 +230,10 @@ export async function removeTripFromPools(db: Db, tripId: string, keepPoolId?: s
 /**
  * The email to the riders still in a ride when someone leaves it: who left
  * and why, what happens now, and (unless it wasn't their fault) a button to
- * rate their reliability. Leaving doesn't lower anyone's score by itself: the
- * riders left behind decide ("Left at the last minute" on /report). A changed
- * or delayed flight isn't their fault, so there's nothing to rate. The person
- * who left never sees who rated them or how many points it cost.
+ * review them. Leaving doesn't lower anyone's score by itself: the riders left
+ * behind decide (one choice on /report, e.g. "Left at the last minute"). A
+ * changed or delayed flight isn't their fault, so there's nothing to review.
+ * The person who left never sees who reviewed them or how many points it cost.
  */
 export function leftRideEmail(o: {
   name: string; // who left
@@ -254,7 +254,7 @@ export function leftRideEmail(o: {
       o.ridersLeft >= 2
         ? `What now: the rest of you still meet${o.spot ? ` at ${o.spot}` : ""} at ${o.time} and go together.`
         : "What now: you're the only one left. Your ride stays open, so someone new can join, or you can look for another ride.",
-      o.canRate ? `Did ${o.name} leave at the last minute? Tap below to rate their reliability. They won't see who rated them.` : "",
+      o.canRate ? `Was this a problem for you? Tap below to review ${o.name}. They won't see who reviewed them.` : "",
     ]
       .filter(Boolean)
       .join("\n\n"),

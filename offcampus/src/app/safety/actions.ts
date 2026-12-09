@@ -80,12 +80,12 @@ export async function unblockUser(formData: FormData) {
 export type ReportState = { error?: string } | undefined;
 
 /**
- * The report form at /report (see lib/report-rules.ts for the choices):
+ * The review form at /report (see lib/report-rules.ts for the choices):
  *   - someone you rode with, once the ride's leave time has passed
- *     (didn't show up, was late, didn't pay their share)
- *   - someone who left the ride you're in (left at the last minute)
- * Each thing counts once per person per ride, however many people report it.
- * The person isn't told who reported them or how many points it cost.
+ *   - someone who left the ride you're in (not for a changed flight)
+ * You can review each person once per ride, with one choice. Each choice
+ * counts once per person per ride, however many people pick it.
+ * The person isn't told who reviewed them or how many points it cost.
  * Moderators see every report and can undo a wrong one.
  */
 export async function submitReport(_prev: ReportState, formData: FormData): Promise<ReportState> {
@@ -112,22 +112,25 @@ export async function submitReport(_prev: ReportState, formData: FormData): Prom
   const target = targetUserId === user.id ? undefined : pool?.members.find((m) => m.userId === targetUserId);
   const mode = reportModeFor(me, target);
   if (!pool || !target || !mode || !REPORT_CHOICES[mode].includes(type)) {
-    return { error: "You can only report someone you were in a ride with." };
+    return { error: "You can only review someone you were in a ride with." };
   }
   // Riding together: only once the leave time has passed. Leaving: right away.
-  if (mode === "rode" && departureOf(pool) > new Date()) return { error: "You can report this once the ride's leave time has passed." };
-  if (!reportWindowOpen(mode === "left" ? target.leftAt : pool.completedAt)) return { error: `Reports close ${RATING_DAYS} days after the ride.` };
-  if (await isRateLimited(`report:${user.id}`, 10, DAY)) return { error: "You've sent a lot of reports today. Try again tomorrow." };
+  if (mode === "rode" && departureOf(pool) > new Date()) return { error: "You can review them once the ride's leave time has passed." };
+  if (!reportWindowOpen(mode === "left" ? target.leftAt : pool.completedAt)) return { error: `Reviews close ${RATING_DAYS} days after the ride.` };
+  if (await isRateLimited(`report:${user.id}`, 10, DAY)) return { error: "You've sent a lot of reviews today. Try again tomorrow." };
 
   const kind = REPORT_TYPES[type];
+  // One review per person per ride.
+  const mine = await prisma.report.count({ where: { reporterId: user.id, targetUserId: target.userId, poolId: pool.id } });
+  if (mine > 0) return { error: "You've already reviewed them for this ride." };
   // Already counted (by me or anyone else in the ride)? Then nothing changes.
-  if (target.noShowAt) return { error: "They've already been reported as not showing up for this ride." };
+  if (target.noShowAt) return { error: "Someone already said they never showed up for this ride." };
   if (type === "no_show" && (target.atMeetingSpotAt || target.pickupConfirmedAt)) {
-    return { error: "They tapped “I've arrived” for this ride, so they did show up. You can report them as late instead." };
+    return { error: "They tapped “I've arrived” for this ride, so they did show up. You can pick “Was late” instead." };
   }
   if (type !== "no_show") {
     const already = await prisma.reliabilityEvent.count({ where: { userId: target.userId, poolId: pool.id, type: kind.event } });
-    if (already > 0) return { error: "Someone already reported that for this ride." };
+    if (already > 0) return { error: "Someone in your ride already picked that one for them." };
   }
 
   await prisma.$transaction(async (tx) => {

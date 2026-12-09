@@ -1,10 +1,8 @@
-// After a finished ride. Nobody has to rate anyone: if everyone showed up and
+// After a finished ride. Nobody has to review anyone: if everyone showed up and
 // paid, there's nothing to do (everyone starts at 100/100). Only when something
-// went wrong does a rider report someone, on the /report page. They pick what
-// happened and the app applies a fixed amount (see lib/reliability.ts):
-//   Didn't show up ............ −50
-//   Was late .................. −20
-//   Didn't pay their share .... −100 (their score goes to 0)
+// went wrong does a rider review someone, on the /report page. They pick one
+// thing that happened and the app lowers the score by a fixed amount that
+// nobody is shown (lib/report-rules.ts and lib/reliability.ts).
 import Link from "next/link";
 import type { PoolWithMembers } from "@/lib/pools";
 import { approvedMembers } from "@/lib/pools";
@@ -30,26 +28,20 @@ export function RideDonePanel({ pool, meId, open }: Props) {
       <p className="text-stone-700">If it went well, you&apos;re all set. There&apos;s nothing to fill in.</p>
 
       {open && (
-        <details>
-          <summary className="cursor-pointer text-stone-600 underline">There was a problem</summary>
-          <div className="mt-2 space-y-2">
-            <div className="flex flex-wrap gap-2">
-              {others.map((m) => (
-                <Link
-                  key={m.id}
-                  href={`/report?user=${m.userId}&pool=${pool.id}`}
-                  className="rounded-full border border-stone-300 bg-white px-3 py-1 hover:border-red-400"
-                >
-                  Report {m.user.firstName}
-                </Link>
-              ))}
-            </div>
-            <p className="hint">
-              For someone who didn&apos;t show up, was late or didn&apos;t pay their share. It lowers their reliability
-              score.
-            </p>
+        <div className="space-y-2">
+          <p className="text-stone-700">Did someone never show up, come late or not pay? Review them:</p>
+          <div className="flex flex-wrap gap-2">
+            {others.map((m) => (
+              <Link
+                key={m.id}
+                href={`/report?user=${m.userId}&pool=${pool.id}`}
+                className="rounded-full border border-stone-300 bg-white px-3 py-1 font-medium text-stone-800 hover:border-brand-400"
+              >
+                Review {m.user.firstName}
+              </Link>
+            ))}
           </div>
-        </details>
+        </div>
       )}
     </section>
   );

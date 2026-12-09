@@ -393,11 +393,11 @@ export async function leavePool(formData: FormData) {
               userId: newOrganizer,
               type: "POOL_UPDATED" as const,
               title: `You're now the organizer of your ride to ${pool.placeName}`,
-              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}${reasonKey === "flight_delayed" ? "" : `\n\nDid ${name} leave at the last minute? You can rate their reliability on the ride page.`}`,
+              body: `${name} left because ${reason.says}, so you took over (you joined next). You accept or decline new riders and can change the meeting spot.${waitLine}${reasonKey === "flight_delayed" ? "" : `\n\nWas this a problem for you? You can review ${name} on the ride page.`}`,
               url: `/pools/${poolId}`,
             }]
           : []),
-        // Everyone else: who left, why, what now, and a button to rate their reliability.
+        // Everyone else: who left, why, what now, and a button to review them.
         ...forMembers(pool.members.map((m) => m.userId).filter((id) => id !== newOrganizer), user.id, {
           type: "POOL_UPDATED",
           ...leftRideEmail({

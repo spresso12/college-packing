@@ -1,17 +1,19 @@
-// Reliability score: 0–100, starts at 100. Other students see it next to your
-// name ("Maya 98/100"), or "Reliability: New rider" until you've finished a ride.
+// Reliability score: 0–100. Everyone starts at 100 and it can only go down.
+// Other students see it next to your name ("Maya · Reliability score: 98/100");
+// until your first finished ride it also says "New rider".
 //
-// Only someone who actually rode with you can lower it, by reporting you on
-// /report after the ride. They pick what happened (never a number); the app
-// applies a fixed amount:
-//   Reported as late ............................ −20
-//   Reported as not showing up .................. −50
-//   Reported as not paying your share ........... −100 (score goes to 0)
-//   Reported as leaving at the last minute ...... −10 (by the riders still in the ride)
-//   Finish a ride ............................... +2  (helps you recover)
+// Only someone who was in the ride with you can lower it, by reviewing you on
+// /report. They pick one thing that happened (never a number) and the app
+// applies a fixed amount (the choices are in lib/report-rules.ts):
+//   Never showed up ............................. −50
+//   Was late .................................... −20
+//   Didn't pay their share ...................... −100 (score goes to 0)
+//   Stopped answering messages .................. −10
+//   Left at the last minute ..................... −10
+//   Left while we were already waiting .......... −20
 // Leaving a ride never lowers the score by itself: the riders who were left
-// behind decide (see the "left" email in pools/actions.ts). The person is
-// never told how many points.
+// behind decide (see the "left" email in pools/actions.ts). A changed or
+// delayed flight can't be reviewed at all. Nobody is told the amounts.
 //
 // Pure rules at the top (tested in reliability.test.ts), database helper below.
 import type { Prisma, PrismaClient, ReliabilityEventType } from "@prisma/client";
@@ -27,7 +29,11 @@ export const RELIABILITY_DELTAS: Record<ReliabilityEventType, number> = {
   LATE_ARRIVAL: -20,
   // Old rule (no longer logged): a delayed flight let someone off a late cancel.
   FLIGHT_DELAY_EXCUSED: 0,
-  COMPLETED_RIDE: 2,
+  LEFT_WHILE_WAITING: -20,
+  NO_REPLY: -10,
+  // Still logged (it counts finished rides, which ends "New rider"), but it
+  // no longer adds points: scores only go down.
+  COMPLETED_RIDE: 0,
 };
 
 /** When the pool actually leaves: the agreed pickup time, or the start of the shared window. */
@@ -41,8 +47,8 @@ export function clampScore(score: number): number {
 }
 
 /**
- * The score to show next to someone's name, or null for "Reliability: New rider"
- * (no finished rides yet and nobody has reported them).
+ * The score to show next to someone's name, or null for a new rider who still
+ * has the full 100 (shown as "100/100" with a "New rider" tag).
  */
 export function shownScore(user: { reliabilityScore: number; completedRides: number }): number | null {
   return user.completedRides === 0 && user.reliabilityScore >= 100 ? null : user.reliabilityScore;

@@ -24,8 +24,9 @@ export const SHARE_LINK_HOURS = 12;
  *   1. Leave time passed: nobody new can join, so requests still waiting are
  *      closed (and told), and a ride with only one person left is cancelled.
  *   2. COMPLETE_AFTER_HOURS after the leave time: pools with 2+
- *      riders become COMPLETED and each rider who showed up gets +2
- *      reliability; pools that never filled are CANCELLED.
+ *      riders become COMPLETED and each rider who showed up has the ride
+ *      counted (no points: scores only go down); pools that never filled
+ *      are CANCELLED.
  * Run by the scheduled jobs (src/lib/jobs.ts), and also when someone opens
  * "My trips" or a pool page so they never see a stale ride.
  */

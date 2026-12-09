@@ -1,7 +1,7 @@
 "use client";
-// Report someone you rode with. Only reliability problems, each with a fixed
-// change to their reliability score that nobody is shown (the server applies
-// it: safety/actions.ts).
+// Review someone in your ride. Only reliability problems, one choice, each with
+// a fixed drop in their reliability score that nobody is shown (the server
+// applies it: safety/actions.ts).
 import { startTransition, useActionState } from "react";
 import { submitReport, type ReportState } from "@/app/safety/actions";
 import { REPORT_TYPES, type ReportType } from "@/lib/report-rules";
@@ -24,11 +24,10 @@ export function ReportForm({ userId, poolId, choices }: Props) {
       <input type="hidden" name="poolId" value={poolId} />
 
       <fieldset className="space-y-2">
-        <legend className="label">What happened?</legend>
+        <legend className="label">What happened? Pick one.</legend>
         {choices.map((value) => (
           <label key={value} className="flex items-start gap-2 rounded-xl border border-stone-200 p-3 text-sm">
-            {/* Only one choice (someone who left)? It's picked already. */}
-            <input type="radio" name="reason" value={value} required defaultChecked={choices.length === 1} className="mt-1" />
+            <input type="radio" name="reason" value={value} required className="mt-1" />
             {/* No point amounts here: nobody is told what each one costs. */}
             <span className="font-medium text-stone-900">{REPORT_TYPES[value].label}</span>
           </label>
@@ -44,7 +43,7 @@ export function ReportForm({ userId, poolId, choices }: Props) {
 
       {state?.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn-primary w-full">
-        {pending ? "Sending…" : "Send report"}
+        {pending ? "Sending…" : "Send review"}
       </button>
     </form>
   );

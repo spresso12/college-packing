@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { reportModeFor } from "./report-rules";
+import { REPORT_CHOICES, REPORT_TYPES, reportModeFor } from "./report-rules";
+import { RELIABILITY_DELTAS } from "./reliability";
 
 const at = (min: number) => new Date(Date.UTC(2026, 11, 12, 12, min));
 const inRide = { status: "APPROVED", leftAt: null };
@@ -23,5 +24,12 @@ describe("reportModeFor", () => {
   it("doesn't let people who were never in the ride report", () => {
     expect(reportModeFor({ status: "REQUESTED", leftAt: null }, inRide)).toBeNull();
     expect(reportModeFor(undefined, inRide)).toBeNull();
+  });
+
+  it("every review choice lowers the score, and nothing raises it", () => {
+    for (const t of Object.values(REPORT_TYPES)) expect(RELIABILITY_DELTAS[t.event]).toBeLessThan(0);
+    for (const d of Object.values(RELIABILITY_DELTAS)) expect(d).toBeLessThanOrEqual(0);
+    expect(REPORT_CHOICES.rode.length).toBeGreaterThan(1);
+    expect(REPORT_CHOICES.left.length).toBeGreaterThan(1);
   });
 });

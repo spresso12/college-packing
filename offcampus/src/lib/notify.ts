@@ -93,7 +93,7 @@ function escapeHtml(text: string): string {
 
 /** The email button's words, from where it goes. */
 function buttonLabel(url: string): string {
-  if (url.startsWith("/report")) return "Rate their reliability";
+  if (url.startsWith("/report")) return "Review them";
   if (url.startsWith("/pools/")) return "Open your ride";
   if (url.startsWith("/messages/")) return "Open the group chat";
   if (url.startsWith("/trips")) return "See my trips";

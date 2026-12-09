@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ReliabilityScore } from "@/components/ReliabilityScore";
-import { shownScore } from "@/lib/reliability";
+import { departureOf, shownScore } from "@/lib/reliability";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireProfile } from "@/lib/session";
@@ -21,7 +21,7 @@ import { RideDonePanel } from "./RideDonePanel";
 import { rideEventFor } from "@/lib/ride-event";
 import { googleCalendarLink, outlookCalendarLink } from "@/lib/calendar";
 import { MeetPanel } from "./MeetPanel";
-import { completeFinishedPools, finishesAt, reportWindowOpen } from "@/lib/rides";
+import { completeFinishedPools, reportWindowOpen } from "@/lib/rides";
 import { Car, ChevronRight, CircleCheck, Flag, Hourglass, MapPin, MessageCircle, Moon, Search, TriangleAlert } from "lucide-react";
 import { Ico, CategoryIcon } from "@/components/icons";
 import { SaveButton } from "@/components/SaveButton";
@@ -53,11 +53,12 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
   const isDone = pool.status === "COMPLETED";
   // An airport ride, either way (a changed or delayed flight is a reason to leave).
   const isAirport = pool.hotspot?.category === "AIRPORT";
-  const started = pool.windowStart <= new Date();
   // Its leave time has passed: the group is on its way (or should be). It
   // counts as finished on its own a little later (finishesAt), so nobody has
   // to tap "We're done".
   const onTheWay = isLive && (pool.pickupTime ?? pool.windowEnd) <= new Date();
+  // Riders can review each other from the leave time until RATING_DAYS after the ride.
+  const canReview = departureOf(pool) <= new Date() && reportWindowOpen(pool.completedAt);
   const requests = pool.members.filter((m) => m.status === "REQUESTED" && m.trip);
 
   const trips = approvedTrips(pool);
@@ -192,26 +193,26 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               {isMember && m.user.payApps.length > 0 && (
                 <p className="text-sm text-stone-600">Can pay with: {payAppNames(m.user.payApps)}</p>
               )}
-              {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reported as a no-show</p>}
-              {/* Other riders: report them once the ride's leave time has passed
-                  (didn't show up, was late, didn't pay; see /report). */}
-              {isMember && m.userId !== user.id && started && reportWindowOpen(pool.completedAt) && (
-                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="mt-1 inline-block text-sm text-stone-600 underline">
-                  Report {m.user.firstName}
+              {m.noShowAt && <p className="text-sm font-medium text-red-700"><Ico as={TriangleAlert} className="mr-1" />Reviewed as never showing up</p>}
+              {/* Other riders: a Review button once the ride's leave time has
+                  passed (never showed up, was late, didn't pay...; see /report). */}
+              {isMember && m.userId !== user.id && canReview && (
+                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="mt-1 inline-block rounded-full border border-stone-300 bg-white px-3 py-1 text-sm font-medium text-stone-800 hover:border-brand-400">
+                  Review {m.user.firstName}
                 </Link>
               )}
             </div>
           </div>
         ))}
-        {/* Riders who left: the ones still in can say if it was last-minute (see /report). */}
+        {/* Riders who left: the ones still in can review them (not for a changed flight; see /report). */}
         {isMember &&
           pool.members
             .filter((m) => m.status === "LEFT" && m.userId !== user.id && m.leftAt && reportWindowOpen(m.leftAt) && m.leaveReason !== "flight_delayed")
             .map((m) => (
-              <p key={m.id} className="text-sm text-stone-600">
-                {m.user.firstName} left the ride.{" "}
-                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="underline">
-                  Rate their reliability
+              <p key={m.id} className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
+                {m.user.firstName} left the ride.
+                <Link href={`/report?user=${m.userId}&pool=${pool.id}`} className="rounded-full border border-stone-300 bg-white px-3 py-1 font-medium text-stone-800 hover:border-brand-400">
+                  Review {m.user.firstName}
                 </Link>
               </p>
             ))}
@@ -285,14 +286,7 @@ export default async function PoolPage({ params, searchParams }: { params: Promi
               matches people. You meet first, THEN one of you calls the Uber or Lyft. ── */}
           {/* After the leave time: say what happens now. */}
           {onTheWay && (
-            <div className="card space-y-1 text-stone-800">
-              <p className="font-semibold"><Ico as={Car} className="mr-1" />On the way</p>
-              <p>
-                This ride left at {formatTime(pool.pickupTime ?? pool.windowEnd, tz)}. There&apos;s nothing you need to
-                tap. At {formatTime(finishesAt(pool), tz)} it&apos;s marked finished on its own.
-              </p>
-              <p className="text-stone-600">If someone didn&apos;t show up, was late or didn&apos;t pay, tap Report under their name.</p>
-            </div>
+            <div className="card text-stone-800"><Ico as={Car} className="mr-1" />The ride has left.</div>
           )}
           {isLive && !onTheWay && members.length >= 2 && (
             <div className="card text-stone-800">
